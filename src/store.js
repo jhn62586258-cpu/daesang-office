@@ -85,7 +85,8 @@ export const useStore = create((set, get) => ({
   nearStory: false,
   nearNotion: false,
   notionUrl: '', // 📌 노션 사내 공지·서식함 링크 (Firebase /office_notion_url)
-  vacations: {}, // 🏖️ { 직원이름: { by, at } } (Firebase /vacation_status)
+  vacations: {},
+  announcement: null, // 📣 화면 상단 공지 토스트 { text, sender, at, key }
   outing: (() => {
     try {
       const o = JSON.parse(localStorage.getItem('archi-office-3d-outing') || 'null')

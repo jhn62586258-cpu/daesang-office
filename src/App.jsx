@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import Office from './Office'
 import { Player, RemotePlayer, ClickMarker, CameraRig } from './Player'
-import { EntryModal, ActionPanel, Modals, HUD, LunchAlerts, ConfirmDialog, CoffeeToasts, JumpButton } from './UI'
+import { EntryModal, ActionPanel, Modals, HUD, LunchAlerts, ConfirmDialog, CoffeeToasts, JumpButton, AnnouncementToast } from './UI'
 import { initWeather } from './weather'
 import { Chat } from './ChatPanel'
 import { initNet } from './net'
@@ -54,6 +54,7 @@ export default function App() {
       <Chat />
       <LunchAlerts />
       <CoffeeToasts />
+      <AnnouncementToast />
       <ActionPanel />
       <JumpButton />
       <Modals />

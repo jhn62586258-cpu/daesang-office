@@ -11,6 +11,7 @@
 //   /archi_models/{id}            📐 진행 중인 프로젝트 안내 (모형 전시대)
 //   /office_notion_url            📌 노션 사내 공지·서식함 링크 (관리부가 화면에서 수정)
 //   /vacation_status/{직원이름}    🏖️ 휴가중 표시 (관리부가 체크)
+//   /office_announcement          📣 관리부 전체 공지 {text, sender, at} (최신 1건)
 import { useStore, uid } from './store'
 import { dbOn, dbSet, dbRemove, myUid, isFirebase, dbReady } from './db'
 import { NOTION_URL } from './config'
@@ -113,6 +114,19 @@ export async function initData() {
   dbOn('office_notion_url', (v) => {
     const url = v && typeof v.url === 'string' && /^https:\/\//.test(v.url) ? v.url.slice(0, 500) : ''
     useStore.getState().set({ notionUrl: url || NOTION_URL })
+  })
+  // 📣 관리부 전체 공지: 처음 받은 값은 기준점으로만 쓰고(접속 전 공지는 다시 띄우지 않음), 이후 새 공지만 토스트로
+  let annBase = null
+  dbOn('office_announcement', (v) => {
+    const ok = v && typeof v === 'object' && typeof v.text === 'string' && v.text.trim()
+    const at = ok ? n0(v.at) : 0
+    if (annBase === null) {
+      annBase = at
+      return
+    }
+    if (!ok || at <= annBase) return
+    annBase = at
+    showAnnouncement({ text: s(v.text, 100), sender: s(v.sender, 30), at })
   })
   dbOn('vacation_status', (v) => {
     const out = {}
@@ -281,6 +295,20 @@ export const removeModel = (m) => dbRemove(`archi_models/${m.id}`)
 export async function saveNotionUrl(url) {
   const me = useStore.getState().me
   await dbSet('office_notion_url', { url: url.trim().slice(0, 500), by: `${me.name} ${me.title}`, at: Date.now() })
+}
+
+/* ───────── 📣 관리부 전체 공지 ───────── */
+export function showAnnouncement(a) {
+  const st = useStore.getState()
+  if (st.announcement && st.announcement.at === a.at && st.announcement.text === a.text) return // 중복 방지
+  st.set({ announcement: { ...a, key: `${a.at}-${Math.random().toString(36).slice(2, 6)}` } })
+}
+export async function sendAnnouncement(text) {
+  const me = useStore.getState().me
+  const t = (text || '').trim().slice(0, 100)
+  if (!t) throw new Error('empty')
+  // Firebase에도 같은 탭에도 바로 반영 (로컬 모드에서도 내 화면에 테스트로 뜸)
+  await dbSet('office_announcement', { text: t, sender: `${me.name} ${me.title}`, at: Date.now() })
 }
 
 /* ───────── 🏖️ 직원 휴가 (관리부) ───────── */

@@ -10,6 +10,7 @@ import {
   deleteArchived,
   saveNotionUrl,
   setVacation,
+  sendAnnouncement,
   removeDeskNote,
   snackList,
   castVote,
@@ -500,7 +501,8 @@ export function ActionPanel() {
     )
   }
   if (!groups.length) return null
-  return <div className="actions">{groups}</div>
+  // 관리부는 오른쪽 아래 바가 넓어지므로 버튼 영역을 그만큼 비켜 둠
+  return <div className={'actions' + (isAdminDept(me) ? ' admin-gap' : '')}>{groups}</div>
 }
 
 // 📌 노션 열기 (클릭 이벤트 안에서 바로 새 창으로)
@@ -556,6 +558,7 @@ export function Modals() {
   if (modal === 'niro') return <NiroModal onClose={close} />
   if (modal === 'notionEdit') return <NotionEditModal onClose={close} />
   if (modal === 'vacation') return <VacationModal onClose={close} />
+  if (modal === 'announce') return <AnnounceModal onClose={close} />
   if (modal === 'people') return <PeopleModal onClose={close} />
   if (modal.note) return <NoteView note={modal.note} onClose={close} back={modal.back} />
   if (modal.deskWrite !== undefined) return <DeskWrite idx={modal.deskWrite} onClose={close} />
@@ -1325,9 +1328,14 @@ export function HUD() {
         )}
         <div className="me-row">
           {isAdminDept(me) && (
-            <button className="archive-btn vac-btn" onClick={() => useStore.getState().set({ modal: 'vacation' })}>
-              🏖️ 직원 휴가 관리
-            </button>
+            <div className="admin-tools" title="관리부 전용">
+              <button type="button" className="admin-btn ann-btn" onClick={() => (setOpen(false), useStore.getState().set({ modal: 'announce' }))}>
+                📣 전체 공지
+              </button>
+              <button type="button" className="admin-btn vac-btn" onClick={() => (setOpen(false), useStore.getState().set({ modal: 'vacation' }))}>
+                🏖️ 직원 휴가 관리
+              </button>
+            </div>
           )}
           <button className="archive-btn" onClick={() => useStore.getState().set({ modal: 'archive' })}>
             📬 쪽지 보관함{archiveCount > 0 && <b>{archiveCount}</b>}
@@ -1818,6 +1826,98 @@ function PeopleModal({ onClose }) {
   )
 }
 const STATUS_NAME = { '💻': '업무중', '☕': '탕비실', '🚗': '외근/현장', '🏃': '칼퇴대기' }
+
+/* ───────────────────── 📣 관리부 전체 공지 ───────────────────── */
+const ANN_PRESETS = ['📦 1층에 택배 도착했습니다', '🍪 간식 도착! 탕비실로 오세요', '🍱 점심 도시락 도착했습니다', '☕ 커피 쏩니다! 탕비실로', '📋 10분 뒤 회의실에서 회의 시작합니다']
+function AnnounceModal({ onClose }) {
+  const me = useStore((s) => s.me)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (!isAdminDept(me))
+    return (
+      <Sheet onClose={onClose} className="lock-sheet">
+        <div className="lock-big">🔒</div>
+        <h2>{ADMIN_ONLY_MSG}</h2>
+      </Sheet>
+    )
+  const send = async (e) => {
+    e.preventDefault()
+    const t = text.trim()
+    if (!t) return setErr('공지 내용을 입력해 주세요.')
+    setBusy(true)
+    try {
+      await sendAnnouncement(t)
+      onClose()
+    } catch (e2) {
+      console.warn(e2)
+      setErr('전송하지 못했어요. (Firebase 보안 규칙에 office_announcement가 있는지 확인해 주세요)')
+      setBusy(false)
+    }
+  }
+  return (
+    <Sheet onClose={onClose}>
+      <h2>📣 전체 공지 보내기</h2>
+      <p className="sub">접속 중인 모든 직원 화면 상단에 6초 동안 알림 배너와 알림음이 나가요 · 100자 이내</p>
+      <form className="ann-form" onSubmit={send}>
+        <div className="chips">
+          {ANN_PRESETS.map((p) => (
+            <button type="button" key={p} className="chip" onClick={() => (setText(p), setErr(''))}>
+              {p}
+            </button>
+          ))}
+        </div>
+        <div className="ann-input">
+          <input value={text} onChange={(e) => (setText(e.target.value), setErr(''))} maxLength={100} placeholder="예: 1층에 택배 도착했습니다" autoFocus />
+          <span className="cnt">{text.length}/100</span>
+        </div>
+        {err && <div className="err">{err}</div>}
+        <div className="sheet-foot">
+          <button type="button" className="ghost" onClick={onClose}>
+            취소
+          </button>
+          <button className="go small" disabled={busy || !text.trim()}>
+            {busy ? '보내는 중…' : '📣 전체 공지 보내기'}
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  )
+}
+
+// 📣 화면 상단 중앙 공지 토스트 (6초 + 알림음)
+export function AnnouncementToast() {
+  const a = useStore((s) => s.announcement)
+  const joined = useStore((s) => s.joined)
+  useEffect(() => {
+    if (!a) return
+    playChime()
+    const key = a.key
+    const t = setTimeout(() => {
+      const cur = useStore.getState().announcement
+      if (cur && cur.key === key) useStore.getState().set({ announcement: null })
+    }, 6000)
+    return () => clearTimeout(t)
+  }, [a && a.key])
+  if (!joined || !a) return null
+  return (
+    <div className="ann-toast-wrap" role="status" aria-live="assertive">
+      <div className="ann-toast" key={a.key}>
+        <span className="ann-icon">📣</span>
+        <div className="ann-body">
+          <div className="ann-from">
+            관리부 공지 · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+          </div>
+          <div className="ann-text">{a.text}</div>
+        </div>
+        <button className="ann-x" onClick={() => useStore.getState().set({ announcement: null })} aria-label="닫기">
+          ✕
+        </button>
+        <span className="ann-bar" />
+      </div>
+    </div>
+  )
+}
 
 /* ───────────────────── 🏖️ 직원 휴가 관리 (관리부) ───────────────────── */
 function VacationModal({ onClose }) {
