@@ -34,7 +34,7 @@ const typing = () => {
 // 🚗 외근 행선지 표시: '🚗 과천시청 (~15:30)'
 export const outingText = (o) => (o && o.dest ? `🚗 ${o.dest}${o.until ? ` (~${o.until})` : ''}` : '')
 
-export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing, sitting }) {
+export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing, sitting, reaction }) {
   // v10: 앉아 있으면 책상 이름표와 겹치지 않게 머리 위 이름표·배지는 숨기고 말풍선만
   const vac = useStore((s) => s.vacations[name])
   const tmi = useStore((s) => todayTmi(s.profiles[name]))
@@ -42,6 +42,12 @@ export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, ou
   return (
     <Html position={[0, 2.05, 0]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
       <div className="head-wrap">
+        {/* v11 · 퀵 이모지 리액션: 3초간 둥실 떠오름 */}
+        {reaction && (
+          <div className="react-float" key={reaction.key}>
+            <span>{reaction.e}</span>
+          </div>
+        )}
         {bubble && (
           <div className="bubble" key={bubble.key}>
             {bubble.text}
@@ -102,6 +108,15 @@ export function Player() {
   const status = useStore((s) => s.status)
   const outing = useStore((s) => s.outing)
   const sittingIdx = useStore((s) => s.sitting)
+  const reaction = useStore((s) => s.reaction)
+  useEffect(() => {
+    if (!reaction) return
+    const t = setTimeout(() => {
+      const cur = useStore.getState().reaction
+      if (cur && cur.key === reaction.key) useStore.getState().set({ reaction: null })
+    }, Math.max(0, reaction.until - Date.now()))
+    return () => clearTimeout(t)
+  }, [reaction && reaction.key])
   const group = useRef()
   const anim = useRef({ moving: false, sitting: false })
   const path = useRef(null)
@@ -384,7 +399,7 @@ export function Player() {
       ) : (
         <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
       )}
-      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null} mine />
+      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
     </group>
   )
 }
@@ -406,6 +421,16 @@ export function RemotePlayer({ r }) {
   const pos = useRef({ x: r.x, z: r.z, rot: r.rot })
   const jumpSim = useRef({ y: 0, vy: 0, seen: r.jp }) // 점프는 신호를 받으면 내 화면에서 같은 궤적으로 재생 (부드럽게)
   const [bubble, setBubble] = useState(null)
+  const [reaction, setReaction] = useState(null)
+  const rxTimer = useRef(null)
+  useEffect(() => {
+    // 상대 presence에서 리액션이 사라져도(null) 타이머를 취소하지 않도록 ref로 관리
+    if (!r.reaction || !r.reaction.key) return
+    setReaction(r.reaction)
+    clearTimeout(rxTimer.current)
+    rxTimer.current = setTimeout(() => setReaction(null), 3000)
+  }, [r.reaction && r.reaction.key])
+  useEffect(() => () => clearTimeout(rxTimer.current), [])
   const [, force] = useState(0)
   useEffect(() => {
     if (!r.bubble) return
@@ -457,7 +482,7 @@ export function RemotePlayer({ r }) {
       ) : (
         <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
       )}
-      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={!!r.sitting && !r.riding} />
+      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={!!r.sitting && !r.riding} reaction={reaction} />
     </group>
   )
 }

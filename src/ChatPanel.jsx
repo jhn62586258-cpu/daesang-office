@@ -6,6 +6,9 @@ import { myUid } from './db'
 import { getSessionKey } from './net'
 import { sendGlobal, deleteGlobal, clearGlobal, createRoom, sendRoom, clearRoom, leaveRoom, markRead, unreadCount } from './chat'
 import { askConfirm } from './UI'
+import { openDm, closeDm, sendDm, subscribeDm, markDmRead, dmUnread } from './dm'
+import { seats } from './layout'
+import { REACTIONS } from './store'
 
 export function Chat() {
   const joined = useStore((s) => s.joined)
@@ -32,6 +35,27 @@ export function Chat() {
   const [tab, setTab] = useState('global')
   const [roomId, setRoomId] = useState(null)
   const [creating, setCreating] = useState(false)
+  // v11 · 1:1 대화 탭
+  const dmTabs = useStore((s) => s.dmTabs)
+  const dmInbox = useStore((s) => s.dmInbox)
+  const dmRead = useStore((s) => s.dmRead)
+  const chatFocus = useStore((s) => s.chatFocus)
+  useEffect(() => {
+    // 인원 현황 [💬 1:1 대화] · 알림 토스트 → 해당 탭으로
+    if (!chatFocus) return
+    setTab(chatFocus.tab)
+    setOpen(true)
+    if (mini) setMini(false)
+  }, [chatFocus && chatFocus.key])
+  useEffect(() => {
+    useStore.getState().set({ chatTab: tab, chatMini: mini })
+    if (tab.startsWith('dm:') && !mini) markDmRead(tab.slice(3))
+  }, [tab, mini])
+  useEffect(() => {
+    // 닫힌 탭을 보고 있었다면 전체 채팅으로
+    if (tab.startsWith('dm:') && !dmTabs.includes(tab.slice(3))) setTab('global')
+  }, [dmTabs, tab])
+  const dmUnreadAll = dmTabs.reduce((n, p) => n + (tab === 'dm:' + p && !mini && open ? 0 : dmUnread({ dmInbox, dmRead }, p)), 0)
 
   const room = roomId ? rooms[roomId] : null
   useEffect(() => {
@@ -41,7 +65,7 @@ export function Chat() {
   const groupUnread = Object.values(rooms).reduce((n, r) => n + (open && tab === 'group' && r.id === roomId ? 0 : unreadCount(r)), 0)
 
   if (!joined) return null
-  if (mini) return <ChatMini since={miniSince} groupUnread={groupUnread} onExpand={(t) => (setMini(false), setOpen(true), t && setTab(t))} dim={!!modal} />
+  if (mini) return <ChatMini since={miniSince} groupUnread={groupUnread + dmUnreadAll} onExpand={(t) => (setMini(false), setOpen(true), t && setTab(t))} dim={!!modal} />
   return (
     <div className={'chat' + (open ? '' : ' closed') + (modal ? ' dim' : '')}>
       <div className="chat-head">
@@ -53,6 +77,27 @@ export function Chat() {
             👥 그룹 채팅
             {groupUnread > 0 && <span className="red-dot">{groupUnread > 99 ? '99+' : groupUnread}</span>}
           </button>
+          {dmTabs.map((p) => {
+            const seat = seats.find((x) => x.name === p)
+            const unread = tab === 'dm:' + p && open ? 0 : dmUnread({ dmInbox, dmRead }, p)
+            return (
+              <button key={p} className={'dm-tab' + (tab === 'dm:' + p ? ' on' : '')} onClick={() => (setTab('dm:' + p), setOpen(true))} title={`${p}님과 1:1 비밀 대화`}>
+                🔒 {p} {seat ? seat.title : ''}
+                {unread > 0 && <span className="red-dot">N</span>}
+                <span
+                  className="dm-x"
+                  role="button"
+                  title="탭 닫기 (대화 내용은 남아 있어요)"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeDm(p)
+                  }}
+                >
+                  ×
+                </span>
+              </button>
+            )
+          })}
         </div>
         <div className="chat-head-right">
           {open && tab === 'global' && (
@@ -86,6 +131,8 @@ export function Chat() {
       {open && tab === 'global' && <GlobalView />}
       {open && tab === 'group' && !room && <RoomList rooms={rooms} onOpen={setRoomId} onCreate={() => setCreating(true)} />}
       {open && tab === 'group' && room && <RoomView room={room} onBack={() => setRoomId(null)} />}
+      {open && tab.startsWith('dm:') && <DmView key={tab} partner={tab.slice(3)} />}
+      <ReactionBar />
       {creating && (
         <NewRoomModal
           onClose={() => setCreating(false)}
@@ -96,6 +143,103 @@ export function Chat() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+/* ───────── v11 · 💬 1:1 비밀 대화 ───────── */
+function DmView({ partner }) {
+  const me = useStore((s) => s.me)
+  const online = useStore((s) => Object.values(s.remotes).some((r) => r.name === partner))
+  const [list, setList] = useState([])
+  const listRef = useRef()
+  useEffect(() => subscribeDm(partner, setList), [partner])
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+    markDmRead(partner)
+  }, [list.length])
+  const seat = seats.find((x) => x.name === partner)
+  const send = async (text) => {
+    try {
+      await sendDm(partner, text)
+    } catch (e) {
+      console.warn(e)
+      useStore.getState().addMessage({ id: 'err' + Date.now(), system: true, text: '⚠️ 1:1 메시지를 보내지 못했어요. (Firebase 보안 규칙을 확인해 주세요)', at: Date.now() })
+    }
+  }
+  return (
+    <>
+      <div className="chat-list dm">
+        <div className="dm-info">
+          🔒 {partner} {seat ? seat.title : ''}님과의 1:1 대화 · {online ? <b className="on">● 접속 중</b> : <span>미접속 (접속하면 알림이 가요)</span>}
+        </div>
+        <div ref={listRef} className="dm-scroll">
+          {list.length === 0 && <div className="sys">아직 대화가 없어요. 첫 메시지를 보내 보세요 💬</div>}
+          {list.map((m) =>
+            m.from === me.name ? (
+              <div key={m.id} className="msg mine">
+                <span className="time">{new Date(m.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</span>
+                <div className="txt">{m.text}</div>
+              </div>
+            ) : (
+              <div key={m.id} className="msg">
+                <div className="ava" style={{ background: '#6c8ea0' }}>
+                  {m.from[0]}
+                </div>
+                <div>
+                  <div className="who">
+                    {m.from} {seat ? seat.title : ''}
+                  </div>
+                  <div className="row">
+                    <div className="txt">{m.text}</div>
+                    <span className="time">{new Date(m.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                </div>
+              </div>
+            )
+          )}
+        </div>
+      </div>
+      <ChatInput onSend={send} placeholder={`${partner}님에게 1:1 메시지 (Enter 전송)`} max={200} />
+    </>
+  )
+}
+
+/* ───────── v11 · 퀵 이모지 리액션 (버튼 + 숫자 1~5) ───────── */
+const typing = () => {
+  const a = document.activeElement
+  return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)
+}
+export function sendReaction(e) {
+  const st = useStore.getState()
+  if (!st.joined) return
+  st.react(e)
+}
+export function ReactionKeys() {
+  const joined = useStore((s) => s.joined)
+  useEffect(() => {
+    if (!joined) return
+    const k = (ev) => {
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || typing() || useStore.getState().modal) return
+      const i = ['1', '2', '3', '4', '5'].indexOf(ev.key)
+      if (i < 0) return
+      ev.preventDefault()
+      sendReaction(REACTIONS[i])
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [joined])
+  return null
+}
+function ReactionBar() {
+  const cur = useStore((s) => s.reaction)
+  return (
+    <div className="react-bar" aria-label="퀵 이모지 리액션">
+      {REACTIONS.map((e, i) => (
+        <button key={e} className={cur && cur.e === e ? 'on' : ''} onMouseDown={(ev) => ev.preventDefault()} onClick={() => sendReaction(e)} title={`${e} 리액션 (숫자 ${i + 1})`}>
+          {e}
+        </button>
+      ))}
     </div>
   )
 }
@@ -131,6 +275,7 @@ function ChatMini({ since, groupUnread, onExpand, dim }) {
         )}
         <ChatInput onSend={sendGlobalMsg} placeholder="전체에게 메시지 (Enter 전송)" max={80} />
       </div>
+      <ReactionBar />
       <button className="cm-up" onClick={() => onExpand()} title="채팅창 펼치기">
         ▴
       </button>

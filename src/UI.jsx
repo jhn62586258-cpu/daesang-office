@@ -1284,7 +1284,6 @@ export function HUD() {
   const dressOpen = useStore((s) => s.dressPop)
   const praiseN = useStore((s) => (s.me ? s.praises.filter((p) => p.to === s.me.name).length : 0))
   const sidebarOpen = useStore((s) => s.sidebarOpen)
-  const [helpOpen, setHelpOpen] = useState(false)
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [clock, setClock] = useState(fmtTime(new Date()))
   useEffect(() => {
@@ -1341,10 +1340,9 @@ export function HUD() {
         <button className="tb-ic notion" onClick={openNotion} title="📌 사내 공지·서식함 (Notion) 새 탭으로 열기">
           N
         </button>
-        <button className={'tb-ic help' + (helpOpen ? ' on' : '')} onClick={() => setHelpOpen(!helpOpen)} title="조작법 안내">
+        <button className="tb-ic help" onClick={() => useStore.getState().set({ modal: 'guide', mePop: false, dressPop: false })} title="🧭 가상 오피스 가이드 맵 · 조작법">
           ?
         </button>
-        {helpOpen && <HelpPop onClose={() => setHelpOpen(false)} />}
       </div>
 
       {/* ───── 오른쪽 아래: 아이콘 메뉴 + 내 프로필 ───── */}
@@ -1463,35 +1461,6 @@ function WeatherIcon() {
     </span>
   )
 }
-function HelpPop({ onClose }) {
-  useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
-    <div className="help-pop" onMouseLeave={onClose}>
-      <div className="hp-title">🕹️ 조작법</div>
-      <div>
-        <kbd>↑</kbd>
-        <kbd>↓</kbd>
-        <kbd>←</kbd>
-        <kbd>→</kbd> / <kbd>WASD</kbd> 이동 · <kbd>Space</kbd> 점프
-      </div>
-      <div>🖱️ 바닥 클릭 → 걸어가기 · 휠 → 확대/축소</div>
-      <div>🖱️ 책상 클릭 → 직원 카드 (자리로 이동 · 쪽지 · 칭찬)</div>
-      <div>
-        <kbd>Enter</kbd> 채팅 입력
-      </div>
-      <div className="hp-title">📍 3D 공간에서 클릭</div>
-      <div>📚 책장 · 다목적실 보드 → 오늘의 건축 이야기</div>
-      <div>📌 관리부 수납장 노션 사인 → 사내 공지·서식함</div>
-      <div>☕ 커피머신 · 📦 재고 사인 → 탕비실 재고 체크</div>
-      <div>📅 전광판 → 마감 D-Day · 🎂 케이크 → 생일 축하</div>
-    </div>
-  )
-}
-
 /* ───── 👕 꾸미기 ───── */
 function DressPop() {
   const acc = useStore((s) => s.accessory)

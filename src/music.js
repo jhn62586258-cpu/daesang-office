@@ -305,3 +305,33 @@ export async function playChime() {
     })
   } catch {}
 }
+
+/* ───────── v11 · 1:1 메시지 알림음 (짧고 은은한 두 음) ───────── */
+let dingCtx = null
+export async function playDing() {
+  try {
+    dingCtx ||= ctx || new (window.AudioContext || window.webkitAudioContext)()
+    if (dingCtx.state === 'suspended') await dingCtx.resume()
+    const c = dingCtx
+    const out = c.createGain()
+    out.gain.value = 0.18
+    out.connect(c.destination)
+    const t0 = c.currentTime + 0.03
+    ;[
+      [1318.5, 0], // E6
+      [1760, 0.11], // A6
+    ].forEach(([f, dt]) => {
+      const o = c.createOscillator()
+      o.type = 'sine'
+      o.frequency.value = f
+      const g = c.createGain()
+      g.gain.setValueAtTime(0, t0 + dt)
+      g.gain.linearRampToValueAtTime(1, t0 + dt + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.55)
+      o.connect(g)
+      g.connect(out)
+      o.start(t0 + dt)
+      o.stop(t0 + dt + 0.6)
+    })
+  } catch {}
+}

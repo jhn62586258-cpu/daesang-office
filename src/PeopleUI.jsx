@@ -28,6 +28,7 @@ import {
 import { startMusic, stopMusic, playChime, musicMode } from './music'
 import { kstNow } from './Ambience'
 import { kstToday } from './notes'
+import { openDm, initDm, dmUnread } from './dm'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 const dateTime = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -66,6 +67,9 @@ function PersonActions({ p, compact }) {
     )
   return (
     <div className={'pa-row' + (compact ? ' compact' : '')}>
+      <button className="dm" onClick={() => openDm(p.name)} title={p.on ? '지금 접속 중이에요' : '미접속 — 접속하면 알림이 가요'}>
+        💬 1:1 대화
+      </button>
       {p.idx >= 0 && <button onClick={() => goToDesk(p.name)}>🚶 자리로 이동</button>}
       {p.idx >= 0 && <button onClick={() => openNote(p.name)}>💌 쪽지 남기기</button>}
       <button onClick={() => set({ praise: p.name })}>💐 칭찬</button>
@@ -112,6 +116,8 @@ export function PeopleSidebar() {
   const legacy = useStore((s) => s.legacyVacations)
   const profiles = useStore((s) => s.profiles)
   const dayTick = useStore((s) => s.dayTick)
+  const dmInbox = useStore((s) => s.dmInbox)
+  const dmRead = useStore((s) => s.dmRead)
   const [sel, setSel] = useState(null)
   const [q, setQ] = useState('')
   const list = useMemo(
@@ -137,6 +143,7 @@ export function PeopleSidebar() {
       {/* 접혔을 때: 오른쪽 끝의 작은 [👥 인원] 탭 */}
       <button className={'sb-tab' + (open ? ' hide' : '')} onClick={toggle} title="인원 현황 펼치기" tabIndex={open ? -1 : 0}>
         <span>‹</span> 👥 인원 <b>{count(0)}</b>
+        {Object.keys(dmInbox).some((n) => dmUnread({ dmInbox, dmRead }, n)) && <i className="sb-tab-dm" />}
         {list.some((p) => p.bd) && <span className="sb-tab-bd">🎂</span>}
       </button>
     <aside className={'sidebar' + (open ? '' : ' closed')} aria-label="인원 현황" aria-hidden={!open}>
@@ -174,6 +181,7 @@ export function PeopleSidebar() {
                         {p.isMe && <em className="me-chip">나</em>}
                         {p.bd && <span className={'cake' + (p.bd === 'today' ? ' today' : '')} title={p.bd === 'today' ? '오늘 생일!' : '이번 주 생일'}>🎂</span>}
                         {p.mood && p.on && <span className="sb-mood">{p.mood}</span>}
+                        {dmUnread({ dmInbox, dmRead }, p.name) > 0 && <span className="dm-badge" title="읽지 않은 1:1 메시지">💬</span>}
                       </span>
                       <span className="sb-sub">{subLine(p) || <span className="dim">{p.dept}</span>}</span>
                     </span>
@@ -819,5 +827,42 @@ export function CleanupBanner() {
     <button className="cleanup-banner" onClick={() => useStore.getState().set({ modal: 'cleanup' })}>
       🧹 대청소 시간 · {cleanup.preview ? '미리보기' : '17:00까지'} <b>체크리스트 보기</b>
     </button>
+  )
+}
+
+/* ───────────────────── v11 · 💬 1:1 메시지 도착 토스트 ───────────────────── */
+export function DmToast() {
+  const joined = useStore((s) => s.joined)
+  const t = useStore((s) => s.dmToast)
+  useEffect(() => {
+    if (joined) initDm()
+  }, [joined])
+  useEffect(() => {
+    if (!t) return
+    const k = t.key
+    const h = setTimeout(() => {
+      const cur = useStore.getState().dmToast
+      if (cur && cur.key === k) useStore.getState().set({ dmToast: null })
+    }, 6000)
+    return () => clearTimeout(h)
+  }, [t && t.key])
+  if (!joined || !t) return null
+  const seat = seats.find((x) => x.name === t.from)
+  return (
+    <div className="dm-toast" key={t.key} role="status">
+      <button className="dmt-main" onClick={() => openDm(t.from)}>
+        <span className="dmt-ic">💬</span>
+        <span className="dmt-body">
+          <b>
+            {t.from}
+            {seat ? ` ${seat.title}` : ''}님이 1:1 메시지를 보냈습니다
+          </b>
+          <span>{t.text}</span>
+        </span>
+      </button>
+      <button className="dmt-x" onClick={() => useStore.getState().set({ dmToast: null })} aria-label="닫기">
+        ✕
+      </button>
+    </div>
   )
 }

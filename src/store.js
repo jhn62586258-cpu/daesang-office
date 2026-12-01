@@ -24,6 +24,8 @@ export const ACCESSORIES = [
   { k: 'beanie', e: '🧶', l: '털모자' },
   { k: 'party', e: '🥳', l: '파티 모자' },
 ]
+// v11 · 퀵 이모지 리액션 (숫자 1~5 단축키)
+export const REACTIONS = ['👏', '☕', '🔥', '🎉', '❤️']
 export const STATUSES = [
   { e: '💻', l: '업무중' },
   { e: '☕', l: '탕비실' },
@@ -103,7 +105,18 @@ export const useStore = create((set, get) => ({
   cleanup: null, // 🧹 대청소 { until, preview }
   dayTick: '',
   mePop: false,
-  dressPop: false, // 👕 꾸미기 팝업 // 오른쪽 아래 '오늘의 상태/기분' 팝업
+  dressPop: false, // 👕 꾸미기 팝업
+  // v11 · 💬 1:1 대화
+  dmTabs: [], // 채팅창에 열린 1:1 탭 (상대 이름)
+  dmInbox: {}, // { 보낸 사람: { text, at } } 최근 1건
+  dmRead: {}, // { 상대: 마지막으로 읽은 시각 }
+  dmToast: null, // { from, text, key }
+  chatFocus: null, // 채팅창을 특정 탭으로 열라는 신호 { tab, key }
+  chatTab: 'global',
+  chatMini: false,
+  // v11 · 퀵 이모지 리액션 { e, key, until }
+  reaction: null,
+  react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업
   sidebarOpen: (() => {
     try {
       const v = localStorage.getItem('archi-office-3d-sidebar')

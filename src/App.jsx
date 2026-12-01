@@ -8,7 +8,9 @@ import { initWeather } from './weather'
 import { Chat } from './ChatPanel'
 import { initNet } from './net'
 import { initData } from './notes'
-import { PeopleSidebar, CleanupWatcher, CleanupBanner } from './PeopleUI'
+import { PeopleSidebar, CleanupWatcher, CleanupBanner, DmToast } from './PeopleUI'
+import { ReactionKeys } from './ChatPanel'
+import { GuideModalHost } from './Guide'
 import { initChat } from './chat'
 import { Ambience } from './Ambience'
 import { useStore } from './store'
@@ -59,6 +61,9 @@ export default function App() {
       <PeopleSidebar />
       <CleanupWatcher />
       <CleanupBanner />
+      <DmToast />
+      <ReactionKeys />
+      <GuideModalHost />
       <ActionPanel />
       <JumpButton />
       <Modals />

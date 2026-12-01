@@ -4,7 +4,7 @@
 // ▸ 로컬 모드: BroadcastChannel — 같은 브라우저의 다른 탭끼리만 공유 (개발/미리보기용)
 // (채팅은 chat.js, 저장 데이터는 notes.js 가 담당)
 import { ref, set, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, serverTimestamp, remove } from 'firebase/database'
-import { live, useStore, fmtTime } from './store'
+import { live, useStore, fmtTime, REACTIONS } from './store'
 import { RESTAURANTS } from './restaurants'
 import { firebaseReady } from './firebase'
 import { myUid } from './db'
@@ -103,6 +103,7 @@ function buildPresence() {
     ac: s.accessory, // 🎅 산타 모자 / 🦌 루돌프 머리띠
     og: s.status.e === '🚗' && s.outing ? { d: s.outing.dest, u: s.outing.until } : null, // 🚗 외근 행선지·복귀 시간
     cf: s.lastBrew, // ☕ 커피 뽑기 알림
+    rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
   }
 }
 
@@ -145,6 +146,7 @@ function applyPeer(id, pr) {
     moving: !!pr.m,
     sitting: !!pr.si,
     holding: pr.ho === 'coffee' || pr.ho === 'cookie' ? pr.ho : null,
+    reaction: pr.rx && typeof pr.rx === 'object' && REACTIONS.includes(pr.rx.e) ? { e: pr.rx.e, key: num(pr.rx.k) } : null,
     emote: pr.em && typeof pr.em === 'object' ? { kind: ['coffee', 'snack', 'fresh'].includes(pr.em.k) ? pr.em.k : 'snack', until: num(pr.em.u), key: num(pr.em.u) } : null,
     mood: str(pr.mo, 8),
     status: str(pr.st, 8),
