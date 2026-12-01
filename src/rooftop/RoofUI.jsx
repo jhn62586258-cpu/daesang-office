@@ -1,10 +1,11 @@
-// 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 피아노 · 낙서 칠판 · 멍때리기 · 풍선 비행)
+// 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 피아노 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 미니게임)
 // ※ 기본 UI·가이드 맵에는 옥상 안내를 넣지 않습니다. 1층 엘리베이터 문을 직접 눌러야만 열려요.
 import { useEffect, useRef, useState } from 'react'
 import { useStore, live } from '../store'
 import { Sheet, sysMsg } from '../UI'
 import { OFFICE_ELEVATOR, ROOF_SPOTS } from './layout'
-import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, playPiano, startZenMusic, stopZenMusic } from './roof'
+import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, playPiano, startZenMusic, stopZenMusic, sfx } from './roof'
+import { SlotModal, DartModal, PoolModal, EyeTestModal, BBQModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 
@@ -16,9 +17,17 @@ function onArrive(id) {
   if (id === 'garden') return set('garden')
   if (id === 'piano') return set('piano')
   if (id === 'board') return set('roofBoard')
+  if (id === 'slot') return set('slot')
+  if (id === 'dart') return set('dart')
+  if (id === 'pool') return set('pool')
+  if (id === 'drafting') return set('eye')
+  if (id === 'bbq') return set('bbq')
+  if (id === 'plane') return set('planeWrite')
   if (id === 'slide') return goOffice('slide')
   if (id === 'hammock') return act('hammock')
-  if (id === 'beanbagA' || id === 'beanbagB') return act('beanbag')
+  if (id === 'pyeong') return act('pyeong')
+  if (id === 'footbath') return (sfx.splash(), act('footbath'))
+  if (id.startsWith('beanbag')) return act('beanbag')
   if (id === 'swing') return act('swing')
   if (id === 'balloon') return act('balloon')
 }
@@ -29,6 +38,15 @@ const ACTIONS = {
   hammock: { t: '🪢 해먹', b: '🪢 해먹에 눕기' },
   beanbagA: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
   beanbagB: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
+  beanbagC: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
+  pyeong: { t: '🛏️ 평상 낮잠 존', b: '🛏️ 평상에 눕기' },
+  footbath: { t: '♨️ 따뜻한 족욕탕', b: '♨️ 발 담그기' },
+  bbq: { t: '🍖 루프탑 BBQ 파티 존', b: '🍖 고기 굽기' },
+  pool: { t: '🎱 미니 당구대', b: '🎱 원샷 포켓볼' },
+  slot: { t: '🎰 럭키 과일 슬롯머신', b: '🎰 레버 당기기' },
+  dart: { t: '🎯 벽면 다트', b: '🎯 다트 던지기' },
+  drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
+  plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
   swing: { t: '🪁 하늘 그네', b: '🪁 그네 타기' },
   piano: { t: '🎹 미니 피아노', b: '🎹 연주하기' },
   board: { t: '🖍️ 낙서 칠판', b: '🖍️ 낙서하기' },
@@ -73,6 +91,13 @@ export function RooftopUI() {
       {modal === 'garden' && <GardenModal onClose={close} />}
       {modal === 'piano' && <PianoModal onClose={close} />}
       {modal === 'roofBoard' && <BoardModal onClose={close} />}
+      {modal === 'slot' && <SlotModal onClose={close} />}
+      {modal === 'dart' && <DartModal onClose={close} />}
+      {modal === 'pool' && <PoolModal onClose={close} />}
+      {modal === 'eye' && <EyeTestModal onClose={close} />}
+      {modal === 'bbq' && <BBQModal onClose={close} />}
+      {modal === 'planeWrite' && <PlaneWriteModal onClose={close} />}
+      {modal === 'planeRead' && <PlaneReadModal onClose={close} />}
     </>
   )
 }
@@ -121,9 +146,10 @@ function RoofActions() {
   if (roofAct)
     return (
       <div className="roof-hud">
-        <div className="rh-title">{roofAct === 'hammock' ? '🪢 해먹에서 살랑살랑…' : roofAct === 'swing' ? '🪁 하늘 그네 타는 중 ~' : '🛋️ 빈백에서 휴식 중'}</div>
+        <div className="rh-title">{ACT_TITLE[roofAct] || '🛋️ 휴식 중'}</div>
+        {roofAct === 'footbath' && <FootbathTimer />}
         <div className="rh-btns">
-          {roofAct === 'hammock' && (
+          {(roofAct === 'hammock' || roofAct === 'pyeong') && (
             <button className="zen-btn" onClick={() => (startZenMusic(), useStore.getState().set({ zen: true }))}>
               🌙 멍때리기 모드
             </button>
@@ -142,6 +168,33 @@ function RoofActions() {
           {a.b}
         </button>
       </div>
+    </div>
+  )
+}
+
+const ACT_TITLE = {
+  hammock: '🪢 해먹에서 살랑살랑…',
+  pyeong: '🛏️ 평상에 누워 솔솔 낮잠…',
+  swing: '🪁 하늘 그네 타는 중 ~',
+  beanbag: '🛋️ 빈백에서 휴식 중',
+  footbath: '♨️ 따끈한 족욕 중… 노곤노곤',
+}
+// ♨️ 족욕: 몸이 점점 따뜻해지는 게이지
+function FootbathTimer() {
+  const [t, setT] = useState(0)
+  useEffect(() => {
+    const t0 = Date.now()
+    const iv = setInterval(() => setT((Date.now() - t0) / 1000), 500)
+    return () => clearInterval(iv)
+  }, [])
+  const k = Math.min(1, t / 60)
+  const label = k < 0.25 ? '발끝이 따뜻해져요' : k < 0.6 ? '피로가 스르르 풀려요' : k < 1 ? '온몸이 노곤노곤…' : '완전 충전 완료! 🔋'
+  return (
+    <div className="fb-gauge">
+      <i style={{ width: `${Math.round(k * 100)}%` }} />
+      <span>
+        🌡️ {label} · {Math.floor(t)}초
+      </span>
     </div>
   )
 }

@@ -124,6 +124,10 @@ export const useStore = create((set, get) => ({
   transition: null, // 엘리베이터·미끄럼틀 화면 전환 { kind, label, key }
   garden: { count: 0, recent: [], last: null, bumped: 0 }, // 🌱 공용 텃밭
   roofBoard: null, // 🖍️ 낙서 칠판 { img, by, at }
+  planes: [], // ✈️ 소원 종이비행기 [{ id, by, text, c, at }]
+  planeRead: null, // 읽고 있는 종이비행기 id
+  eyeRank: [], // 📐 도면 눈대중 명예의 전당 [{ by, score, at }]
+  dartRank: [], // 🎯 다트 최고 기록
   react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업
   sidebarOpen: (() => {
     try {

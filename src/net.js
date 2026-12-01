@@ -142,7 +142,7 @@ function applyPeer(id, pr) {
     x: num(pr.x, 23),
     y: Math.max(0, Math.min(10, num(pr.y))),
     floor: pr.fl === 'rooftop' ? 'rooftop' : 'office',
-    act: ['hammock', 'beanbag', 'swing', 'balloon'].includes(pr.ra) ? pr.ra : null,
+    act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath'].includes(pr.ra) ? pr.ra : null,
     z: num(pr.z, 8.8),
     jp: num(pr.jp),
     riding: !!pr.rd,

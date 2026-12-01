@@ -5,8 +5,13 @@
 //   /presence/{id}.ra                      옥상 활동 { k: hammock|beanbag|swing|balloon }
 //   /rooftop_garden/log/{id}                🌱 공용 텃밭 돌보기 기록 { k: water|sun|cheer, by, text?, at }
 //   /rooftop_board                          🖍️ 공용 낙서 칠판 { img: 'data:image/jpeg;base64,…', by, at }
+//   /rooftop_planes/{id}                    ✈️ 소원 종이비행기 { by, text(≤40), c(색 0~5), at }
+//   /rooftop_eye/{id}                       📐 도면 눈대중 테스트 기록 { by, score(0~100), r1, r2, r3, at }
+//   /rooftop_darts/{id}                     🎯 다트 기록 { by, score(0~180), at }
 import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
+import { sendGlobal } from '../chat'
+import { getSessionKey } from '../net'
 import { setNavFloor } from '../nav'
 import { seats } from '../layout'
 import { standSpotFor } from '../Player'
@@ -97,6 +102,46 @@ export async function saveBoard(img) {
   await dbSet('rooftop_board', { img, by: me ? `${me.name} ${me.title || ''}`.trim() : '', at: Date.now() })
 }
 
+/* ───────── ✈️ 소원 종이비행기 ───────── */
+export const PLANE_COLORS = ['#ffffff', '#ffe3e3', '#fff3bf', '#d3f9d8', '#d0ebff', '#e5dbff']
+export async function launchPlane(text, c = 0) {
+  const me = useStore.getState().me
+  const id = newKey()
+  await dbSet(`rooftop_planes/${id}`, { by: me ? `${me.name} ${me.title || ''}`.trim().slice(0, 20) : '', text: String(text).trim().slice(0, 40), c: Math.max(0, Math.min(5, c | 0)), at: Date.now() })
+  return id
+}
+
+/* ───────── 🏆 기록 (📐 눈대중 · 🎯 다트) ───────── */
+const meName = () => {
+  const me = useStore.getState().me
+  return me ? `${me.name} ${me.title || ''}`.trim().slice(0, 20) : ''
+}
+export async function saveEyeScore(score, r) {
+  await dbSet(`rooftop_eye/${newKey()}`, { by: meName(), score: Math.round(score * 10) / 10, r1: r[0], r2: r[1], r3: r[2], at: Date.now() })
+}
+export async function saveDartScore(score) {
+  await dbSet(`rooftop_darts/${newKey()}`, { by: meName(), score: score | 0, at: Date.now() })
+}
+// 사람별 최고 기록만 남겨 TOP N
+function ranking(v, max) {
+  const best = new Map()
+  Object.values(v || {}).forEach((e) => {
+    if (!e || typeof e.score !== 'number' || !isFinite(e.score) || e.score < 0 || e.score > max) return
+    const by = s(e.by, 20)
+    if (!by) return
+    const cur = best.get(by)
+    if (!cur || e.score > cur.score || (e.score === cur.score && n0(e.at) < cur.at)) best.set(by, { by, score: e.score, at: n0(e.at) })
+  })
+  return [...best.values()].sort((a, b) => b.score - a.score || a.at - b.at)
+}
+
+/* ───────── 🎰 잭팟 알림 (전체 채팅) ───────── */
+export async function announceJackpot() {
+  const me = useStore.getState().me
+  if (!me) return
+  await sendGlobal(`[🎰 ${me.name}님이 비밀 옥상에서 잭팟을 터뜨렸습니다!]`, getSessionKey())
+}
+
 let started = false
 export function initRooftop() {
   if (started) return
@@ -113,6 +158,21 @@ export function initRooftop() {
     },
     { last: 2000 }
   )
+  dbOn(
+    'rooftop_planes',
+    (v) => {
+      const weekAgo = Date.now() - 14 * 864e5
+      const list = Object.entries(v || {})
+        .map(([id, e]) => (e && typeof e.text === 'string' && e.text.trim() ? { id, by: s(e.by, 20), text: s(e.text, 40), c: Math.max(0, Math.min(5, n0(e.c) | 0)), at: n0(e.at) } : null))
+        .filter((e) => e && e.at > weekAgo)
+        .sort((a, b) => a.at - b.at)
+        .slice(-14)
+      useStore.getState().set({ planes: list })
+    },
+    { last: 40 }
+  )
+  dbOn('rooftop_eye', (v) => useStore.getState().set({ eyeRank: ranking(v, 100) }), { last: 300 })
+  dbOn('rooftop_darts', (v) => useStore.getState().set({ dartRank: ranking(v, 180) }), { last: 300 })
   dbOn('rooftop_board', (v) => {
     const ok = v && typeof v.img === 'string' && v.img.startsWith('data:image/')
     useStore.getState().set({ roofBoard: ok ? { img: v.img, by: s(v.by, 30), at: n0(v.at) } : null })
@@ -297,5 +357,93 @@ export function stopZenMusic() {
     master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), c.currentTime)
     master.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.2)
     setTimeout(() => master.disconnect(), 1500)
+  } catch {}
+}
+
+/* ───────── 미니게임 효과음 ───────── */
+function tone(f, dur, type = 'sine', vol = 0.15, at = 0, slide = 0) {
+  try {
+    const c = ctx()
+    const t = c.currentTime + 0.01 + at
+    const o = c.createOscillator()
+    const g = c.createGain()
+    o.type = type
+    o.frequency.setValueAtTime(f, t)
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + dur)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(g).connect(c.destination)
+    o.start(t)
+    o.stop(t + dur + 0.02)
+  } catch {}
+}
+function noise(dur, freq, q = 1, vol = 0.3, at = 0, type = 'bandpass') {
+  try {
+    const c = ctx()
+    const t = c.currentTime + 0.01 + at
+    const buf = c.createBuffer(1, Math.max(1, c.sampleRate * dur), c.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const f = c.createBiquadFilter()
+    f.type = type
+    f.frequency.value = freq
+    f.Q.value = q
+    const g = c.createGain()
+    g.gain.value = vol
+    src.connect(f).connect(g).connect(c.destination)
+    src.start(t)
+  } catch {}
+}
+export const sfx = {
+  tick: () => tone(1400 + Math.random() * 300, 0.04, 'square', 0.04),
+  reelStop: () => (tone(220, 0.12, 'triangle', 0.18), noise(0.05, 1800, 1, 0.15)),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, 'triangle', 0.16, i * 0.1)),
+  jackpot: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 'square', 0.07, i * 0.09)),
+  lose: () => tone(330, 0.35, 'triangle', 0.12, 0, -140),
+  dartThrow: () => noise(0.18, 2400, 0.8, 0.18),
+  dartHit: () => (noise(0.06, 900, 1.2, 0.5), tone(140, 0.12, 'sine', 0.25)),
+  clack: (v = 1) => (tone(2100, 0.05, 'sine', 0.12 * v), noise(0.03, 3500, 2, 0.2 * v)),
+  pocket: () => (tone(160, 0.2, 'sine', 0.25, 0, -60), noise(0.12, 500, 1, 0.2)),
+  flip: () => noise(0.12, 1600, 0.7, 0.25),
+  ding: () => tone(1320, 0.5, 'sine', 0.12),
+  click: () => tone(900, 0.05, 'sine', 0.08),
+  whooshSoft: () => noise(0.7, 900, 0.6, 0.15),
+  splash: () => (noise(0.5, 700, 0.5, 0.25), noise(0.3, 2500, 1, 0.08, 0.1)),
+}
+// 🍖 지글지글 (고기가 그릴에 있는 동안 계속)
+let sizzle = null
+export function setSizzle(level) {
+  try {
+    const c = ctx()
+    if (!sizzle) {
+      const len = 2
+      const buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate)
+      const d = buf.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() < 0.02 ? (Math.random() * 2 - 1) : (Math.random() * 2 - 1) * 0.25
+      const src = c.createBufferSource()
+      src.buffer = buf
+      src.loop = true
+      const hp = c.createBiquadFilter()
+      hp.type = 'highpass'
+      hp.frequency.value = 2500
+      const g = c.createGain()
+      g.gain.value = 0
+      src.connect(hp).connect(g).connect(c.destination)
+      src.start()
+      sizzle = { src, g }
+    }
+    sizzle.g.gain.setTargetAtTime(Math.min(0.5, level * 0.12), c.currentTime, 0.15)
+    if (level <= 0) {
+      const z = sizzle
+      sizzle = null
+      setTimeout(() => {
+        try {
+          z.src.stop()
+        } catch {}
+      }, 600)
+    }
   } catch {}
 }

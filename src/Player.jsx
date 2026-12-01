@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import Character from './Character'
 import { live, useStore } from './store'
 import { isFree, findPath, nearestFreePoint } from './nav'
-import { ROOF_SPOTS, SWING, HAMMOCK, roofZone } from './rooftop/layout'
+import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, roofZone } from './rooftop/layout'
 import { Balloons } from './rooftop/RooftopScene'
 import { zoneAt, PANTRY, W, D, seats, chairOf, ROULETTE } from './layout'
 import { TREE, COFFEE, MODELS, STROLLER, NIRO, STORY, NOTION } from './furniture'
@@ -257,7 +257,16 @@ export function Player() {
         return
       }
       const sp = ROOF_SPOTS[spot]
-      const to = kind === 'hammock' ? { x: HAMMOCK.x + 0.62, z: HAMMOCK.z, rot: Math.PI / 2 } : kind === 'swing' ? { x: SWING.x, z: SWING.z, rot: Math.PI } : { x: sp.x, z: sp.z, rot: 0 }
+      const to =
+        kind === 'hammock'
+          ? { x: HAMMOCK.x + 0.62, z: HAMMOCK.z, rot: Math.PI / 2 }
+          : kind === 'pyeong'
+            ? { x: PYEONG.x + 0.55, z: PYEONG.z, rot: Math.PI / 2 }
+            : kind === 'footbath'
+              ? { x: footbathSeatX(), z: FOOTBATH.z - FOOTBATH.d / 2 - 0.02, rot: 0 }
+              : kind === 'swing'
+                ? { x: SWING.x, z: SWING.z, rot: Math.PI }
+                : { x: sp.x, z: sp.z, rot: 0 }
       glide.current = { x: to.x, z: to.z, rot: to.rot, then: 'act', act: { kind, spot, t0: 0 } }
     }
     // 오브젝트 클릭 → 가까우면 바로, 멀면 걸어가서 도착하면 실행
@@ -464,17 +473,18 @@ export function Player() {
       if (p.y === 0) p.vy = 0
     }
     const ak = p.activity ? p.activity.kind : null
+    const lying = ak === 'hammock' || ak === 'pyeong'
     anim.current.air = p.y > 0.02 && !ak
 
     p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
-    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing'
+    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath'
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
       group.current.position.set(p.x, p.y, p.z)
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
-      group.current.rotation.set(ak === 'hammock' ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
+      group.current.rotation.set(lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
     strollerAnim.current.moving = p.moving
 
@@ -539,6 +549,14 @@ export function Player() {
   )
 }
 
+// ♨️ 족욕탕: 여러 명이 나란히 앉도록 내 자리 x를 정함 (이미 앉은 사람과 겹치지 않게)
+function footbathSeatX() {
+  const others = useStore.getState().remotes || {}
+  const taken = Object.values(others).filter((r) => r && r.act === 'footbath' && r.floor === 'rooftop').map((r) => r.x)
+  const slots = [-0.75, 0, 0.75].map((d) => FOOTBATH.x + d)
+  return slots.find((x) => taken.every((t) => Math.abs(t - x) > 0.4)) ?? FOOTBATH.x
+}
+
 // 🌿 옥상 활동 한 프레임
 function roofActivityFrame(p, dt) {
   const a = p.activity
@@ -548,6 +566,15 @@ function roofActivityFrame(p, dt) {
     p.y = HAMMOCK.y + 0.1 + Math.sin(t * 1.3) * 0.025
     p.rot = Math.PI / 2
     p.x = HAMMOCK.x + 0.62 + Math.sin(t * 1.3) * 0.02
+  } else if (a.kind === 'pyeong') {
+    // 평상에 누워 새근새근 (숨 쉬듯 아주 살짝)
+    p.y = PYEONG.top + 0.12 + Math.sin(t * 1.1) * 0.006
+    p.rot = Math.PI / 2
+  } else if (a.kind === 'footbath') {
+    // ♨️ 족욕탕 가장자리에 앉아 발 담그기: 몸을 천천히 좌우로 흔들며 노곤노곤
+    p.y = 0.02
+    p.rot = 0
+    a.tilt = -0.08 + Math.sin(t * 0.9) * 0.035
   } else if (a.kind === 'beanbag') {
     p.y = -0.12
   } else if (a.kind === 'swing') {
@@ -653,10 +680,14 @@ export function RemotePlayer({ r }) {
       p.rot = Math.PI
       actY = SWING.top - Math.cos(th) * SWING.len - 0.45
       tilt = th
-    } else if (r.act === 'hammock') {
+    } else if (r.act === 'hammock' || r.act === 'pyeong') {
       tilt = -Math.PI / 2
       p.rot = Math.PI / 2
       actY = r.y
+    } else if (r.act === 'footbath') {
+      tilt = -0.08 + Math.sin(performance.now() / 1000 * 0.9) * 0.035
+      p.rot = 0
+      actY = 0.02
     } else if (r.act) actY = r.act === 'beanbag' ? -0.12 : r.y
     // 🦘 점프
     const j = jumpSim.current
@@ -674,7 +705,7 @@ export function RemotePlayer({ r }) {
       j.y = r.act === 'swing' ? actY : THREE.MathUtils.damp(j.y, actY, 8, dt)
     }
     anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
-    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing'
+    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath'
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
     if (group.current) {
