@@ -308,6 +308,51 @@
           ".validate": "false"
         }
       }
+    },
+    "dm": {
+      "$pair": {
+        ".read": "auth != null && $pair.contains('__')",
+        ".indexOn": [
+          "at"
+        ],
+        "$msgId": {
+          ".write": "auth != null && !data.exists() && $pair.contains('__')",
+          ".validate": "newData.hasChildren(['from', 'to', 'text', 'at']) && ($pair.beginsWith(newData.child('from').val() + '__') || $pair.endsWith('__' + newData.child('from').val())) && ($pair.beginsWith(newData.child('to').val() + '__') || $pair.endsWith('__' + newData.child('to').val()))",
+          "from": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "to": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "dm_inbox": {
+      "$name": {
+        ".read": "auth != null",
+        "$from": {
+          ".write": "auth != null && $from.length <= 20 && $name.length <= 20",
+          ".validate": "newData.hasChildren(['text', 'at'])",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
     }
   }
 }
