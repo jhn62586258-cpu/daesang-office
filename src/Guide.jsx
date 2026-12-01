@@ -5,6 +5,7 @@ import { walls, seats, roomLabels, W, D, ROULETTE } from './layout'
 import { COFFEE, MODELS, DDAY, STORY, NOTION, NIRO } from './furniture'
 import { Sheet, sysMsg } from './UI'
 import { goToDesk } from './PeopleUI'
+import { goOffice } from './rooftop/roof'
 
 const SEEN_KEY = 'archi-office-3d-guide-seen'
 
@@ -71,6 +72,11 @@ const ZONES = [
 ]
 
 function moveTo(p, label) {
+  if (useStore.getState().floor !== 'office') {
+    goOffice('elevator')
+    setTimeout(() => moveTo(p, label), 900)
+    return
+  }
   useStore.getState().set({ modal: null, overview: false })
   window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: p.x, z: p.z } }))
   sysMsg(`🧭 ${label}(으)로 이동해요.`)

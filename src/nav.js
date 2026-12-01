@@ -1,5 +1,6 @@
 import { walls, seats, W, D } from './layout'
 import { furniture } from './furniture'
+import { roofObstacles, ROOF } from './rooftop/layout'
 
 export const RADIUS = 0.26
 
@@ -32,30 +33,55 @@ for (const f of furniture) {
   obstacles.push({ x1: f.x - f.w / 2 + shrink, x2: f.x + f.w / 2 - shrink, z1: f.z - f.d / 2 + shrink, z2: f.z + f.d / 2 - shrink })
 }
 
-export function isFree(x, z, r = RADIUS) {
+// v12: 층별 장애물 — 'office'(1층) | 'rooftop'(옥상 정원)
+let floor = 'office'
+export const getNavFloor = () => floor
+export function setNavFloor(f) {
+  floor = f === 'rooftop' ? 'rooftop' : 'office'
+}
+function isFreeOn(fl, x, z, r) {
+  if (fl === 'rooftop') {
+    if (x < ROOF.x1 + r - 0.25 || z < ROOF.z1 + r - 0.25 || x > ROOF.x2 - r + 0.25 || z > ROOF.z2 - r + 0.25) return false
+    return !hit(roofObstacles, x, z, r)
+  }
   if (x < r || z < r || x > W - r || z > D - r) return false
-  for (const o of obstacles) {
+  return !hit(obstacles, x, z, r)
+}
+export function isFree(x, z, r = RADIUS) {
+  return isFreeOn(floor, x, z, r)
+}
+function hit(list, x, z, r) {
+  for (const o of list) {
     // 원-사각형 충돌
     const cx = Math.max(o.x1, Math.min(x, o.x2))
     const cz = Math.max(o.z1, Math.min(z, o.z2))
     const dx = x - cx
     const dz = z - cz
-    if (dx * dx + dz * dz < r * r) return false
+    if (dx * dx + dz * dz < r * r) return true
   }
-  return true
+  return false
 }
 
 // ── A* 경로 탐색 그리드
 const CELL = 0.15
 const GW = Math.ceil(W / CELL)
 const GD = Math.ceil(D / CELL)
-const grid = new Uint8Array(GW * GD)
-for (let j = 0; j < GD; j++)
-  for (let i = 0; i < GW; i++) grid[j * GW + i] = isFree((i + 0.5) * CELL, (j + 0.5) * CELL, RADIUS + 0.03) ? 1 : 0
+const makeGrid = (fl) => {
+  const gr = new Uint8Array(GW * GD)
+  for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) gr[j * GW + i] = isFreeOn(fl, (i + 0.5) * CELL, (j + 0.5) * CELL, RADIUS + 0.03) ? 1 : 0
+  return gr
+}
+const grids = { office: makeGrid('office'), rooftop: makeGrid('rooftop') }
 
 const toCell = (x, z) => [Math.min(GW - 1, Math.max(0, Math.floor(x / CELL))), Math.min(GD - 1, Math.max(0, Math.floor(z / CELL)))]
 const center = (i, j) => [(i + 0.5) * CELL, (j + 0.5) * CELL]
-const ok = (i, j) => i >= 0 && j >= 0 && i < GW && j < GD && grid[j * GW + i] === 1
+const ok = (i, j) => i >= 0 && j >= 0 && i < GW && j < GD && grids[floor][j * GW + i] === 1
+
+// 가장 가까운 걸을 수 있는 칸 (풍선 착지 등에 사용)
+export function nearestFreePoint(x, z) {
+  const c = nearestFree(...toCell(x, z))
+  return c ? { x: center(...c)[0], z: center(...c)[1] } : null
+}
 
 function nearestFree(i, j) {
   if (ok(i, j)) return [i, j]

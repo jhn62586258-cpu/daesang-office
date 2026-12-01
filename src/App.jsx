@@ -15,17 +15,22 @@ import { initChat } from './chat'
 import { Ambience } from './Ambience'
 import { useStore } from './store'
 import { START } from './layout'
+import RooftopScene from './rooftop/RooftopScene'
+import { RooftopUI } from './rooftop/RoofUI'
 
 function Remotes() {
   const remotes = useStore((s) => s.remotes)
+  const floor = useStore((s) => s.floor)
+  // v12: 같은 층에 있는 동료만 3D로 보임
   return Object.values(remotes)
-    .filter((r) => r.name)
+    .filter((r) => r.name && (r.floor || 'office') === floor)
     .map((r) => <RemotePlayer key={r.id} r={r} />)
 }
 
 let started = false
 export default function App() {
   const joined = useStore((s) => s.joined)
+  const floor = useStore((s) => s.floor)
   useEffect(() => {
     if (started) return
     started = true
@@ -47,7 +52,7 @@ export default function App() {
         }}
       >
         <Ambience />
-        <Office />
+        {floor === 'rooftop' ? <RooftopScene /> : <Office />}
         <ClickMarker />
         {joined && <Player />}
         <Remotes />
@@ -65,6 +70,7 @@ export default function App() {
       <ReactionKeys />
       <GuideModalHost />
       <ActionPanel />
+      <RooftopUI />
       <JumpButton />
       <Modals />
       <EntryModal />

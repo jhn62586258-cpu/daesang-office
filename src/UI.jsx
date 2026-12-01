@@ -303,6 +303,7 @@ export function EntryModal() {
 /* ───────────────────── 상황별 액션 버튼 ───────────────────── */
 export function ActionPanel() {
   const joined = useStore((s) => s.joined)
+  const onRoof = useStore((s) => s.floor === 'rooftop') // 옥상에서는 옥상 전용 버튼(RooftopUI)만
   const inPantry = useStore((s) => s.inPantry)
   const nearSeat = useStore((s) => s.nearSeat)
   const nearBoard = useStore((s) => s.nearBoard)
@@ -325,6 +326,7 @@ export function ActionPanel() {
   const modal = useStore((s) => s.modal)
   const me = useStore((s) => s.me)
   const deskNotes = useStore((s) => s.deskNotes)
+  if (onRoof) return null
   if (!joined || modal) return null
   const countFor = (name) => deskNotes.filter((n) => n.seat === name).length
   // 💌 비밀 쪽지는 책상 주인만 열어볼 수 있음

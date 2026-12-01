@@ -353,6 +353,50 @@
           }
         }
       }
+    },
+    "rooftop_garden": {
+      ".read": "auth != null",
+      "log": {
+        ".indexOn": [
+          "at"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['k', 'by', 'at'])",
+          "k": {
+            ".validate": "newData.val() === 'water' || newData.val() === 'sun' || newData.val() === 'cheer'"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "rooftop_board": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".validate": "newData.hasChildren(['img', 'by', 'at'])",
+      "img": {
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 400000"
+      },
+      "by": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": "false"
+      }
     }
   }
 }

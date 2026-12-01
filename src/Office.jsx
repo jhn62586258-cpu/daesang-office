@@ -7,6 +7,7 @@ import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION } from './furniture'
 import { STORIES, todayStoryIndex } from './stories'
 import { lampMats, glowMat, lampOn, glowOnMat } from './Ambience'
+import { OFFICE_ELEVATOR } from './rooftop/layout'
 import { furniture } from './furniture'
 import { wallThickness } from './nav'
 import { live, useStore } from './store'
@@ -86,6 +87,59 @@ function Floors() {
       <mesh position={[1.65, 0.006, 7.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[1.45, 48]} />
         <meshStandardMaterial color="#c9b79c" roughness={1} />
+      </mesh>
+    </group>
+  )
+}
+
+// 🛗 엘리베이터 (부출입구 쪽 통로) — 평범한 문. 가까이서 문을 누르면 버튼 패널이 열려요.
+function ElevatorDoor() {
+  const { x, z } = OFFICE_ELEVATOR
+  const click = (e) => {
+    e.stopPropagation()
+    if (!useStore.getState().joined) return
+    window.dispatchEvent(new CustomEvent('office-elevator'))
+  }
+  return (
+    <group position={[x, 0, z]} rotation={[0, Math.PI / 2, 0]} onClick={click} onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))} onPointerOut={() => (document.body.style.cursor = '')}>
+      {/* 문틀 */}
+      <mesh position={[0, 1.12, -0.01]}>
+        <boxGeometry args={[1.42, 2.24, 0.04]} />
+        <meshStandardMaterial color="#8d9196" metalness={0.5} roughness={0.4} />
+      </mesh>
+      {/* 양쪽 미닫이 문 */}
+      {[-0.31, 0.31].map((dx) => (
+        <mesh key={dx} position={[dx, 1.05, 0.015]}>
+          <boxGeometry args={[0.6, 2.06, 0.02]} />
+          <meshStandardMaterial color="#c8cdd3" metalness={0.75} roughness={0.22} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.05, 0.027]}>
+        <boxGeometry args={[0.012, 2.06, 0.005]} />
+        <meshStandardMaterial color="#6c7177" />
+      </mesh>
+      {/* 층 표시등 */}
+      <mesh position={[0, 2.38, 0.0]}>
+        <boxGeometry args={[0.36, 0.14, 0.03]} />
+        <meshStandardMaterial color="#1b1b1b" emissive="#ff8c1a" emissiveIntensity={0.55} />
+      </mesh>
+      {/* 호출 버튼 */}
+      <group position={[0.92, 1.12, 0.0]}>
+        <mesh>
+          <boxGeometry args={[0.14, 0.28, 0.025]} />
+          <meshStandardMaterial color="#9aa0a6" metalness={0.6} roughness={0.3} />
+        </mesh>
+        {[0.06, -0.06].map((y) => (
+          <mesh key={y} position={[0, y, 0.016]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.01, 16]} />
+            <meshStandardMaterial color="#f1f3f5" emissive="#ffd8a8" emissiveIntensity={0.25} />
+          </mesh>
+        ))}
+      </group>
+      {/* 클릭하기 쉽게 투명 히트박스 */}
+      <mesh position={[0.15, 1.1, 0.08]} visible={false}>
+        <boxGeometry args={[1.8, 2.3, 0.2]} />
+        <meshBasicMaterial />
       </mesh>
     </group>
   )
@@ -970,6 +1024,7 @@ export default function Office() {
   return (
     <group>
       <Floors />
+      <ElevatorDoor />
       <ClickFloor />
       {walls.map((wl, i) => (
         <Wall key={i} wl={wl} />

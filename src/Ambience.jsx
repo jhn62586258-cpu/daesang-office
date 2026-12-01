@@ -176,6 +176,7 @@ export function Ambience() {
   const walk = useRef()
   const lightMode = useStore((s) => s.lightMode)
   const timeMode = useStore((s) => s.timeMode)
+  const onRoof = useStore((s) => s.floor === 'rooftop') // 옥상: 천장 조명·창밖 배경·바깥 지면은 숨김 (옥상 장면이 하늘·도시를 그림)
   const skies = useMemo(() => ({ day: skyTexture('day'), sunset: skyTexture('sunset'), night: skyTexture('night') }), [])
   const tmp = useMemo(() => new THREE.Color(), [])
 
@@ -197,9 +198,12 @@ export function Ambience() {
     const k = 1 - Math.exp(-2.5 * dt) // 부드러운 전환
     const lc = (col, hex) => col.lerp(tmp.set(hex), k)
     const ln = (a, b) => a + (b - a) * k
-    lc(scene.background, p.bg)
-    lc(scene.fog.color, p.bg)
-    scene.fog.near = ln(scene.fog.near, p.fogNear)
+    if (useStore.getState().floor !== 'rooftop') {
+      lc(scene.background, p.bg)
+      lc(scene.fog.color, p.bg)
+      scene.fog.near = ln(scene.fog.near, p.fogNear)
+      scene.fog.far = ln(scene.fog.far, 75)
+    }
     if (hemi.current) {
       lc(hemi.current.color, p.hemiSky)
       lc(hemi.current.groundColor, p.hemiGround)
@@ -248,10 +252,10 @@ export function Ambience() {
       >
         <object3D attach="target" position={[W / 2, 0, D / 2]} />
       </directionalLight>
-      {CEIL.map(([x, z], i) => (
+      {!onRoof && CEIL.map(([x, z], i) => (
         <pointLight key={i} ref={(l) => (ceil.current[i] = l)} position={[x, 2.45, z]} intensity={0} distance={6.5} decay={1.6} color="#ffd9a8" />
       ))}
-      {PENDANTS.map((p, i) => (
+      {!onRoof && PENDANTS.map((p, i) => (
         <group key={i} position={[p.x, 2.42, p.z]} rotation={[0, p.alongZ ? Math.PI / 2 : 0, 0]}>
           <mesh material={lampMats.fixture}>
             <boxGeometry args={[p.l, 0.04, 0.08]} />
@@ -265,16 +269,16 @@ export function Ambience() {
         </group>
       ))}
       {/* 창밖 하늘 + 도시 스카이라인 */}
-      <mesh position={[W / 2, 5, -5]}>
+      <mesh position={[W / 2, 5, -5]} visible={!onRoof}>
         <planeGeometry args={[80, 18]} />
         <meshBasicMaterial map={skies[timeMode]} fog={false} />
       </mesh>
       {/* 바깥 지면 */}
-      <mesh position={[W / 2, -0.03, D / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[W / 2, -0.03, D / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow visible={!onRoof}>
         <planeGeometry args={[W + 60, D + 40]} />
         <meshStandardMaterial ref={ground} color="#cfc6b8" roughness={1} />
       </mesh>
-      <mesh position={[W / 2, -0.015, D + 1.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[W / 2, -0.015, D + 1.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow visible={!onRoof}>
         <planeGeometry args={[W + 1, 2.6]} />
         <meshStandardMaterial ref={walk} color="#d9d3c9" roughness={1} />
       </mesh>

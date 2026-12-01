@@ -5,7 +5,9 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import Character from './Character'
 import { live, useStore } from './store'
-import { isFree, findPath } from './nav'
+import { isFree, findPath, nearestFreePoint } from './nav'
+import { ROOF_SPOTS, SWING, HAMMOCK, roofZone } from './rooftop/layout'
+import { Balloons } from './rooftop/RooftopScene'
 import { zoneAt, PANTRY, W, D, seats, chairOf, ROULETTE } from './layout'
 import { TREE, COFFEE, MODELS, STROLLER, NIRO, STORY, NOTION } from './furniture'
 import { Stroller } from './Extras'
@@ -18,6 +20,10 @@ const GRAVITY = 17
 // 하린이 전용 유모차: 닉네임에 '하린'이 들어가면 탈 수 있음
 export const canRide = (name) => typeof name === 'string' && name.includes('하린')
 const GLIDE = 2.0
+const FLY_SPEED = 2.8 // 🎈 풍선 비행
+const FLY_V = 1.9
+const FLY_BOUNDS = { x1: -4, x2: 32.5, z1: -4, z2: 13.5, y: 9 }
+const OFFICE_FLAGS = { inPantry: false, nearBoard: false, nearRoulette: false, nearTree: false, nearCoffee: false, nearDday: false, nearStroller: false, nearNiro: false, nearStory: false, nearNotion: false, nearModels: false, nearSeat: null }
 const keys = new Set()
 const KEYMAP = {
   ArrowUp: 'u', KeyW: 'u',
@@ -127,6 +133,8 @@ export function Player() {
   const afterStand = useRef(null) // 일어난 뒤 이어서 할 클릭 이동
   const strollerAnim = useRef({ moving: false })
   const riding = useStore((s) => s.riding)
+  const roofAct = useStore((s) => s.roofAct)
+  const pendingAct = useRef(null) // 🌿 옥상 오브젝트로 걸어가는 중
 
   useEffect(() => {
     const goTo = (x, z) => {
@@ -150,7 +158,20 @@ export function Player() {
       afterStand.current = then || null
     }
     const down = (e) => {
-      if (typing() || useStore.getState().modal) return
+      if (typing() || useStore.getState().modal || useStore.getState().zen) return
+      const act = live.player.activity
+      if (act && act.kind === 'balloon') {
+        // 🎈 Space 상승 · Shift 하강
+        if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+          e.preventDefault()
+          keys.add(e.code === 'Space' ? 'up' : 'dn')
+          return
+        }
+      } else if (act && KEYMAP[e.code]) {
+        e.preventDefault()
+        endActivity()
+        return
+      }
       if (e.code === 'Space') {
         e.preventDefault() // 포커스된 버튼이 눌리거나 화면이 스크롤되지 않게
         if (!e.repeat) jump()
@@ -169,10 +190,16 @@ export function Player() {
     const up = (e) => {
       const k = KEYMAP[e.code]
       if (k) keys.delete(k)
+      if (e.code === 'Space') keys.delete('up')
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('dn')
     }
     const blur = () => keys.clear()
     const click = (e) => {
       const { x, z } = e.detail
+      const act = live.player.activity
+      if (act && act.kind === 'balloon') return // 비행 중에는 [착지하기]로
+      if (act) return endActivity({ x, z })
+      pendingAct.current = null
       if (seatInfo.current) return standUp({ x, z })
       if (glide.current) {
         if (glide.current.then === 'stand') afterStand.current = { x, z }
@@ -193,7 +220,80 @@ export function Player() {
         live.target = null
       }
     }
-    const stand = () => standUp()
+    const stand = () => (live.player.activity ? endActivity() : standUp())
+    /* ───── 🌿 옥상 활동 ───── */
+    const endActivity = (then) => {
+      const p = live.player
+      const a = p.activity
+      if (!a) return
+      p.activity = null
+      useStore.getState().set({ roofAct: null })
+      if (a.kind === 'balloon') {
+        // 착지: 걸을 수 있는 곳이면 그 자리, 아니면 가장 가까운 바닥으로
+        p.y = 0
+        p.vy = 0
+        if (!isFree(p.x, p.z)) {
+          const n = nearestFreePoint(p.x, p.z)
+          if (n) glide.current = { x: n.x, z: n.z, then: 'stand' }
+        }
+      } else {
+        p.y = 0
+        const sp = ROOF_SPOTS[a.spot]
+        glide.current = { x: sp.stand.x, z: sp.stand.z, then: 'stand' }
+      }
+      afterStand.current = then || null
+    }
+    const startActivity = (e) => {
+      const { kind, spot } = e.detail
+      const p = live.player
+      if (p.activity || seatInfo.current) return
+      path.current = null
+      live.target = null
+      pendingAct.current = null
+      if (kind === 'balloon') {
+        p.activity = { kind, spot, t0: performance.now() }
+        p.vy = 0
+        useStore.getState().set({ roofAct: kind })
+        return
+      }
+      const sp = ROOF_SPOTS[spot]
+      const to = kind === 'hammock' ? { x: HAMMOCK.x + 0.62, z: HAMMOCK.z, rot: Math.PI / 2 } : kind === 'swing' ? { x: SWING.x, z: SWING.z, rot: Math.PI } : { x: sp.x, z: sp.z, rot: 0 }
+      glide.current = { x: to.x, z: to.z, rot: to.rot, then: 'act', act: { kind, spot, t0: 0 } }
+    }
+    // 오브젝트 클릭 → 가까우면 바로, 멀면 걸어가서 도착하면 실행
+    const approach = (e) => {
+      const id = e.detail.id
+      const sp = ROOF_SPOTS[id]
+      const p = live.player
+      if (!sp) return
+      // 일어나는 중이거나 다른 활동 중이면 끝난 뒤 이어서 가기
+      if (p.activity) return endActivity({ approach: id })
+      if (glide.current) {
+        if (glide.current.then === 'stand') afterStand.current = { approach: id }
+        return
+      }
+      if (seatInfo.current) return standUp({ approach: id })
+      if (Math.hypot(p.x - sp.stand.x, p.z - sp.stand.z) < 0.6 || Math.hypot(p.x - sp.x, p.z - sp.z) < sp.r) {
+        window.dispatchEvent(new CustomEvent('roof-arrive', { detail: { id } }))
+        return
+      }
+      pendingSit.current = null
+      if (goTo(sp.stand.x, sp.stand.z)) pendingAct.current = id
+    }
+    const land = () => {
+      const p = live.player
+      if (p.activity && p.activity.kind === 'balloon') p.activity.landing = true
+    }
+    const reset = () => {
+      path.current = null
+      glide.current = null
+      seatInfo.current = null
+      pendingSit.current = null
+      pendingAct.current = null
+      afterStand.current = null
+      keys.clear()
+      useStore.getState().set({ ...OFFICE_FLAGS, nearRoof: null })
+    }
     // 🦘 점프: 바닥에 있을 때만 (앉아 있거나 유모차 탑승 중에는 불가)
     const jump = () => {
       const p = live.player
@@ -215,6 +315,10 @@ export function Player() {
       p.riding = false
       useStore.getState().set({ riding: false })
     }
+    window.addEventListener('roof-activity', startActivity)
+    window.addEventListener('roof-approach', approach)
+    window.addEventListener('roof-land', land)
+    window.addEventListener('floor-reset', reset)
     window.addEventListener('jump-request', jump)
     window.addEventListener('ride-request', ride)
     window.addEventListener('unride-request', unride)
@@ -231,6 +335,10 @@ export function Player() {
       window.removeEventListener('floor-click', click)
       window.removeEventListener('sit-request', sit)
       window.removeEventListener('stand-request', stand)
+      window.removeEventListener('roof-activity', startActivity)
+      window.removeEventListener('roof-approach', approach)
+      window.removeEventListener('roof-land', land)
+      window.removeEventListener('floor-reset', reset)
       window.removeEventListener('jump-request', jump)
       window.removeEventListener('ride-request', ride)
       window.removeEventListener('unride-request', unride)
@@ -276,18 +384,25 @@ export function Player() {
           p.sitting = true
           seatInfo.current = { idx: g.idx, stand: g.stand }
           useStore.getState().set({ sitting: g.idx })
+        } else if (g.then === 'act') {
+          p.activity = { ...g.act, t0: performance.now() }
+          useStore.getState().set({ roofAct: g.act.kind })
         } else if (g.then === 'ride') {
           p.riding = true
           useStore.getState().set({ riding: true })
         } else if (g.then === 'stand' && afterStand.current) {
           const t = afterStand.current
           afterStand.current = null
-          window.dispatchEvent(new CustomEvent('floor-click', { detail: t }))
+          if (t.approach) window.dispatchEvent(new CustomEvent('roof-approach', { detail: { id: t.approach } }))
+          else window.dispatchEvent(new CustomEvent('floor-click', { detail: t }))
         }
       } else {
         p.x += (dx / dist) * step
         p.z += (dz / dist) * step
       }
+    } else if (p.activity) {
+      roofActivityFrame(p, dt)
+      moving = p.activity && p.activity.kind === 'balloon' && p.activity.moving
     } else if (seatInfo.current) {
       const c = chairOf(seats[seatInfo.current.idx])
       p.rot = dampAngle(p.rot, c.rot, 10, dt)
@@ -329,6 +444,10 @@ export function Player() {
         }
         if (dist > 0.01) p.rot = dampAngle(p.rot, Math.atan2(dx, dz), 12, dt)
         moving = true
+      } else if (pendingAct.current) {
+        const id = pendingAct.current
+        pendingAct.current = null
+        window.dispatchEvent(new CustomEvent('roof-arrive', { detail: { id } }))
       } else if (pendingSit.current) {
         // 의자 뒤에 도착 → 의자로 미끄러지듯 앉기
         const { idx, spot } = pendingSit.current
@@ -338,27 +457,42 @@ export function Player() {
       }
     }
 
-    // 🦘 점프 물리
-    if (p.y > 0 || p.vy > 0) {
+    // 🦘 점프 물리 (옥상 활동 중에는 높이를 활동이 직접 정함)
+    if (!p.activity && (p.y > 0 || p.vy > 0)) {
       p.vy -= GRAVITY * dt
       p.y = Math.max(0, p.y + p.vy * dt)
       if (p.y === 0) p.vy = 0
     }
-    anim.current.air = p.y > 0.02
+    const ak = p.activity ? p.activity.kind : null
+    anim.current.air = p.y > 0.02 && !ak
 
     p.moving = moving || !!glide.current
-    anim.current.moving = p.moving && !p.sitting
-    anim.current.sitting = p.sitting || p.riding
-    idle.current = p.moving || p.sitting || p.riding ? 0 : idle.current + dt
+    anim.current.moving = p.moving && !p.sitting && !ak
+    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing'
+    idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
       group.current.position.set(p.x, p.y, p.z)
-      group.current.rotation.y = p.rot
+      // 해먹: 눕기 · 그네: 앞뒤로 기울기
+      group.current.rotation.set(ak === 'hammock' ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
     strollerAnim.current.moving = p.moving
 
     // 주변 상호작용 판정
     const st = useStore.getState()
+    if (st.floor === 'rooftop') {
+      // 🌿 옥상: 가장 가까운 오브젝트
+      st.setIf('zone', roofZone(p.x, p.z))
+      let best = null
+      let bd = Infinity
+      if (!p.activity && !glide.current)
+        for (const [id, sp] of Object.entries(ROOF_SPOTS)) {
+          const d = Math.min(Math.hypot(p.x - sp.x, p.z - sp.z), Math.hypot(p.x - sp.stand.x, p.z - sp.stand.z) + 0.3)
+          if (d < sp.r && d < bd) (bd = d), (best = id)
+        }
+      st.setIf('nearRoof', best)
+      return
+    }
     st.setIf('zone', zoneAt(p.x, p.z))
     st.setIf('inPantry', p.x > PANTRY.x1 && p.z > PANTRY.z1)
     st.setIf('nearBoard', p.x > 6.9 && p.x < 10.1 && p.z > 2.6 && p.z < 4.7)
@@ -399,9 +533,64 @@ export function Player() {
       ) : (
         <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
       )}
-      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
+      {roofAct === 'balloon' && <Balloons />}
+      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
     </group>
   )
+}
+
+// 🌿 옥상 활동 한 프레임
+function roofActivityFrame(p, dt) {
+  const a = p.activity
+  const t = (performance.now() - (a.t0 || 0)) / 1000
+  if (a.kind === 'hammock') {
+    // 해먹에 누워 살랑살랑
+    p.y = HAMMOCK.y + 0.1 + Math.sin(t * 1.3) * 0.025
+    p.rot = Math.PI / 2
+    p.x = HAMMOCK.x + 0.62 + Math.sin(t * 1.3) * 0.02
+  } else if (a.kind === 'beanbag') {
+    p.y = -0.12
+  } else if (a.kind === 'swing') {
+    // 진자 운동: 처음엔 작게 시작해서 부드럽게 커짐
+    const amp = 0.52 * Math.min(1, t / 3)
+    const th = amp * Math.sin(t * 2.05)
+    p.rot = Math.PI
+    p.x = SWING.x
+    p.z = SWING.z - Math.sin(th) * SWING.len
+    p.y = SWING.top - Math.cos(th) * SWING.len - 0.45
+    a.tilt = th
+  } else if (a.kind === 'balloon') {
+    let vx = 0
+    let vz = 0
+    if (!typing() && !useStore.getState().modal) {
+      if (keys.has('u')) vz -= 1
+      if (keys.has('d')) vz += 1
+      if (keys.has('l')) vx -= 1
+      if (keys.has('r')) vx += 1
+    }
+    a.moving = false
+    if (vx || vz) {
+      const len = Math.hypot(vx, vz)
+      p.x = THREE.MathUtils.clamp(p.x + (vx / len) * FLY_SPEED * dt, FLY_BOUNDS.x1, FLY_BOUNDS.x2)
+      p.z = THREE.MathUtils.clamp(p.z + (vz / len) * FLY_SPEED * dt, FLY_BOUNDS.z1, FLY_BOUNDS.z2)
+      p.rot = dampAngle(p.rot, Math.atan2(vx, vz), 8, dt)
+      a.moving = true
+    }
+    // 위아래: Space 상승 · Shift 하강 · 아무것도 안 누르면 둥실둥실 떠 있기
+    let target = 0
+    if (a.landing) target = -FLY_V * 1.3
+    else if (keys.has('up')) target = FLY_V
+    else if (keys.has('dn')) target = -FLY_V
+    p.vy = THREE.MathUtils.damp(p.vy || 0, target, 4, dt)
+    const floorY = 0
+    p.y = Math.min(FLY_BOUNDS.y, p.y + p.vy * dt + (target === 0 ? Math.sin(t * 2) * 0.002 : 0))
+    if (p.y <= floorY) {
+      p.y = floorY
+      p.vy = 0
+      // 난간 밖 하늘에서는 바닥 아래로 내려가지 않고 옥상 높이에 멈춤
+      if (a.landing) window.dispatchEvent(new CustomEvent('stand-request'))
+    }
+  }
 }
 
 function dampAngle(a, b, lambda, dt) {
@@ -444,11 +633,31 @@ export function RemotePlayer({ r }) {
     const t = setTimeout(() => force((n) => n + 1), emote.until - Date.now() + 50)
     return () => clearTimeout(t)
   }, [emote?.key])
+  const actT0 = useRef(0)
+  useEffect(() => {
+    actT0.current = performance.now()
+  }, [r.act])
   useFrame((_, dt) => {
     const p = pos.current
     p.x = THREE.MathUtils.damp(p.x, r.x, 10, dt)
     p.z = THREE.MathUtils.damp(p.z, r.z, 10, dt)
     p.rot = dampAngle(p.rot, r.rot, 10, dt)
+    // 🌿 옥상 활동 (그네는 내 화면에서 직접 진자 운동을 계산해 부드럽게)
+    let tilt = 0
+    let actY = null
+    if (r.act === 'swing') {
+      const t = (performance.now() - actT0.current) / 1000
+      const th = 0.52 * Math.min(1, t / 3) * Math.sin(t * 2.05)
+      p.x = SWING.x
+      p.z = SWING.z - Math.sin(th) * SWING.len
+      p.rot = Math.PI
+      actY = SWING.top - Math.cos(th) * SWING.len - 0.45
+      tilt = th
+    } else if (r.act === 'hammock') {
+      tilt = -Math.PI / 2
+      p.rot = Math.PI / 2
+      actY = r.y
+    } else if (r.act) actY = r.act === 'beanbag' ? -0.12 : r.y
     // 🦘 점프
     const j = jumpSim.current
     if (r.jp !== j.seen) {
@@ -460,13 +669,17 @@ export function RemotePlayer({ r }) {
       j.y = Math.max(0, j.y + j.vy * Math.min(dt, 0.05))
       if (j.y === 0) j.vy = 0
     } else if (r.y > 0.05) j.y = THREE.MathUtils.damp(j.y, r.y, 14, dt) // 신호를 놓친 경우 높이값으로 보정
-    anim.current.moving = r.moving && !r.sitting && !r.riding
-    anim.current.sitting = r.sitting || r.riding
-    anim.current.air = j.y > 0.02
+    if (actY !== null) {
+      j.vy = 0
+      j.y = r.act === 'swing' ? actY : THREE.MathUtils.damp(j.y, actY, 8, dt)
+    }
+    anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
+    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing'
+    anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
     if (group.current) {
       group.current.position.set(p.x, j.y, p.z)
-      group.current.rotation.y = p.rot
+      group.current.rotation.set(tilt, p.rot, 0, 'YXZ')
     }
   })
   const statusText = r.status ? `${r.status} ${STATUS_LABEL[r.status] || ''}`.trim() : null
@@ -482,7 +695,8 @@ export function RemotePlayer({ r }) {
       ) : (
         <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
       )}
-      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={!!r.sitting && !r.riding} reaction={reaction} />
+      {r.act === 'balloon' && <Balloons />}
+      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={(!!r.sitting && !r.riding) || (!!r.act && r.act !== 'balloon')} reaction={reaction} />
     </group>
   )
 }
@@ -520,7 +734,9 @@ export function CameraRig() {
   }, [gl])
   useFrame((_, dt) => {
     const p = live.player
+    if (useStore.getState().zen) return // 🌙 멍때리기 모드는 옥상 장면이 카메라를 맡음
     let tx, ty, tz, lx, lz
+    const fy = p.activity && p.activity.kind === 'balloon' ? p.y : 0 // 🎈 비행 높이 따라가기
     if (live.overview) {
       const aspect = camera.aspect || 1.6
       const vfov = THREE.MathUtils.degToRad(camera.fov)
@@ -534,7 +750,7 @@ export function CameraRig() {
     } else {
       const z = live.zoom
       tx = p.x
-      ty = 8.2 * z + 1.2
+      ty = 8.2 * z + 1.2 + fy * 0.9
       tz = p.z + 6.6 * z + 0.6
       lx = p.x
       lz = p.z - 0.4
@@ -543,7 +759,7 @@ export function CameraRig() {
     camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, 4, dt)
     camera.position.z = THREE.MathUtils.damp(camera.position.z, tz, 4, dt)
     look.current.x = THREE.MathUtils.damp(look.current.x, lx, 5, dt)
-    look.current.y = 0.8
+    look.current.y = THREE.MathUtils.damp(look.current.y, 0.8 + fy, 5, dt)
     look.current.z = THREE.MathUtils.damp(look.current.z, lz, 5, dt)
     camera.lookAt(look.current)
   })

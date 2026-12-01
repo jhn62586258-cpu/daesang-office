@@ -29,6 +29,7 @@ import { startMusic, stopMusic, playChime, musicMode } from './music'
 import { kstNow } from './Ambience'
 import { kstToday } from './notes'
 import { openDm, initDm, dmUnread } from './dm'
+import { goOffice } from './rooftop/roof'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 const dateTime = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -40,6 +41,12 @@ export function goToDesk(name) {
   const idx = seatIdx(name)
   if (idx < 0) return
   const st = useStore.getState()
+  if (st.floor !== 'office') {
+    // 1층으로 먼저 내려간 뒤 이동
+    goOffice('elevator')
+    setTimeout(() => goToDesk(name), 900)
+    return
+  }
   st.set({ modal: null })
   if (st.me && st.me.name === name) {
     window.dispatchEvent(new CustomEvent('sit-request', { detail: { idx } }))

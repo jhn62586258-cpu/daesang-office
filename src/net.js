@@ -104,6 +104,8 @@ function buildPresence() {
     og: s.status.e === '🚗' && s.outing ? { d: s.outing.dest, u: s.outing.until } : null, // 🚗 외근 행선지·복귀 시간
     cf: s.lastBrew, // ☕ 커피 뽑기 알림
     rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
+    fl: s.floor === 'rooftop' ? 'rooftop' : 'office', // v12 층 (같은 층끼리만 보임)
+    ra: p.activity ? p.activity.kind : null, // v12 옥상 활동
   }
 }
 
@@ -138,7 +140,9 @@ function applyPeer(id, pr) {
     pants: col(pr.pa, '#2f3e55'),
     hair: pr.hr === 'long' ? 'long' : 'short',
     x: num(pr.x, 23),
-    y: Math.max(0, Math.min(3, num(pr.y))),
+    y: Math.max(0, Math.min(10, num(pr.y))),
+    floor: pr.fl === 'rooftop' ? 'rooftop' : 'office',
+    act: ['hammock', 'beanbag', 'swing', 'balloon'].includes(pr.ra) ? pr.ra : null,
     z: num(pr.z, 8.8),
     jp: num(pr.jp),
     riding: !!pr.rd,

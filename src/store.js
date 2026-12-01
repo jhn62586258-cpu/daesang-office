@@ -116,6 +116,14 @@ export const useStore = create((set, get) => ({
   chatMini: false,
   // v11 · 퀵 이모지 리액션 { e, key, until }
   reaction: null,
+  // v12 · 🌿 비밀 옥상 정원
+  floor: 'office', // 'office' | 'rooftop'
+  roofAct: null, // 옥상 활동 중: hammock | beanbag | swing | balloon
+  nearRoof: null, // 가까운 옥상 오브젝트
+  zen: false, // 🌙 멍때리기 모드 (UI 숨김 + 하늘 카메라)
+  transition: null, // 엘리베이터·미끄럼틀 화면 전환 { kind, label, key }
+  garden: { count: 0, recent: [], last: null, bumped: 0 }, // 🌱 공용 텃밭
+  roofBoard: null, // 🖍️ 낙서 칠판 { img, by, at }
   react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업
   sidebarOpen: (() => {
     try {
