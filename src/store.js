@@ -86,6 +86,24 @@ export const useStore = create((set, get) => ({
   nearNotion: false,
   notionUrl: '', // 📌 노션 사내 공지·서식함 링크 (Firebase /office_notion_url)
   vacations: {},
+  // v9
+  attendance: {}, // 근태 { 이름: { type, from, to, dest, until } }
+  legacyVacations: {}, // v8 휴가 체크 (/vacation_status)
+  profiles: {}, // { 이름: { tmi, tmiAt, birthday } }
+  bdayWishes: {}, // { 이름: [ { text, from, ... } ] } 올해 것만
+  praises: [], // 💐 칭찬 우체통
+  stock: {}, // 📦 탕비실 재고 부족 { 품목키: { by, at } }
+  cleanup: null, // 🧹 대청소 { until, preview }
+  dayTick: '',
+  mePop: false, // 오른쪽 아래 '오늘의 상태/기분' 팝업
+  sidebarOpen: (() => {
+    try {
+      const v = localStorage.getItem('archi-office-3d-sidebar')
+      return v === null ? window.innerWidth >= 1400 : v === '1'
+    } catch {
+      return true
+    }
+  })(),
   announcement: null, // 📣 화면 상단 공지 토스트 { text, sender, at, key }
   outing: (() => {
     try {

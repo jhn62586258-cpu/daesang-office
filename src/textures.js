@@ -142,51 +142,73 @@ export function labelTexture(text, big) {
 }
 
 // 떠 있는 직원 이름표
-export function nameTagTexture(name, title, mine, count = 0, vacation = false) {
+export function nameTagTexture(name, title, mine, count = 0, badge = '', online = true, bday = null) {
+  // badge: '🏖️ 연차' 같은 근태 문구 (v8 호환: true → '🏖️ 휴가중')
+  if (badge === true) badge = '🏖️ 휴가중'
   const [c, g] = canvas(640, 220)
-  const accent = mine ? '#f2a516' : '#3c6e71'
-  g.shadowColor = 'rgba(0,0,0,0.25)'
+  const accent = !online ? '#a3a09a' : mine ? '#f2a516' : '#3c6e71'
+  g.shadowColor = online ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.1)'
   g.shadowBlur = 18
   g.shadowOffsetY = 8
   roundRect(g, 20, 14, 600, 170, 34)
-  g.fillStyle = '#fffdf8'
+  g.fillStyle = online ? '#fffdf8' : '#e9e7e3'
   g.fill()
   g.shadowColor = 'transparent'
   roundRect(g, 20, 14, 600, 170, 34)
   g.lineWidth = 6
   g.strokeStyle = accent
   g.stroke()
-  g.fillStyle = accent
+  // 왼쪽 표시등: 접속 = 초록불, 미접속 = 회색
+  g.fillStyle = online ? '#2fb344' : '#b9b6b0'
   roundRect(g, 44, 52, 16, 94, 8)
   g.fill()
+  if (online) {
+    g.fillStyle = 'rgba(47,179,68,0.25)'
+    roundRect(g, 38, 46, 28, 106, 14)
+    g.fill()
+  }
   g.textBaseline = 'middle'
   g.font = `800 82px ${FONT}`
-  g.fillStyle = '#2b2a28'
   const nameW = g.measureText(name).width
   g.font = `600 60px ${FONT}`
   const titleW = g.measureText(title).width
   const total = nameW + 22 + titleW
   const sx = 340 - total / 2
   g.font = `800 82px ${FONT}`
-  g.fillStyle = '#2b2a28'
+  g.fillStyle = online ? '#2b2a28' : '#8d8a85'
   g.textAlign = 'left'
   g.fillText(name, sx, 102)
   g.font = `600 60px ${FONT}`
   g.fillStyle = accent
   g.fillText(title, sx + nameW + 22, 106)
-  if (vacation) {
-    // 🏖️ 휴가중 배지
-    roundRect(g, 4, 0, 230, 70, 35)
-    g.fillStyle = '#ff922b'
+  if (badge) {
+    // 근태 배지 (연차·반차·외근)
+    g.font = `900 40px ${FONT}`
+    const bw = Math.min(330, g.measureText(badge).width + 44)
+    roundRect(g, 4, 0, bw, 70, 35)
+    g.fillStyle = badge.startsWith('🚗') ? '#1c7ed6' : '#ff922b'
     g.fill()
     g.strokeStyle = '#fff'
     g.lineWidth = 5
     g.stroke()
     g.fillStyle = '#fff'
-    g.font = `900 40px ${FONT}`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText('🏖️ 휴가중', 119, 37)
+    g.fillText(badge, 4 + bw / 2, 37, bw - 30)
+    g.textAlign = 'left'
+  }
+  if (bday) {
+    // 🎂 생일 배지 (아래쪽)
+    g.font = `900 38px ${FONT}`
+    const label = bday === 'today' ? '🎂 오늘 생일!' : '🎂 이번 주 생일'
+    const bw = g.measureText(label).width + 40
+    roundRect(g, 320 - bw / 2, 166, bw, 54, 27)
+    g.fillStyle = '#e64980'
+    g.fill()
+    g.fillStyle = '#fff'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(label, 320, 194)
     g.textAlign = 'left'
   }
   if (count > 0) {

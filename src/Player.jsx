@@ -1,3 +1,4 @@
+import { ATT, todayTmi, birthdayState } from './people'
 import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -34,7 +35,9 @@ const typing = () => {
 export const outingText = (o) => (o && o.dest ? `🚗 ${o.dest}${o.until ? ` (~${o.until})` : ''}` : '')
 
 export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing }) {
-  const onVacation = useStore((s) => !!s.vacations[name])
+  const vac = useStore((s) => s.vacations[name])
+  const tmi = useStore((s) => todayTmi(s.profiles[name]))
+  const bd = useStore((s) => (s.profiles[name] ? birthdayState(s.profiles[name].birthday) : null))
   return (
     <Html position={[0, 2.05, 0]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
       <div className="head-wrap">
@@ -59,7 +62,13 @@ export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, ou
           </div>
         )}
         {outing && outing.dest && <div className="outing-bubble">{outingText(outing)}</div>}
-        {onVacation && <div className="vac-badge">🏖️ 휴가중</div>}
+        {vac && <div className="vac-badge">{ATT[vac.type] ? `${ATT[vac.type].e} ${ATT[vac.type].l}` : '🏖️ 휴가중'}</div>}
+        {bd === 'today' && (
+          <div className="bd-badge">
+            <span className="bd-pop">🎉</span>🎂 오늘 생일이에요!<span className="bd-pop r">🎊</span>
+          </div>
+        )}
+        {tmi && !bubble && <div className="tmi-bubble">💬 {tmi}</div>}
         <div className={'head-tag' + (mine ? ' mine' : '')}>
           {mood && <span className="mood">{mood}</span>}
           {name} <b>{title}</b>

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { walls, seats, roomLabels, W, D, WALL_H } from './layout'
-import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign } from './Extras'
+import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign, DeskStatusSign, BirthdayCake, StockSign } from './Extras'
+import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION } from './furniture'
 import { STORIES, todayStoryIndex } from './stories'
-import { lampMats, glowMat } from './Ambience'
+import { lampMats, glowMat, lampOn, glowOnMat } from './Ambience'
 import { furniture } from './furniture'
 import { wallThickness } from './nav'
 import { live, useStore } from './store'
@@ -273,12 +274,35 @@ function Monitor({ p, seed }) {
   )
 }
 
+// v9: 책상 주인의 현재 상태 (접속 · 근태 · 생일) — 문자열/불리언만 돌려서 불필요한 리렌더 방지
+const useOnline = (name) => useStore((s) => (s.me && s.me.name === name) || Object.values(s.remotes).some((r) => r.name === name))
+const useAttKey = (name) =>
+  useStore((s) => {
+    s.dayTick // 날짜가 바뀌면 다시 계산
+    const a = activeAtt(s.attendance, name) || (s.legacyVacations[name] ? { type: 'annual', dest: '', until: '' } : null)
+    return a ? `${a.type}|${a.dest || ''}|${a.until || ''}` : ''
+  })
+const useBday = (name) =>
+  useStore((s) => {
+    s.dayTick
+    const p = s.profiles[name]
+    return p ? birthdayState(p.birthday) : null
+  })
+const attBadge = (key) => {
+  if (!key) return ''
+  const [type, dest] = key.split('|')
+  return type === 'field' ? `🚗 ${dest || '외근'}` : `${ATT[type].e} ${ATT[type].l}`
+}
+
 function FloatingTag({ x, z, y = 2.05, name, title }) {
   const meName = useStore((s) => (s.me ? s.me.name : null))
   const count = useStore((s) => s.deskNotes.reduce((n, d) => n + (d.seat === name ? 1 : 0), 0))
-  const vacation = useStore((s) => !!s.vacations[name])
+  const online = useOnline(name)
+  const attKey = useAttKey(name)
+  const bday = useBday(name)
   const mine = meName === name
-  const map = useMemo(() => nameTagTexture(name, title, mine, count, vacation), [name, title, mine, count, vacation])
+  const badge = attBadge(attKey)
+  const map = useMemo(() => nameTagTexture(name, title, mine, count, badge, online, bday), [name, title, mine, count, badge, online, bday])
   useEffect(() => () => map.dispose(), [map])
   const ref = useRef()
   const phase = useMemo(() => Math.random() * 6, [])
@@ -292,8 +316,19 @@ function FloatingTag({ x, z, y = 2.05, name, title }) {
   )
 }
 
+const openPerson = (name) => (e) => {
+  e.stopPropagation()
+  useStore.getState().set({ modal: { person: name } })
+}
+const hoverPtr = (e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))
+const outPtr = () => (document.body.style.cursor = '')
+
 function Seat({ s, idx }) {
   const rot = FACE_ROT[s.face]
+  const online = useOnline(s.name)
+  const attKey = useAttKey(s.name)
+  const bday = useBday(s.name)
+  const [attType, attDest, attUntil] = attKey.split('|')
   const w = s.w ?? 1.6
   const d = s.d ?? 0.72
   const plate = useMemo(() => deskPlateTexture(s.name, s.title), [s.name, s.title])
@@ -305,8 +340,10 @@ function Seat({ s, idx }) {
   return (
     <group>
       <group position={[s.x, 0, s.z]} rotation={[0, rot, 0]}>
-        {/* 상판 + 다리 */}
-        <Box p={[0, 0.72, 0]} s={[w, 0.04, d]} c={top} />
+        {/* 상판 + 다리 (상판 클릭 → 직원 카드: 자리로 이동 · 쪽지 · 칭찬) */}
+        <group onClick={openPerson(s.name)} onPointerOver={hoverPtr} onPointerOut={outPtr}>
+          <Box p={[0, 0.72, 0]} s={[w, 0.04, d]} c={top} />
+        </group>
         {s.exec ? (
           <>
             <Box p={[0, 0.36, -d / 2 + 0.06]} s={[w - 0.05, 0.68, 0.04]} c={top} />
@@ -340,11 +377,23 @@ function Seat({ s, idx }) {
           </mesh>
           <mesh position={[0, 0.004, 0.014]} rotation={[-0.35, 0, 0]}>
             <planeGeometry args={[0.35, 0.087]} />
-            <meshStandardMaterial map={plate} />
+            {/* 접속 중이면 명패에 불이 들어옴, 미접속이면 회색 */}
+            <meshStandardMaterial map={plate} color={online ? '#ffffff' : '#9a9893'} emissive={online ? '#fff2cc' : '#000000'} emissiveMap={plate} emissiveIntensity={online ? 0.55 : 0} />
           </mesh>
         </group>
         {/* 책상 스탠드 (야근/노을 모드에서 켜짐) */}
-        <DeskLamp x={s.exec ? w / 2 - 0.2 : -w / 2 + 0.16} z={-d / 2 + 0.14} flip={!!s.exec} />
+        <DeskLamp x={s.exec ? w / 2 - 0.2 : -w / 2 + 0.16} z={-d / 2 + 0.14} flip={!!s.exec} on={online} />
+        {/* v9: 연차·반차·외근 팻말 (외근은 자리에 없을 때만) */}
+        {attType && !(attType === 'field' && online) && (
+          <DeskStatusSign
+            pos={[0, 0.74, 0.12]}
+            label={`${ATT[attType].e} ${ATT[attType].l}`}
+            sub={attType === 'field' ? `${attDest || ''}${attUntil ? ` ~${attUntil}` : ''}` : ''}
+            color={ATT[attType].color}
+          />
+        )}
+        {/* v9: 🎂 생일 주간 케이크 (당일엔 색종이 이펙트) */}
+        {bday && <BirthdayCake pos={[w / 2 - 0.25, 0.74, 0.1]} today={bday === 'today'} onClick={() => useStore.getState().set({ modal: { birthday: s.name } })} />}
         {/* 모니터 귀퉁이에 붙은 쪽지 */}
         <DeskNotes3D seat={s} mx={s.exec ? -0.25 : 0} mz={-d / 2 + 0.2} rot={rot} />
         {/* 의자 */}
@@ -355,8 +404,9 @@ function Seat({ s, idx }) {
   )
 }
 
-function DeskLamp({ x, z, flip }) {
-  const gm = glowMat()
+function DeskLamp({ x, z, flip, on }) {
+  // on: 책상 주인이 접속 중 → 시간대와 상관없이 스탠드 켜짐
+  const gm = on ? glowOnMat() : glowMat()
   const sx = flip ? -1 : 1
   return (
     <group position={[x, 0.74, z]} scale={[sx, 1, 1]}>
@@ -373,7 +423,7 @@ function DeskLamp({ x, z, flip }) {
           <coneGeometry args={[0.07, 0.11, 16, 1, true]} />
           <meshStandardMaterial color="#e9c46a" side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, -0.03, 0]} material={lampMats.bulb}>
+        <mesh position={[0, -0.03, 0]} material={on ? lampOn.bulb : lampMats.bulb}>
           <sphereGeometry args={[0.03, 10, 10]} />
         </mesh>
       </group>
@@ -797,7 +847,11 @@ function PantryCounter({ f }) {
         </mesh>
       </group>
       {/* 커피머신 */}
-      <group position={[0.15, 0.9, 0.02]}> (document.body.style.cursor = '')}
+      <group
+        position={[0.15, 0.9, 0.02]}
+        onClick={(e) => (e.stopPropagation(), useStore.getState().set({ modal: 'stock' }))}
+        onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
+        onPointerOut={() => (document.body.style.cursor = '')}
       >
         <Box p={[0, 0.2, 0]} s={[0.32, 0.4, 0.36]} c="#2b2d2f" />
         <Box p={[0, 0.42, 0]} s={[0.34, 0.04, 0.38]} c="#b0b6ba" />
@@ -815,6 +869,8 @@ function PantryCounter({ f }) {
           <meshStandardMaterial color={i ? '#f4a261' : '#ffffff'} />
         </mesh>
       ))}
+      {/* 📦 재고 체크 사인 (클릭하면 재고 체크 창) */}
+      <StockSign x={-0.35} z={0.08} ry={Math.PI} />
       {/* 간식 바구니 */}
       <group position={[1.0, 0.9, 0]}>
         <mesh position={[0, 0.06, 0]} castShadow>

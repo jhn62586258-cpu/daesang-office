@@ -43,6 +43,19 @@ import { startMusic, stopMusic, playChime, currentSongName } from './music'
 import { kstNow, MODE_LABEL } from './Ambience'
 import { spinWheel3D } from './net'
 import { RESTAURANTS, WHEEL_COLORS } from './restaurants'
+import {
+  PersonModal,
+  PraiseModal,
+  PraiseBox,
+  BirthdayModal,
+  AttendanceModal,
+  StockModal,
+  StockChip,
+  CleanupModal,
+  MyDayPanel,
+  startCleanup,
+} from './PeopleUI'
+import { setAttendance, activeAtt, ATT, birthdayState } from './people'
 
 const TITLES = ['대표님', '전무', '이사', '상무', '실장', '부장', '과장', '대리', '주임', '사원', '인턴']
 const SHIRTS = [
@@ -302,6 +315,9 @@ export function ActionPanel() {
   const nearStroller = useStore((s) => s.nearStroller)
   const nearNiro = useStore((s) => s.nearNiro)
   const nearStory = useStore((s) => s.nearStory)
+  const stockN = useStore((s) => Object.keys(s.stock).length)
+  const profiles = useStore((s) => s.profiles)
+  const bdOf = (name) => (profiles[name] ? birthdayState(profiles[name].birthday) : null)
   const nearNotion = useStore((s) => s.nearNotion)
   const riding = useStore((s) => s.riding)
   const strollerBusy = useStore((s) => Object.values(s.remotes).some((r) => r.riding))
@@ -351,6 +367,16 @@ export function ActionPanel() {
               💌 비밀 쪽지 남기기
             </button>
           )}
+          {me.name !== s.name && (
+            <button className="act b-praise" onClick={() => useStore.getState().set({ modal: { praise: s.name } })}>
+              💐 칭찬 보내기
+            </button>
+          )}
+          {bdOf(s.name) && (
+            <button className="act b-bday" onClick={() => useStore.getState().set({ modal: { birthday: s.name } })}>
+              🎂 {me.name === s.name ? '받은 축하 보기' : '생일 축하 한마디'}
+            </button>
+          )}
           {listBtn(s.name)}
         </div>
       )
@@ -365,6 +391,9 @@ export function ActionPanel() {
           </button>
           <button className="act b-roulette" onClick={() => useStore.getState().set({ modal: 'roulette' })}>
             🎰 룰렛 돌리기
+          </button>
+          <button className="act b-stock" onClick={() => useStore.getState().set({ modal: 'stock' })}>
+            📦 탕비실 재고 체크{stockN > 0 && <b className="act-badge">{stockN}</b>}
           </button>
         </div>
       )
@@ -523,7 +552,7 @@ function brewCoffee() {
 }
 
 /* ───────────────────── 모달 공통 ───────────────────── */
-function Sheet({ children, onClose, wide, className = '' }) {
+export function Sheet({ children, onClose, wide, className = '' }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && !useStore.getState().confirm && onClose()
     window.addEventListener('keydown', k)
@@ -557,9 +586,15 @@ export function Modals() {
   if (modal === 'models') return <ModelsModal onClose={close} />
   if (modal === 'niro') return <NiroModal onClose={close} />
   if (modal === 'notionEdit') return <NotionEditModal onClose={close} />
-  if (modal === 'vacation') return <VacationModal onClose={close} />
+  if (modal === 'vacation') return <AttendanceModal onClose={close} />
+  if (modal === 'stock') return <StockModal onClose={close} />
+  if (modal === 'praiseBox') return <PraiseBox onClose={close} />
+  if (modal === 'cleanup') return <CleanupModal onClose={close} />
   if (modal === 'announce') return <AnnounceModal onClose={close} />
   if (modal === 'people') return <PeopleModal onClose={close} />
+  if (modal.person) return <PersonModal name={modal.person} onClose={close} />
+  if (modal.praise) return <PraiseModal to={modal.praise} onClose={close} />
+  if (modal.birthday) return <BirthdayModal name={modal.birthday} onClose={close} />
   if (modal.note) return <NoteView note={modal.note} onClose={close} back={modal.back} />
   if (modal.deskWrite !== undefined) return <DeskWrite idx={modal.deskWrite} onClose={close} />
   if (modal.deskNote) return <DeskNoteView note={modal.deskNote} onClose={close} back={modal.back} />
@@ -1257,7 +1292,10 @@ export function HUD() {
   const status = useStore((s) => s.status)
   const netMode = useStore((s) => s.netMode)
   const archiveCount = useStore((s) => (s.me ? s.deskArchive.filter((n) => n.seat === s.me.name).length : 0))
-  const [open, setOpen] = useState(false)
+  const open = useStore((s) => s.mePop)
+  const setOpen = (v) => useStore.getState().set({ mePop: v })
+  const praiseN = useStore((s) => (s.me ? s.praises.filter((p) => p.to === s.me.name).length : 0))
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
   const [clock, setClock] = useState(fmtTime(new Date()))
   useEffect(() => {
     const t = setInterval(() => setClock(fmtTime(new Date())), 10000)
@@ -1267,8 +1305,21 @@ export function HUD() {
   const online = 1 + Object.values(remotes).filter((r) => r.name).length
   const pickMood = (m) => useStore.getState().set({ mood: m })
   const pickStatus = (s) => {
+    const prev = useStore.getState().status
     useStore.getState().set({ status: s })
     if (s.e !== '🚗') sysMsg(`${s.e} ${me.name} ${me.title}님 상태: ${s.l}`)
+    // 외근에서 돌아오면 근태의 외근 표시도 해제
+    if (prev.e === '🚗' && s.e !== '🚗') {
+      const a = activeAtt(useStore.getState().attendance, me.name)
+      if (a && a.type === 'field') setAttendance(me.name, null).catch(() => {})
+    }
+  }
+  const toggleSidebar = () => {
+    const v = !useStore.getState().sidebarOpen
+    useStore.getState().set({ sidebarOpen: v })
+    try {
+      localStorage.setItem('archi-office-3d-sidebar', v ? '1' : '0')
+    } catch {}
   }
   return (
     <>
@@ -1276,9 +1327,11 @@ export function HUD() {
         <div className="pill strong">🏢 건축사사무소</div>
         <div className="pill">📍 {zone}</div>
         <div className="pill">🕘 {clock}</div>
-        <button className="pill people-pill" onClick={() => useStore.getState().set({ modal: 'people' })} title="접속자 목록 보기">
-          <span className="live" /> 접속 {online}명 ▾{netMode !== 'firebase' && <em className="local-badge">로컬 모드</em>}
+        <button className="pill people-pill" onClick={toggleSidebar} title="오른쪽 인원 현황 열기/접기">
+          <span className="live" /> 접속 {online}명 {sidebarOpen ? '▸' : '◂'}
+          {netMode !== 'firebase' && <em className="local-badge">로컬 모드</em>}
         </button>
+        <StockChip />
       </div>
       <div className="hud-right">
         <AmbienceControls />
@@ -1313,13 +1366,14 @@ export function HUD() {
             </div>
             <div className="mp-title">근무 상태</div>
             <div className="mp-row">
-              {STATUSES.map((s) => (
+              {STATUSES.filter((s) => s.e !== '🚗' || status.e === '🚗').map((s) => (
                 <button key={s.e} className={status.e === s.e ? 'on' : ''} onClick={() => pickStatus(s)}>
                   <span>{s.e}</span>
                   {s.l}
                 </button>
               ))}
             </div>
+            <MyDayPanel />
             {status.e === '🚗' && <OutingForm />}
             <button className="mp-done" onClick={() => setOpen(false)}>
               완료
@@ -1333,13 +1387,18 @@ export function HUD() {
                 📣 전체 공지
               </button>
               <button type="button" className="admin-btn vac-btn" onClick={() => (setOpen(false), useStore.getState().set({ modal: 'vacation' }))}>
-                🏖️ 직원 휴가 관리
+                🗓️ 근태·생일 관리
               </button>
             </div>
           )}
-          <button className="archive-btn" onClick={() => useStore.getState().set({ modal: 'archive' })}>
-            📬 쪽지 보관함{archiveCount > 0 && <b>{archiveCount}</b>}
-          </button>
+          <div className="admin-tools box-tools">
+            <button type="button" className="admin-btn arch-btn" onClick={() => useStore.getState().set({ modal: 'archive' })}>
+              📬 쪽지 보관함{archiveCount > 0 && <b>{archiveCount}</b>}
+            </button>
+            <button type="button" className="admin-btn praise-btn" onClick={() => useStore.getState().set({ modal: 'praiseBox' })}>
+              💐 칭찬 우체통{praiseN > 0 && <b>{praiseN}</b>}
+            </button>
+          </div>
           <button className="me-card" onClick={() => setOpen(!open)}>
             <div className="ava" style={{ background: me.shirt }}>
               {me.name[0]}
@@ -1757,6 +1816,8 @@ function OutingForm() {
     try {
       localStorage.setItem('archi-office-3d-outing', JSON.stringify(o))
     } catch {}
+    // v9: 접속을 끊어도 인원 현황·책상 팻말에 외근 표시가 남도록 근태에도 저장
+    setAttendance(me.name, 'field', o).catch(() => {})
     sysMsg(`${outingText(o)} — ${me.name} ${me.title}님 외근 중`)
   }
   return (
@@ -1902,73 +1963,30 @@ export function AnnouncementToast() {
   if (!joined || !a) return null
   return (
     <div className="ann-toast-wrap" role="status" aria-live="assertive">
-      <div className="ann-toast" key={a.key}>
-        <span className="ann-icon">📣</span>
+      <div className={'ann-toast ' + (a.kind || 'notice')} key={a.key}>
+        <span className="ann-icon">{a.kind === 'praise' ? '💐' : a.kind === 'stock' ? '📦' : '📣'}</span>
         <div className="ann-body">
           <div className="ann-from">
-            관리부 공지 · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+            {a.kind === 'praise' ? '칭찬 우체통' : a.kind === 'stock' ? '탕비실' : '관리부 공지'} · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
           </div>
           <div className="ann-text">{a.text}</div>
         </div>
+        {a.kind === 'praise' && (
+          <button className="ann-go" onClick={() => useStore.getState().set({ announcement: null, modal: 'praiseBox' })}>
+            열어보기
+          </button>
+        )}
+        {a.kind === 'stock' && (
+          <button className="ann-go" onClick={() => useStore.getState().set({ announcement: null, modal: 'stock' })}>
+            재고 보기
+          </button>
+        )}
         <button className="ann-x" onClick={() => useStore.getState().set({ announcement: null })} aria-label="닫기">
           ✕
         </button>
         <span className="ann-bar" />
       </div>
     </div>
-  )
-}
-
-/* ───────────────────── 🏖️ 직원 휴가 관리 (관리부) ───────────────────── */
-function VacationModal({ onClose }) {
-  const me = useStore((s) => s.me)
-  const vacations = useStore((s) => s.vacations)
-  const [busy, setBusy] = useState(null)
-  if (!isAdminDept(me))
-    return (
-      <Sheet onClose={onClose} className="lock-sheet">
-        <div className="lock-big">🔒</div>
-        <h2>{ADMIN_ONLY_MSG}</h2>
-      </Sheet>
-    )
-  const groups = {}
-  for (const st of seats) (groups[st.dept] ||= []).push(st)
-  const toggle = async (st, on) => {
-    setBusy(st.name)
-    try {
-      await setVacation(st.name, on)
-      sysMsg(on ? `🏖️ ${st.name} ${st.title}님 휴가 등록` : `🏢 ${st.name} ${st.title}님 휴가 해제`)
-    } catch (e) {
-      console.warn(e)
-      sysMsg('⚠️ 저장하지 못했어요. (Firebase 보안 규칙을 확인해 주세요)')
-    }
-    setBusy(null)
-  }
-  const count = Object.keys(vacations).length
-  return (
-    <Sheet onClose={onClose} wide>
-      <h2>🏖️ 직원 휴가 관리</h2>
-      <p className="sub">체크한 직원은 책상 이름표와 캐릭터 머리 위에 [🏖️ 휴가중] 배지가 표시돼요 · 현재 {count}명 휴가중</p>
-      {Object.entries(groups).map(([dept, list]) => (
-        <div key={dept} className="vac-group">
-          <div className="mp-title">{dept}</div>
-          <div className="vac-grid">
-            {list.map((st) => {
-              const on = !!vacations[st.name]
-              return (
-                <label key={st.name} className={'person' + (on ? ' on vac' : '')}>
-                  <input type="checkbox" checked={on} disabled={busy === st.name} onChange={(e) => toggle(st, e.target.checked)} />
-                  <span className="pn">
-                    {st.name} <small>{st.title}</small>
-                  </span>
-                  {on && <span className="vac-chip">🏖️ 휴가중</span>}
-                </label>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-    </Sheet>
   )
 }
 
@@ -2135,6 +2153,11 @@ function AmbienceControls() {
         <button onClick={() => fireAlert('pre')}>🔔 11:25 테스트</button>
         <button onClick={() => fireAlert('lunch')}>🔔 11:30 테스트</button>
         <button onClick={() => fireAlert('stretch')}>🔔 15:00 테스트</button>
+        {(isAdminDept(useStore.getState().me) || /[?&]dev=1/.test(window.location.search)) && (
+          <button className="clean-test" onClick={() => startCleanup(true)} title="관리자·개발자용: 매월 마지막 주 금요일 16:30 대청소 알림 미리보기">
+            🧹 대청소 미리보기
+          </button>
+        )}
       </div>
       <div className="amb-box">
         <div className="amb-now">

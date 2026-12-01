@@ -71,7 +71,29 @@ const CHORD_NOTES = {
   D7: [50, 57, 60, 66],
 }
 
+// v9 · 🧹 대청소 시간 BGM (이 앱을 위해 새로 만든 경쾌한 멜로디 · 마림바 음색)
+const CLEAN = {
+  name: '🧹 대청소 행진곡',
+  bpm: 148,
+  beatsPerBar: 4,
+  timbre: 'marimba',
+  melody: [
+    [72, 0.5], [76, 0.5], [79, 0.5], [76, 0.5], [77, 0.5], [76, 0.5], [74, 1],
+    [74, 0.5], [77, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [74, 0.5], [71, 1],
+    [72, 0.5], [76, 0.5], [79, 0.5], [84, 0.5], [83, 0.5], [81, 0.5], [79, 1],
+    [81, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [74, 1], [0, 1],
+    [72, 0.5], [76, 0.5], [79, 0.5], [76, 0.5], [77, 0.5], [76, 0.5], [74, 1],
+    [77, 0.5], [81, 0.5], [84, 0.5], [81, 0.5], [79, 0.5], [77, 0.5], [76, 1],
+    [74, 0.5], [76, 0.5], [77, 0.5], [79, 0.5], [74, 1], [71, 1],
+    [72, 2], [0, 2],
+  ],
+  chords: ['C', 'G7', 'C', 'G', 'C', 'F', 'G7', 'C'],
+}
+
 const SONGS = [JINGLE, WEWISH]
+const LISTS = { xmas: SONGS, clean: [CLEAN] }
+let mode = 'xmas'
+let curTimbre = 'box'
 
 // 곡 → 연주 이벤트 목록
 function buildSong(song) {
@@ -138,22 +160,30 @@ function build() {
 function pluck(midi, t, vel, kind) {
   const f = mtof(midi)
   const out = ctx.createGain()
-  out.gain.value = kind === 'bass' ? 0.16 : kind === 'acc' ? 0.1 : 0.2
+  const marimba = curTimbre === 'marimba'
+  out.gain.value = (kind === 'bass' ? 0.16 : kind === 'acc' ? 0.1 : 0.2) * (marimba ? 1.15 : 1)
   out.connect(dry)
-  out.connect(verb)
+  if (!marimba) out.connect(verb)
   const len = kind === 'bass' ? 2.6 : 1.9
-  const partials = [
-    [1, 1, len],
-    [2.0, 0.22, len * 0.5],
-    [3.0, 0.08, len * 0.35],
-    [5.43, 0.07, 0.35], // 금속성 비정수배 배음
-    [8.9, 0.035, 0.12],
-  ]
+  const partials = marimba
+    ? [
+        // 마림바: 짧고 통통 튀는 나무 건반 소리
+        [1, 1, kind === 'bass' ? 0.7 : 0.45],
+        [3.98, 0.28, 0.14],
+        [9.2, 0.07, 0.05],
+      ]
+    : [
+        [1, 1, len],
+        [2.0, 0.22, len * 0.5],
+        [3.0, 0.08, len * 0.35],
+        [5.43, 0.07, 0.35], // 금속성 비정수배 배음
+        [8.9, 0.035, 0.12],
+      ]
   for (const [mult, amp, dec] of partials) {
     const freq = f * mult
     if (freq > 16000) continue
     const o = ctx.createOscillator()
-    o.type = 'sine'
+    o.type = marimba && mult === 1 ? 'triangle' : 'sine'
     o.frequency.value = freq
     o.detune.value = (Math.random() - 0.5) * 4
     const g = ctx.createGain()
@@ -168,7 +198,9 @@ function pluck(midi, t, vel, kind) {
 }
 
 function loadSong() {
-  const song = SONGS[songIdx % SONGS.length]
+  const list = LISTS[mode]
+  const song = list[songIdx % list.length]
+  curTimbre = song.timbre || 'box'
   const built = buildSong(song)
   queue = built.ev
   qi = 0
@@ -197,10 +229,19 @@ function tick() {
 }
 
 // 클릭 이벤트 안에서 호출해야 브라우저가 소리를 허용합니다
-export async function startMusic() {
+// m: 'xmas'(캐롤 오르골) | 'clean'(대청소 BGM) — 재생 중이면 곡만 바로 전환
+export async function startMusic(m = 'xmas') {
   if (!ctx) build()
   if (ctx.state === 'suspended') await ctx.resume()
-  if (playing) return
+  if (playing) {
+    if (m === mode) return
+    mode = m
+    songIdx = 0
+    songLen = loadSong()
+    songStart = ctx.currentTime + 0.15
+    return
+  }
+  mode = m
   playing = true
   songIdx = 0
   songLen = loadSong()
@@ -222,7 +263,10 @@ export function stopMusic() {
 }
 
 // 지금 연주 중인 곡 이름 (HUD 표시용)
-export const currentSongName = () => (playing ? SONGS[songIdx % SONGS.length].name : '')
+export const currentSongName = () => (playing ? LISTS[mode][songIdx % LISTS[mode].length].name : '')
+export const musicMode = () => (playing ? mode : '')
+// 소리 재생이 가능한 상태인지 (브라우저는 사용자가 한 번 클릭해야 소리를 허용)
+export const audioUnlocked = () => !!ctx && ctx.state === 'running'
 
 /* ───────── 알림음 (점심·스트레칭 알림) ───────── */
 let chimeCtx = null

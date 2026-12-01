@@ -8,6 +8,7 @@ import { initWeather } from './weather'
 import { Chat } from './ChatPanel'
 import { initNet } from './net'
 import { initData } from './notes'
+import { PeopleSidebar, CleanupWatcher, CleanupBanner } from './PeopleUI'
 import { initChat } from './chat'
 import { Ambience } from './Ambience'
 import { useStore } from './store'
@@ -55,6 +56,9 @@ export default function App() {
       <LunchAlerts />
       <CoffeeToasts />
       <AnnouncementToast />
+      <PeopleSidebar />
+      <CleanupWatcher />
+      <CleanupBanner />
       <ActionPanel />
       <JumpButton />
       <Modals />

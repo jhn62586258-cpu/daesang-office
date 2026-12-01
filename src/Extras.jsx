@@ -942,11 +942,18 @@ export function Snow({ W, D, active = true }) {
 /* ───────── 📅 관리부 마감 D-Day 전광판 ───────── */
 export function DdayBoard({ x, z }) {
   const ddays = useStore((s) => s.ddays)
+  const cleanup = useStore((s) => s.cleanup)
+  const praises = useStore((s) => s.praises)
   const [today, setToday] = useState(() => kstToday())
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => setToday(kstToday()), 60000) // 자정이 지나면 D-n 자동 갱신
-    return () => clearInterval(t)
+    const r = setInterval(() => setTick((n) => n + 1), 6000) // 💐 칭찬 전광판 6초마다 넘김
+    return () => (clearInterval(t), clearInterval(r))
   }, [])
+  // 최근 7일 칭찬 (전광판 아래 띠)
+  const recent = useMemo(() => praises.filter((p) => Date.now() - p.at < 7 * 864e5).slice(0, 8), [praises])
+  const praise = recent.length ? recent[tick % recent.length] : null
   const map = useMemo(() => {
     const upcoming = [...ddays].sort((a, b) => {
       const da = ddayLabel(a.date).diff
@@ -956,6 +963,28 @@ export function DdayBoard({ x, z }) {
     return makeTex(1024, 480, (g) => {
       g.fillStyle = '#0b0d10'
       g.fillRect(0, 0, 1024, 480)
+      if (cleanup) {
+        // 🧹 대청소 시간: 전광판 전체를 청소 안내로
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.shadowColor = '#69db7c'
+        g.shadowBlur = 24
+        g.fillStyle = '#b2f2bb'
+        g.font = `900 96px ${FONT}`
+        g.fillText('🧹 대청소 시간!', 512, 170)
+        g.shadowBlur = 12
+        g.fillStyle = '#ffe066'
+        g.font = `800 46px ${FONT}`
+        g.fillText(cleanup.preview ? '미리보기 · 마지막 주 금요일 16:30' : '16:30 ~ 17:00 · 다 함께 정리해요', 512, 290)
+        g.fillStyle = '#a5d8ff'
+        g.font = `700 36px ${FONT}`
+        g.fillText('책상 정리 · 분리수거 · 탕비실 · 환기', 512, 380)
+        g.shadowBlur = 0
+        g.fillStyle = 'rgba(0,0,0,0.38)'
+        for (let yy = 0; yy < 480; yy += 6) g.fillRect(0, yy, 1024, 2)
+        for (let xx = 0; xx < 1024; xx += 6) g.fillRect(xx, 0, 2, 480)
+        return
+      }
       g.fillStyle = '#ffb703'
       g.font = `800 50px ${FONT}`
       g.textBaseline = 'middle'
@@ -975,7 +1004,7 @@ export function DdayBoard({ x, z }) {
         g.shadowBlur = 14
         g.fillText('등록된 마감이 없어요 — 클릭해서 등록!', 36, 260)
       }
-      upcoming.slice(0, 3).forEach((p, i) => {
+      upcoming.slice(0, praise ? 2 : 3).forEach((p, i) => {
         const y = 150 + i * 112
         const d = ddayLabel(p.date)
         const col = d.diff < 0 ? '#868e96' : d.diff <= 3 ? '#ff4d4d' : d.diff <= 7 ? '#ffb703' : '#69db7c'
@@ -997,17 +1026,34 @@ export function DdayBoard({ x, z }) {
         g.font = `600 24px ${FONT}`
         g.fillText(p.date.replace(/-/g, '.'), 38, y + 40)
       })
+      if (praise) {
+        // 💐 칭찬 전광판 띠
+        g.shadowBlur = 0
+        g.fillStyle = '#1b2a1f'
+        g.fillRect(0, 372, 1024, 108)
+        g.fillStyle = '#ff8fab'
+        g.font = `800 30px ${FONT}`
+        g.shadowColor = '#ff8fab'
+        g.shadowBlur = 12
+        const head = `💐 ${praise.to}님께${praise.coupon ? ' ☕' : ''} · ${praise.anon ? '익명의 동료' : praise.from}`
+        g.fillText(head, 36, 402)
+        g.fillStyle = '#fff3bf'
+        g.font = `800 40px ${FONT}`
+        let t = `“${praise.text}”`
+        while (g.measureText(t).width > 950 && t.length > 2) t = t.slice(0, -2) + '…'
+        g.fillText(t, 36, 448)
+      }
       // 전광판 도트 느낌
       g.shadowBlur = 0
       g.fillStyle = 'rgba(0,0,0,0.38)'
       for (let yy = 0; yy < 480; yy += 6) g.fillRect(0, yy, 1024, 2)
       for (let xx = 0; xx < 1024; xx += 6) g.fillRect(xx, 0, 2, 480)
     })
-  }, [ddays, today])
+  }, [ddays, today, cleanup, praise])
   useEffect(() => () => map.dispose(), [map])
   const open = (e) => {
     e.stopPropagation()
-    if (useStore.getState().joined) useStore.getState().set({ modal: 'dday' })
+    if (useStore.getState().joined) useStore.getState().set({ modal: useStore.getState().cleanup ? 'cleanup' : 'dday' })
   }
   return (
     <group position={[x, 1.72, z]}>
@@ -1369,6 +1415,171 @@ export function NotionSign({ x, z }) {
           <meshStandardMaterial color={c} />
         </mesh>
       ))}
+    </group>
+  )
+}
+
+/* ───────────────────── v9 · 책상 위 근태 팻말 ───────────────────── */
+function signTexture(label, sub, color) {
+  return makeTex(420, 260, (g) => {
+    g.fillStyle = '#fffdf8'
+    g.fillRect(0, 0, 420, 260)
+    g.fillStyle = color
+    g.fillRect(0, 0, 420, 18)
+    g.fillRect(0, 242, 420, 18)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillStyle = '#2b2a28'
+    g.font = `900 76px ${FONT}`
+    g.fillText(label, 210, sub ? 108 : 132, 390)
+    if (sub) {
+      g.fillStyle = color
+      g.font = `800 44px ${FONT}`
+      g.fillText(sub, 210, 190, 390)
+    }
+  })
+}
+// 앞뒤 양면 A자 팻말 (어느 쪽에서 봐도 보이게)
+export function DeskStatusSign({ label, sub, color, pos }) {
+  const map = useMemo(() => signTexture(label, sub, color), [label, sub, color])
+  useEffect(() => () => map.dispose(), [map])
+  return (
+    <group position={pos} scale={1.45}>
+      {[1, -1].map((k) => (
+        <group key={k} rotation={[0, k === 1 ? 0 : Math.PI, 0]}>
+          <mesh position={[0, 0.115, 0.045]} rotation={[-0.38, 0, 0]} castShadow>
+            <boxGeometry args={[0.44, 0.27, 0.012]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+          <mesh position={[0, 0.115, 0.052]} rotation={[-0.38, 0, 0]}>
+            <planeGeometry args={[0.42, 0.26]} />
+            <meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/* ───────────────────── v9 · 🎂 생일 케이크 ───────────────────── */
+const CONFETTI = ['#ff6b9a', '#ffd43b', '#4dabf7', '#69db7c', '#b197fc', '#ff922b']
+export function BirthdayCake({ pos, today, onClick }) {
+  const flames = useRef([])
+  const conf = useRef()
+  const bits = useMemo(
+    () => Array.from({ length: 18 }, (_, i) => ({ a: (i / 18) * Math.PI * 2, r: 0.22 + (i % 3) * 0.07, h: 0.25 + (i % 5) * 0.09, sp: 0.6 + (i % 4) * 0.25, c: CONFETTI[i % CONFETTI.length] })),
+    []
+  )
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    flames.current.forEach((f, i) => f && f.scale.set(1, 0.8 + Math.sin(t * 14 + i * 1.7) * 0.25, 1))
+    if (conf.current) {
+      conf.current.children.forEach((m, i) => {
+        const b = bits[i]
+        const a = b.a + t * b.sp
+        m.position.set(Math.cos(a) * b.r, b.h + Math.sin(t * 2 + i) * 0.05, Math.sin(a) * b.r)
+        m.rotation.set(t * 3 + i, t * 2, 0)
+      })
+    }
+  })
+  const over = (e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))
+  const out = () => (document.body.style.cursor = '')
+  return (
+    <group position={pos} onClick={(e) => (e.stopPropagation(), onClick && onClick())} onPointerOver={over} onPointerOut={out}>
+      <mesh position={[0, 0.006, 0]}>
+        <cylinderGeometry args={[0.15, 0.15, 0.012, 24]} />
+        <meshStandardMaterial color="#f8f9fa" />
+      </mesh>
+      <mesh position={[0, 0.055, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.09, 24]} />
+        <meshStandardMaterial color="#ffc9de" />
+      </mesh>
+      <mesh position={[0, 0.102, 0]}>
+        <cylinderGeometry args={[0.122, 0.122, 0.012, 24]} />
+        <meshStandardMaterial color="#fff" />
+      </mesh>
+      <mesh position={[0, 0.14, 0]} castShadow>
+        <cylinderGeometry args={[0.08, 0.08, 0.07, 24]} />
+        <meshStandardMaterial color="#fff5f8" />
+      </mesh>
+      {[[0, 0.03], [0.04, -0.03], [-0.04, -0.03]].map(([x, z], i) => (
+        <group key={i} position={[x, 0.175, z]}>
+          <mesh position={[0, 0.03, 0]}>
+            <cylinderGeometry args={[0.006, 0.006, 0.06, 8]} />
+            <meshStandardMaterial color={['#4dabf7', '#ffd43b', '#69db7c'][i]} />
+          </mesh>
+          <mesh ref={(m) => (flames.current[i] = m)} position={[0, 0.072, 0]}>
+            <sphereGeometry args={[0.011, 8, 8]} />
+            <meshStandardMaterial color="#ffd43b" emissive="#ff9f1c" emissiveIntensity={2.2} />
+          </mesh>
+        </group>
+      ))}
+      {/* 클릭하기 쉽게 투명 히트박스 */}
+      <mesh position={[0, 0.12, 0]} visible={false}>
+        <boxGeometry args={[0.36, 0.3, 0.36]} />
+        <meshBasicMaterial />
+      </mesh>
+      {today && (
+        <group ref={conf}>
+          {bits.map((b, i) => (
+            <mesh key={i}>
+              <boxGeometry args={[0.025, 0.012, 0.004]} />
+              <meshStandardMaterial color={b.c} emissive={b.c} emissiveIntensity={0.4} />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </group>
+  )
+}
+
+/* ───────────────────── v9 · 📦 탕비실 재고 체크 사인 ───────────────────── */
+function stockSignTexture(n) {
+  return makeTex(360, 240, (g) => {
+    g.fillStyle = n ? '#fff4e6' : '#ffffff'
+    g.fillRect(0, 0, 360, 240)
+    g.lineWidth = 10
+    g.strokeStyle = n ? '#e8590c' : '#2f6f73'
+    g.strokeRect(5, 5, 350, 230)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = `900 64px ${FONT}`
+    g.fillStyle = '#2b2a28'
+    g.fillText('📦 재고 체크', 180, 86)
+    g.font = `800 44px ${FONT}`
+    g.fillStyle = n ? '#e8590c' : '#2f6f73'
+    g.fillText(n ? `🚨 부족 ${n}건` : '✅ 모두 충분', 180, 172)
+  })
+}
+export function StockSign({ x, z, ry = 0 }) {
+  const n = useStore((s) => Object.keys(s.stock).length)
+  const map = useMemo(() => stockSignTexture(n), [n])
+  useEffect(() => () => map.dispose(), [map])
+  const ref = useRef()
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = n ? 0.32 + Math.abs(Math.sin(clock.elapsedTime * 4)) * 0.05 : 0.32
+  })
+  const open = (e) => (e.stopPropagation(), useStore.getState().set({ modal: 'stock' }))
+  return (
+    <group position={[x, 0.92, z]} rotation={[0, ry, 0]} onClick={open} onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))} onPointerOut={() => (document.body.style.cursor = '')}>
+      <mesh position={[0, 0.06, 0]} castShadow>
+        <boxGeometry args={[0.03, 0.12, 0.03]} />
+        <meshStandardMaterial color="#495057" />
+      </mesh>
+      <mesh position={[0, 0.2, 0]} rotation={[-0.15, 0, 0]} castShadow>
+        <boxGeometry args={[0.38, 0.26, 0.02]} />
+        <meshStandardMaterial color={n ? '#e8590c' : '#2f6f73'} />
+      </mesh>
+      <mesh position={[0, 0.2, 0.012]} rotation={[-0.15, 0, 0]}>
+        <planeGeometry args={[0.36, 0.24]} />
+        <meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.45} />
+      </mesh>
+      {n > 0 && (
+        <mesh ref={ref}>
+          <sphereGeometry args={[0.035, 12, 12]} />
+          <meshStandardMaterial color="#fa5252" emissive="#fa5252" emissiveIntensity={1.2} />
+        </mesh>
+      )}
     </group>
   )
 }

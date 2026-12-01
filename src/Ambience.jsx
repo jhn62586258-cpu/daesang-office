@@ -38,6 +38,18 @@ function makeGlowMat() {
 export function glowMat() {
   return (lampMats.glow ||= makeGlowMat())
 }
+// v9: 접속한 직원 책상 스탠드 (시간대와 상관없이 켜짐)
+export const lampOn = {
+  bulb: new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffcf7a', emissiveIntensity: 1.6 }),
+  glow: null,
+}
+export function glowOnMat() {
+  if (!lampOn.glow) {
+    lampOn.glow = makeGlowMat()
+    lampOn.glow.opacity = 0.55
+  }
+  return lampOn.glow
+}
 
 const P = {
   day: {

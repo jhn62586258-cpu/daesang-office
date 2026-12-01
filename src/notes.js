@@ -12,9 +12,11 @@
 //   /office_notion_url            📌 노션 사내 공지·서식함 링크 (관리부가 화면에서 수정)
 //   /vacation_status/{직원이름}    🏖️ 휴가중 표시 (관리부가 체크)
 //   /office_announcement          📣 관리부 전체 공지 {text, sender, at} (최신 1건)
+//   v9 근태·프로필·칭찬·생일 축하·탕비실 재고 → src/people.js 참고
 import { useStore, uid } from './store'
 import { dbOn, dbSet, dbRemove, myUid, isFirebase, dbReady } from './db'
 import { NOTION_URL } from './config'
+import { initPeople, syncVacations } from './people'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
@@ -126,13 +128,16 @@ export async function initData() {
     }
     if (!ok || at <= annBase) return
     annBase = at
-    showAnnouncement({ text: s(v.text, 100), sender: s(v.sender, 30), at })
+    showAnnouncement({ kind: 'notice', text: s(v.text, 100), sender: s(v.sender, 30), at })
   })
   dbOn('vacation_status', (v) => {
     const out = {}
-    for (const [k, d] of Object.entries(v || {})) if (d && typeof d === 'object') out[k] = { by: s(d.by, 20), at: n0(d.at) }
-    useStore.getState().set({ vacations: out })
+    for (const [k, d] of Object.entries(v || {})) if (d && typeof d === 'object' && d.on !== false) out[k] = { by: s(d.by, 20), at: n0(d.at) }
+    // v8까지의 휴가 체크(기간 없음) → v9 근태(/attendance)와 합쳐서 배지 표시
+    useStore.getState().set({ legacyVacations: out })
+    syncVacations()
   })
+  initPeople() // v9: 근태 · 프로필(TMI·생일) · 칭찬 · 생일 축하 · 탕비실 재고
   dbOn('custom_restaurants', (v) =>
     useStore.getState().set({
       customRestaurants: toList(v, (k, d) => (d && typeof d === 'object' ? { id: k, name: s(d.name, 30), by: s(d.by, 20), at: n0(d.at) } : null)).reverse(),
