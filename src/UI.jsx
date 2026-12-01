@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { seats, zoneAt as zoneAtPos } from './layout'
-import { live, useStore, MOODS, STATUSES, fmtTime, uid } from './store'
+import { live, useStore, MOODS, STATUSES, ACCESSORIES, fmtTime, uid } from './store'
 import {
   addNote,
   deleteNote,
@@ -408,21 +408,6 @@ export function ActionPanel() {
         </div>
       )
     }
-    if (nearNotion) {
-      groups.push(
-        <div className="act-group" key="notion">
-          <div className="act-title">관리부 수납장</div>
-          <button className="act b-notion" onClick={openNotion}>
-            📌 사내 공지·서식함(Notion) 열기
-          </button>
-          {isAdminDept(me) && (
-            <button className="act b-light" onClick={() => useStore.getState().set({ modal: 'notionEdit' })}>
-              ⚙️ 노션 링크 수정
-            </button>
-          )}
-        </div>
-      )
-    }
     if (nearStroller && !riding) {
       groups.push(
         <div className="act-group" key="stroller">
@@ -535,7 +520,7 @@ export function ActionPanel() {
 }
 
 // 📌 노션 열기 (클릭 이벤트 안에서 바로 새 창으로)
-function openNotion() {
+export function openNotion() {
   const url = useStore.getState().notionUrl
   if (!url) {
     sysMsg(isAdminDept(useStore.getState().me) ? '📌 아직 노션 링크가 없어요. [⚙️ 노션 링크 수정]에서 등록해 주세요.' : '📌 아직 노션 링크가 등록되지 않았어요. 관리부에 문의해 주세요.')
@@ -590,6 +575,7 @@ export function Modals() {
   if (modal === 'stock') return <StockModal onClose={close} />
   if (modal === 'praiseBox') return <PraiseBox onClose={close} />
   if (modal === 'cleanup') return <CleanupModal onClose={close} />
+  if (modal === 'settings') return <SettingsModal onClose={close} />
   if (modal === 'announce') return <AnnounceModal onClose={close} />
   if (modal === 'people') return <PeopleModal onClose={close} />
   if (modal.person) return <PersonModal name={modal.person} onClose={close} />
@@ -1291,15 +1277,21 @@ export function HUD() {
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
   const netMode = useStore((s) => s.netMode)
+  const musicOn = useStore((s) => s.musicOn)
   const archiveCount = useStore((s) => (s.me ? s.deskArchive.filter((n) => n.seat === s.me.name).length : 0))
   const open = useStore((s) => s.mePop)
-  const setOpen = (v) => useStore.getState().set({ mePop: v })
+  const setOpen = (v) => useStore.getState().set({ mePop: v, dressPop: false })
+  const dressOpen = useStore((s) => s.dressPop)
   const praiseN = useStore((s) => (s.me ? s.praises.filter((p) => p.to === s.me.name).length : 0))
   const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [full, setFull] = useState(!!document.fullscreenElement)
   const [clock, setClock] = useState(fmtTime(new Date()))
   useEffect(() => {
     const t = setInterval(() => setClock(fmtTime(new Date())), 10000)
-    return () => clearInterval(t)
+    const f = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', f)
+    return () => (clearInterval(t), document.removeEventListener('fullscreenchange', f))
   }, [])
   if (!joined) return null
   const online = 1 + Object.values(remotes).filter((r) => r.name).length
@@ -1321,37 +1313,41 @@ export function HUD() {
       localStorage.setItem('archi-office-3d-sidebar', v ? '1' : '0')
     } catch {}
   }
+  const openModal = (m) => useStore.getState().set({ modal: m, mePop: false, dressPop: false })
   return (
     <>
-      <div className="hud-top">
+      {/* ───── 상단 바: 정보 pill + 아이콘 위젯 한 줄 ───── */}
+      <div className="topbar">
         <div className="pill strong">🏢 건축사사무소</div>
         <div className="pill">📍 {zone}</div>
         <div className="pill">🕘 {clock}</div>
         <button className="pill people-pill" onClick={toggleSidebar} title="오른쪽 인원 현황 열기/접기">
-          <span className="live" /> 접속 {online}명 {sidebarOpen ? '▸' : '◂'}
-          {netMode !== 'firebase' && <em className="local-badge">로컬 모드</em>}
+          <span className="live" /> 접속 {online}명
+          {netMode !== 'firebase' && <em className="local-badge">로컬</em>}
         </button>
         <StockChip />
-      </div>
-      <div className="hud-right">
-        <AmbienceControls />
-        <button className={'tool' + (overview ? ' on' : '')} onClick={() => useStore.getState().toggleOverview()}>
-          {overview ? '🎯 내 캐릭터 보기' : '🗺️ 전체 평면 보기'}
+        <span className="tb-sep" />
+        <WeatherIcon />
+        <button className={'tb-ic' + (musicOn ? ' on' : '')} onClick={toggleMusic} title={musicOn ? '배경음악 끄기 (🎄 캐롤 오르골 재생 중)' : '배경음악 켜기 (🎄 캐롤 오르골)'}>
+          {musicOn ? '🎵' : '🔇'}
+          {musicOn && <i className="tb-eq" />}
         </button>
-        <div className="help">
-          <div>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd>
-            <kbd>←</kbd>
-            <kbd>→</kbd> / <kbd>WASD</kbd> 이동
-          </div>
-          <div>🖱️ 바닥 클릭 → 걸어가기</div>
-          <div>🖱️ 휠 → 확대/축소</div>
-          <div>
-            <kbd>Enter</kbd> 채팅 입력
-          </div>
-        </div>
+        <button className={'tb-ic' + (overview ? ' on' : '')} onClick={() => useStore.getState().toggleOverview()} title={overview ? '시점 전환: 내 캐릭터 시점으로' : '시점 전환: 전체 평면(쿼터뷰) 보기'}>
+          {overview ? '🎯' : '🗺️'}
+        </button>
+        <button className={'tb-ic' + (full ? ' on' : '')} onClick={toggleFullscreen} title={full ? '전체 화면 끝내기' : '전체 화면'}>
+          {full ? '🗗' : '⛶'}
+        </button>
+        <button className="tb-ic notion" onClick={openNotion} title="📌 사내 공지·서식함 (Notion) 새 탭으로 열기">
+          N
+        </button>
+        <button className={'tb-ic help' + (helpOpen ? ' on' : '')} onClick={() => setHelpOpen(!helpOpen)} title="조작법 안내">
+          ?
+        </button>
+        {helpOpen && <HelpPop onClose={() => setHelpOpen(false)} />}
       </div>
+
+      {/* ───── 오른쪽 아래: 아이콘 메뉴 + 내 프로필 ───── */}
       <div className="me-wrap">
         {open && (
           <div className="mood-pop">
@@ -1380,26 +1376,34 @@ export function HUD() {
             </button>
           </div>
         )}
+        {dressOpen && <DressPop />}
         <div className="me-row">
-          {isAdminDept(me) && (
-            <div className="admin-tools" title="관리부 전용">
-              <button type="button" className="admin-btn ann-btn" onClick={() => (setOpen(false), useStore.getState().set({ modal: 'announce' }))}>
-                📣 전체 공지
-              </button>
-              <button type="button" className="admin-btn vac-btn" onClick={() => (setOpen(false), useStore.getState().set({ modal: 'vacation' }))}>
-                🗓️ 근태·생일 관리
-              </button>
-            </div>
-          )}
-          <div className="admin-tools box-tools">
-            <button type="button" className="admin-btn arch-btn" onClick={() => useStore.getState().set({ modal: 'archive' })}>
-              📬 쪽지 보관함{archiveCount > 0 && <b>{archiveCount}</b>}
+          <div className="dock">
+            {isAdminDept(me) && (
+              <>
+                <button type="button" className="dock-ic ann-btn" onClick={() => openModal('announce')} data-tip="📣 전체 공지">
+                  📣
+                </button>
+                <button type="button" className="dock-ic vac-btn" onClick={() => openModal('vacation')} data-tip="🗓️ 근태·생일 관리">
+                  🗓️
+                </button>
+                <span className="dock-sep" />
+              </>
+            )}
+            <button type="button" className="dock-ic arch-btn" onClick={() => openModal('archive')} data-tip="📬 쪽지 보관함">
+              📬{archiveCount > 0 && <b>{archiveCount}</b>}
             </button>
-            <button type="button" className="admin-btn praise-btn" onClick={() => useStore.getState().set({ modal: 'praiseBox' })}>
-              💐 칭찬 우체통{praiseN > 0 && <b>{praiseN}</b>}
+            <button type="button" className="dock-ic praise-btn" onClick={() => openModal('praiseBox')} data-tip="💐 칭찬 우체통">
+              💐{praiseN > 0 && <b>{praiseN}</b>}
+            </button>
+            <button type="button" className={'dock-ic dress-btn' + (dressOpen ? ' on' : '')} onClick={() => useStore.getState().set({ dressPop: !dressOpen, mePop: false })} data-tip="👕 꾸미기">
+              👕
+            </button>
+            <button type="button" className="dock-ic set-btn" onClick={() => openModal('settings')} data-tip="⚙️ 설정">
+              ⚙️
             </button>
           </div>
-          <button className="me-card" onClick={() => setOpen(!open)}>
+          <button className="me-card" onClick={() => setOpen(!open)} title="오늘의 기분 · 근무 상태 · 한마디 · 근태 · 생일">
             <div className="ava" style={{ background: me.shirt }}>
               {me.name[0]}
               <span className="ava-mood">{mood.e}</span>
@@ -1409,18 +1413,212 @@ export function HUD() {
                 <b>{me.name}</b> {me.title}
               </div>
               <div className="status">
-                {status.e} {status.l}
+                {status.e} {status.l} <span className="me-caret">{open ? '▾' : '▴'}</span>
               </div>
-            </div>
-            <div className="me-edit">
-              오늘의 상태/기분
-              <br />
-              설정 {open ? '▾' : '▴'}
             </div>
           </button>
         </div>
       </div>
     </>
+  )
+}
+
+/* ───── 상단 바 도우미 ───── */
+async function toggleMusic() {
+  const st = useStore.getState()
+  if (st.musicOn) {
+    stopMusic()
+    st.set({ musicOn: false })
+  } else {
+    try {
+      await startMusic()
+      useStore.getState().set({ musicOn: true })
+    } catch {
+      sysMsg('🔇 이 브라우저에서는 소리를 재생할 수 없어요.')
+    }
+  }
+}
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen()
+    else document.documentElement.requestFullscreen()
+  } catch {
+    sysMsg('⛶ 이 브라우저에서는 전체 화면을 쓸 수 없어요. (F11 키를 눌러 보세요)')
+  }
+}
+function WeatherIcon() {
+  const w = useStore((s) => s.weather)
+  const err = useStore((s) => s.weatherError)
+  const ov = useStore((s) => s.weatherOverride)
+  return (
+    <span className="tb-weather" title={w ? `과천시 · ${w.label} ${w.temp}°C (Open-Meteo 실시간, 10분마다 갱신)` : err ? '과천시 날씨를 불러오지 못했어요' : '과천시 날씨 불러오는 중…'}>
+      {w ? (
+        <>
+          {w.icon} <b>{w.temp}°</b>
+        </>
+      ) : (
+        <>⛅ <small>{err ? '—' : '…'}</small></>
+      )}
+      {ov && <em>미리보기</em>}
+    </span>
+  )
+}
+function HelpPop({ onClose }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="help-pop" onMouseLeave={onClose}>
+      <div className="hp-title">🕹️ 조작법</div>
+      <div>
+        <kbd>↑</kbd>
+        <kbd>↓</kbd>
+        <kbd>←</kbd>
+        <kbd>→</kbd> / <kbd>WASD</kbd> 이동 · <kbd>Space</kbd> 점프
+      </div>
+      <div>🖱️ 바닥 클릭 → 걸어가기 · 휠 → 확대/축소</div>
+      <div>🖱️ 책상 클릭 → 직원 카드 (자리로 이동 · 쪽지 · 칭찬)</div>
+      <div>
+        <kbd>Enter</kbd> 채팅 입력
+      </div>
+      <div className="hp-title">📍 3D 공간에서 클릭</div>
+      <div>📚 책장 · 다목적실 보드 → 오늘의 건축 이야기</div>
+      <div>📌 관리부 수납장 노션 사인 → 사내 공지·서식함</div>
+      <div>☕ 커피머신 · 📦 재고 사인 → 탕비실 재고 체크</div>
+      <div>📅 전광판 → 마감 D-Day · 🎂 케이크 → 생일 축하</div>
+    </div>
+  )
+}
+
+/* ───── 👕 꾸미기 ───── */
+function DressPop() {
+  const acc = useStore((s) => s.accessory)
+  const pick = (k) => {
+    useStore.getState().setAccessory(k)
+    sysMsg(k ? `${ACCESSORIES.find((a) => a.k === k).e} ${ACCESSORIES.find((a) => a.k === k).l} 착용!` : '👕 머리 소품을 벗었어요.')
+  }
+  return (
+    <div className="dress-pop">
+      <div className="mp-title">👕 꾸미기 · 머리 소품</div>
+      <div className="dress-grid">
+        <button className={!acc ? 'on' : ''} onClick={() => pick(null)}>
+          <span>🙂</span>없음
+        </button>
+        {ACCESSORIES.map((a) => (
+          <button key={a.k} className={acc === a.k ? 'on' : ''} onClick={() => pick(a.k)}>
+            <span>{a.e}</span>
+            {a.l}
+          </button>
+        ))}
+      </div>
+      <button className="mp-done" onClick={() => useStore.getState().set({ dressPop: false })}>
+        완료
+      </button>
+    </div>
+  )
+}
+
+/* ───── ⚙️ 설정 (일반 + 관리자/테스트 메뉴) ───── */
+function SettingsModal({ onClose }) {
+  const me = useStore((s) => s.me)
+  const musicOn = useStore((s) => s.musicOn)
+  const lightMode = useStore((s) => s.lightMode)
+  const timeMode = useStore((s) => s.timeMode)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const ov = useStore((s) => s.weatherOverride)
+  const [testOpen, setTestOpen] = useState(false)
+  const admin = isAdminDept(me)
+  const k = kstNow()
+  const hh = String(k.getUTCHours()).padStart(2, '0')
+  const mm = String(k.getUTCMinutes()).padStart(2, '0')
+  const run = (fn) => () => (onClose(), fn())
+  return (
+    <Sheet onClose={onClose} className="settings-sheet">
+      <h2>⚙️ 설정</h2>
+      <div className="set-sec">
+        <div className="set-title">일반</div>
+        <div className="set-row">
+          <span>🎵 배경음악 (🎄 캐롤 오르골)</span>
+          <button className={'set-tg' + (musicOn ? ' on' : '')} onClick={toggleMusic}>
+            {musicOn ? 'ON' : 'OFF'}
+          </button>
+        </div>
+        <div className="set-row">
+          <span>👥 오른쪽 인원 현황</span>
+          <button
+            className={'set-tg' + (sidebarOpen ? ' on' : '')}
+            onClick={() => {
+              const v = !sidebarOpen
+              useStore.getState().set({ sidebarOpen: v })
+              try {
+                localStorage.setItem('archi-office-3d-sidebar', v ? '1' : '0')
+              } catch {}
+            }}
+          >
+            {sidebarOpen ? '펼침' : '접힘'}
+          </button>
+        </div>
+        <div className="set-row">
+          <span>🧘 1분 스트레칭 & 눈 운동 (매일 15:00 자동 알림)</span>
+          <button className="set-btn" onClick={() => useStore.getState().set({ modal: 'stretch' })}>
+            지금 하기
+          </button>
+        </div>
+        <div className="set-row">
+          <span>📌 사내 공지·서식함 (Notion)</span>
+          <span className="set-btns">
+            <button className="set-btn" onClick={openNotion}>
+              열기 ↗
+            </button>
+            {admin && (
+              <button className="set-btn" onClick={() => useStore.getState().set({ modal: 'notionEdit' })}>
+                ⚙️ 링크 수정
+              </button>
+            )}
+          </span>
+        </div>
+      </div>
+      <div className={'set-sec test' + (testOpen ? ' open' : '')}>
+        <button className="set-title set-fold" onClick={() => setTestOpen(!testOpen)}>
+          🛠️ 관리자/테스트 메뉴 <span>{testOpen ? '▾' : '▸'}</span>
+        </button>
+        {testOpen && (
+          <>
+            <div className="set-sub">알림 미리보기 (내 화면에만 표시)</div>
+            <div className="bell-tests">
+              <button onClick={run(() => fireAlert('pre'))}>🔔 11:25 테스트</button>
+              <button onClick={run(() => fireAlert('lunch'))}>🔔 11:30 테스트</button>
+              <button onClick={run(() => fireAlert('stretch'))}>🔔 15:00 테스트</button>
+              <button className="clean-test" onClick={run(() => startCleanup(true))} title="매월 마지막 주 금요일 16:30 대청소 알림 미리보기">
+                🧹 대청소 미리보기
+              </button>
+            </div>
+            <div className="set-sub">
+              조명 시간대 강제 변경 · 지금 KST {hh}:{mm} · {MODE_LABEL[timeMode]}
+              {lightMode !== 'auto' && <em> (미리보기 중)</em>}
+            </div>
+            <div className="amb-seg">
+              {[
+                ['auto', '🕘 자동'],
+                ['day', '☀️ 낮'],
+                ['sunset', '🌅 노을'],
+                ['night', '🌙 야근'],
+              ].map(([key, l]) => (
+                <button key={key} className={lightMode === key ? 'on' : ''} onClick={() => useStore.getState().set({ lightMode: key })}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            <div className="set-sub">창밖 날씨 효과 미리보기</div>
+            <div className="bell-tests">
+              <button onClick={cycleWeatherPreview}>🌦️ 실시간 → 눈 → 비 → 맑음 순서로 바꾸기 {ov ? `(지금: ${PREVIEW_LABEL[ov]})` : ''}</button>
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
   )
 }
 
@@ -1792,16 +1990,6 @@ function StoriesModal({ onClose }) {
 }
 
 /* ───────────────────── 조명 / 음악 컨트롤 ───────────────────── */
-const ACC_LABEL = { null: '없음', santa: '🎅 산타 모자', rudolph: '🦌 루돌프 머리띠' }
-function AccessoryButton() {
-  const acc = useStore((s) => s.accessory)
-  return (
-    <button className={'tool acc-btn' + (acc ? ' on' : '')} onClick={() => useStore.getState().cycleAccessory()} title="누를 때마다 산타 모자 → 루돌프 머리띠 → 없음">
-      🎅 산타/루돌프 <small>{ACC_LABEL[acc]}</small>
-    </button>
-  )
-}
-
 /* ───────────────────── 🚗 외근 행선지 · 복귀 시간 ───────────────────── */
 function OutingForm() {
   const outing = useStore((s) => s.outing)
@@ -2043,25 +2231,6 @@ function NotionEditModal({ onClose }) {
 
 /* ───────────────────── 🌤️ 과천시 실시간 날씨 ───────────────────── */
 const PREVIEW_LABEL = { snow: '❄️ 눈', rain: '🌧️ 비', none: '☀️ 맑음' }
-function WeatherPill() {
-  const w = useStore((s) => s.weather)
-  const err = useStore((s) => s.weatherError)
-  const ov = useStore((s) => s.weatherOverride)
-  return (
-    <button className="weather-pill" onClick={cycleWeatherPreview} title={'Open-Meteo 실시간 날씨 · 10분마다 갱신\n누르면 창밖 효과 미리보기: 실시간 → 눈 → 비 → 맑음'}>
-      📍 과천시{' '}
-      {w ? (
-        <>
-          <span className="wp-temp">{w.temp}°C</span> {w.icon} <small>{w.label}</small>
-        </>
-      ) : (
-        <small>{err ? '날씨 불러오기 실패' : '날씨 불러오는 중…'}</small>
-      )}
-      {ov && <em>미리보기 {PREVIEW_LABEL[ov]}</em>}
-    </button>
-  )
-}
-
 /* ───────────────────── 🦘 점프 버튼 (모바일/마우스) ───────────────────── */
 export function JumpButton() {
   const joined = useStore((s) => s.joined)
@@ -2097,82 +2266,6 @@ function NiroModal({ onClose }) {
         onSaved={(r) => sysMsg(`🚗 ${r.driver}님의 니로 운행일지가 저장됐어요 (${r.dest} · ${r.distance}km)`)}
       />
     </Sheet>
-  )
-}
-
-function AmbienceControls() {
-  const lightMode = useStore((s) => s.lightMode)
-  const timeMode = useStore((s) => s.timeMode)
-  const musicOn = useStore((s) => s.musicOn)
-  const [kst, setKst] = useState(() => kstNow())
-  useEffect(() => {
-    const t = setInterval(() => setKst(kstNow()), 15000)
-    return () => clearInterval(t)
-  }, [])
-  const toggleMusic = async () => {
-    if (musicOn) {
-      stopMusic()
-      useStore.getState().set({ musicOn: false })
-    } else {
-      try {
-        await startMusic()
-        useStore.getState().set({ musicOn: true })
-      } catch {
-        sysMsg('🔇 이 브라우저에서는 소리를 재생할 수 없어요.')
-      }
-    }
-  }
-  const hh = String(kst.getUTCHours()).padStart(2, '0')
-  const mm = String(kst.getUTCMinutes()).padStart(2, '0')
-  const opts = [
-    ['auto', '🕘 자동'],
-    ['day', '☀️ 낮'],
-    ['sunset', '🌅 노을'],
-    ['night', '🌙 야근'],
-  ]
-  return (
-    <div className="amb">
-      <WeatherPill />
-      <button className={'tool music' + (musicOn ? ' on' : '')} onClick={toggleMusic}>
-        {musicOn ? '🎵 배경음악 ON' : '🔇 배경음악 OFF'}
-        {musicOn && (
-          <span className="eq">
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
-      </button>
-      <div className="tool-row">
-        <button className="tool stretch-btn" onClick={() => useStore.getState().set({ modal: 'stretch' })}>
-          🧘 1분 스트레칭
-        </button>
-        <AccessoryButton />
-      </div>
-      <div className="bell-tests">
-        <button onClick={() => fireAlert('pre')}>🔔 11:25 테스트</button>
-        <button onClick={() => fireAlert('lunch')}>🔔 11:30 테스트</button>
-        <button onClick={() => fireAlert('stretch')}>🔔 15:00 테스트</button>
-        {(isAdminDept(useStore.getState().me) || /[?&]dev=1/.test(window.location.search)) && (
-          <button className="clean-test" onClick={() => startCleanup(true)} title="관리자·개발자용: 매월 마지막 주 금요일 16:30 대청소 알림 미리보기">
-            🧹 대청소 미리보기
-          </button>
-        )}
-      </div>
-      <div className="amb-box">
-        <div className="amb-now">
-          KST {hh}:{mm} · {MODE_LABEL[timeMode]} 모드{lightMode !== 'auto' && <em> (미리보기)</em>}
-          {musicOn && <span> · 🎄 캐롤 오르골</span>}
-        </div>
-        <div className="amb-seg">
-          {opts.map(([k, l]) => (
-            <button key={k} className={lightMode === k ? 'on' : ''} onClick={() => useStore.getState().set({ lightMode: k })}>
-              {l}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
   )
 }
 

@@ -17,6 +17,13 @@ export const MOODS = [
   { e: '😴', l: '졸림' },
   { e: '🔥', l: '열정' },
 ]
+// 👕 꾸미기 (머리 소품)
+export const ACCESSORIES = [
+  { k: 'santa', e: '🎅', l: '산타 모자' },
+  { k: 'rudolph', e: '🦌', l: '루돌프 머리띠' },
+  { k: 'beanie', e: '🧶', l: '털모자' },
+  { k: 'party', e: '🥳', l: '파티 모자' },
+]
 export const STATUSES = [
   { e: '💻', l: '업무중' },
   { e: '☕', l: '탕비실' },
@@ -69,7 +76,7 @@ export const useStore = create((set, get) => ({
   accessory: (() => {
     try {
       const a = localStorage.getItem('archi-office-3d-accessory')
-      return a === 'santa' || a === 'rudolph' ? a : null
+      return ACCESSORIES.some((x) => x.k === a) ? a : null
     } catch {
       return null
     }
@@ -95,7 +102,8 @@ export const useStore = create((set, get) => ({
   stock: {}, // 📦 탕비실 재고 부족 { 품목키: { by, at } }
   cleanup: null, // 🧹 대청소 { until, preview }
   dayTick: '',
-  mePop: false, // 오른쪽 아래 '오늘의 상태/기분' 팝업
+  mePop: false,
+  dressPop: false, // 👕 꾸미기 팝업 // 오른쪽 아래 '오늘의 상태/기분' 팝업
   sidebarOpen: (() => {
     try {
       const v = localStorage.getItem('archi-office-3d-sidebar')
@@ -149,12 +157,21 @@ export const useStore = create((set, get) => ({
   // 🎅 없음 → 산타 모자 → 루돌프 머리띠 → 없음
   cycleAccessory: () =>
     set((s) => {
-      const next = s.accessory === null ? 'santa' : s.accessory === 'santa' ? 'rudolph' : null
+      const order = [null, ...ACCESSORIES.map((x) => x.k)]
+      const next = order[(order.indexOf(s.accessory) + 1) % order.length]
       try {
         localStorage.setItem('archi-office-3d-accessory', next || '')
       } catch {}
       return { accessory: next }
     }),
+  // v10: 👕 꾸미기 메뉴에서 바로 고르기
+  setAccessory: (a) => {
+    const next = ACCESSORIES.some((x) => x.k === a) ? a : null
+    try {
+      localStorage.setItem('archi-office-3d-accessory', next || '')
+    } catch {}
+    set({ accessory: next })
+  },
   clearHolding: () => set({ holding: null }),
   clearEmote: () => set({ emote: null }),
   // 스트레칭 완료 → 머리 위 '개운함 ✨'

@@ -13,6 +13,22 @@ export function Chat() {
   const rooms = useStore((s) => s.rooms)
   useStore((s) => s.readTick) // 읽음 처리 시 배지 갱신
   const [open, setOpen] = useState(true)
+  // v10: '—' 최소화 → 한 줄 입력창만 (브라우저에 기억)
+  const [mini, setMiniState] = useState(() => {
+    try {
+      return localStorage.getItem('archi-office-3d-chat-mini') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [miniSince, setMiniSince] = useState(() => Date.now())
+  const setMini = (v) => {
+    setMiniState(v)
+    setMiniSince(Date.now())
+    try {
+      localStorage.setItem('archi-office-3d-chat-mini', v ? '1' : '0')
+    } catch {}
+  }
   const [tab, setTab] = useState('global')
   const [roomId, setRoomId] = useState(null)
   const [creating, setCreating] = useState(false)
@@ -25,6 +41,7 @@ export function Chat() {
   const groupUnread = Object.values(rooms).reduce((n, r) => n + (open && tab === 'group' && r.id === roomId ? 0 : unreadCount(r)), 0)
 
   if (!joined) return null
+  if (mini) return <ChatMini since={miniSince} groupUnread={groupUnread} onExpand={(t) => (setMini(false), setOpen(true), t && setTab(t))} dim={!!modal} />
   return (
     <div className={'chat' + (open ? '' : ' closed') + (modal ? ' dim' : '')}>
       <div className="chat-head">
@@ -58,8 +75,11 @@ export function Chat() {
               🗑️ 대화 비우기
             </button>
           )}
-          <button className="mini-btn ghosty" onClick={() => setOpen(!open)} title={open ? '접기' : '펼치기'}>
+          <button className="mini-btn ghosty" onClick={() => setOpen(!open)} title={open ? '대화 목록 접기' : '대화 목록 펼치기'}>
             {open ? '▾' : '▴'}
+          </button>
+          <button className="mini-btn min-btn" onClick={() => setMini(true)} title="채팅창 최소화 (한 줄 입력창으로)">
+            —
           </button>
         </div>
       </div>
@@ -81,6 +101,43 @@ export function Chat() {
 }
 
 /* ───────── 전체 채팅 ───────── */
+// 전체 채팅 보내기 (말풍선 + Firebase)
+async function sendGlobalMsg(text) {
+  useStore.getState().setBubble(text)
+  try {
+    await sendGlobal(text, getSessionKey())
+  } catch (e) {
+    console.warn(e)
+    useStore.getState().addMessage({ id: 'err' + Date.now(), system: true, text: '⚠️ 메시지 전송에 실패했어요. (Firebase 보안 규칙을 확인해 주세요)', at: Date.now() })
+  }
+}
+
+// v10: 최소화된 채팅 — 💬 아이콘 + 최신 메시지 한 줄 + 한 줄 입력창
+function ChatMini({ since, groupUnread, onExpand, dim }) {
+  const globalChat = useStore((s) => s.globalChat)
+  const uidMe = myUid()
+  const last = globalChat.length ? globalChat[globalChat.length - 1] : null
+  const unread = globalChat.filter((m) => (m.at || 0) > since && m.uid !== uidMe).length
+  return (
+    <div className={'chat-mini' + (dim ? ' dim' : '')}>
+      <button className="cm-ic" onClick={() => onExpand()} title="채팅창 펼치기">
+        💬{unread + groupUnread > 0 && <span className="red-dot">{unread + groupUnread > 99 ? '99+' : unread + groupUnread}</span>}
+      </button>
+      <div className="cm-body">
+        {last && (
+          <button className="cm-last" onClick={() => onExpand()} title="펼쳐서 전체 대화 보기">
+            <b>{last.name || '알림'}</b> {last.text}
+          </button>
+        )}
+        <ChatInput onSend={sendGlobalMsg} placeholder="전체에게 메시지 (Enter 전송)" max={80} />
+      </div>
+      <button className="cm-up" onClick={() => onExpand()} title="채팅창 펼치기">
+        ▴
+      </button>
+    </div>
+  )
+}
+
 function GlobalView() {
   const globalChat = useStore((s) => s.globalChat)
   const local = useStore((s) => s.messages)
@@ -94,15 +151,7 @@ function GlobalView() {
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
   }, [list.length])
-  const send = async (text) => {
-    useStore.getState().setBubble(text)
-    try {
-      await sendGlobal(text, getSessionKey())
-    } catch (e) {
-      console.warn(e)
-      useStore.getState().addMessage({ id: 'err' + Date.now(), system: true, text: '⚠️ 메시지 전송에 실패했어요. (Firebase 보안 규칙을 확인해 주세요)', at: Date.now() })
-    }
-  }
+  const send = sendGlobalMsg
   return (
     <>
       <div className="chat-list" ref={listRef}>

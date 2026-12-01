@@ -34,7 +34,8 @@ const typing = () => {
 // 🚗 외근 행선지 표시: '🚗 과천시청 (~15:30)'
 export const outingText = (o) => (o && o.dest ? `🚗 ${o.dest}${o.until ? ` (~${o.until})` : ''}` : '')
 
-export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing }) {
+export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing, sitting }) {
+  // v10: 앉아 있으면 책상 이름표와 겹치지 않게 머리 위 이름표·배지는 숨기고 말풍선만
   const vac = useStore((s) => s.vacations[name])
   const tmi = useStore((s) => todayTmi(s.profiles[name]))
   const bd = useStore((s) => (s.profiles[name] ? birthdayState(s.profiles[name].birthday) : null))
@@ -62,14 +63,14 @@ export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, ou
           </div>
         )}
         {outing && outing.dest && <div className="outing-bubble">{outingText(outing)}</div>}
-        {vac && <div className="vac-badge">{ATT[vac.type] ? `${ATT[vac.type].e} ${ATT[vac.type].l}` : '🏖️ 휴가중'}</div>}
-        {bd === 'today' && (
+        {vac && !sitting && <div className="vac-badge">{ATT[vac.type] ? `${ATT[vac.type].e} ${ATT[vac.type].l}` : '🏖️ 휴가중'}</div>}
+        {bd === 'today' && !sitting && (
           <div className="bd-badge">
             <span className="bd-pop">🎉</span>🎂 오늘 생일이에요!<span className="bd-pop r">🎊</span>
           </div>
         )}
         {tmi && !bubble && <div className="tmi-bubble">💬 {tmi}</div>}
-        <div className={'head-tag' + (mine ? ' mine' : '')}>
+        <div className={'head-tag' + (mine ? ' mine' : '') + (sitting ? ' hidden' : '')}>
           {mood && <span className="mood">{mood}</span>}
           {name} <b>{title}</b>
           {status && <span className="status-chip">{status}</span>}
@@ -100,6 +101,7 @@ export function Player() {
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
   const outing = useStore((s) => s.outing)
+  const sittingIdx = useStore((s) => s.sitting)
   const group = useRef()
   const anim = useRef({ moving: false, sitting: false })
   const path = useRef(null)
@@ -382,7 +384,7 @@ export function Player() {
       ) : (
         <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
       )}
-      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} mine />
+      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null} mine />
     </group>
   )
 }
@@ -455,7 +457,7 @@ export function RemotePlayer({ r }) {
       ) : (
         <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
       )}
-      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} />
+      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={!!r.sitting && !r.riding} />
     </group>
   )
 }

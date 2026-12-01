@@ -483,7 +483,14 @@ function Bookshelf({ f }) {
     return out
   }, [f.x, f.z, L, h])
   return (
-    <group position={[f.x, 0, f.z]} rotation={[0, alongZ ? Math.PI / 2 : 0, 0]}>
+    <group
+      position={[f.x, 0, f.z]}
+      rotation={[0, alongZ ? Math.PI / 2 : 0, 0]}
+      // v10: 책장을 클릭하면 '오늘의 건축 이야기'
+      onClick={(e) => (e.stopPropagation(), useStore.getState().joined && useStore.getState().set({ modal: 'stories' }))}
+      onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
       <Box p={[0, h / 2, -depth / 2 + 0.02]} s={[L, h, 0.03]} c="#d7c6aa" />
       <Box p={[-L / 2, h / 2, 0]} s={[0.04, h, depth]} c="#c4ad8a" />
       <Box p={[L / 2, h / 2, 0]} s={[0.04, h, depth]} c="#c4ad8a" />

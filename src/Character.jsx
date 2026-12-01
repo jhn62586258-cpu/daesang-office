@@ -153,6 +153,8 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
           </mesh>
           {accessory === 'santa' && <SantaHat />}
           {accessory === 'rudolph' && <RudolphBand />}
+          {accessory === 'beanie' && <Beanie />}
+          {accessory === 'party' && <PartyHat />}
           {hair === 'long' && (
             <>
               <mesh position={[0, -0.18, -0.12]} scale={[1, 1.4, 0.7]} castShadow>
@@ -284,6 +286,54 @@ function SantaHat() {
           <meshStandardMaterial color="#ffffff" roughness={1} />
         </mesh>
       </group>
+    </group>
+  )
+}
+
+// 🧶 털모자 (v10)
+function Beanie() {
+  return (
+    <group position={[0, 0.12, -0.01]} rotation={[-0.12, 0, 0]}>
+      <mesh castShadow>
+        <sphereGeometry args={[0.335, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+        <meshStandardMaterial color="#4c6ef5" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.325, 0.055, 10, 30]} />
+        <meshStandardMaterial color="#edf2ff" roughness={1} />
+      </mesh>
+      {[0.12, 0.2].map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[Math.sqrt(0.335 ** 2 - y ** 2) + 0.004, 0.012, 6, 30]} />
+          <meshStandardMaterial color="#748ffc" roughness={1} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.37, 0]} castShadow>
+        <sphereGeometry args={[0.08, 12, 12]} />
+        <meshStandardMaterial color="#edf2ff" roughness={1} />
+      </mesh>
+    </group>
+  )
+}
+
+// 🥳 파티 모자 (v10 · 생일에 딱)
+function PartyHat() {
+  return (
+    <group position={[0.06, 0.3, 0]} rotation={[0, 0, -0.2]}>
+      <mesh position={[0, 0.16, 0]} castShadow>
+        <coneGeometry args={[0.15, 0.36, 20]} />
+        <meshStandardMaterial color="#f783ac" roughness={0.6} />
+      </mesh>
+      {[0.06, 0.16, 0.26].map((y, i) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.15 * (1 - (y + 0.02) / 0.36) + 0.006, 0.012, 6, 24]} />
+          <meshStandardMaterial color={['#ffd43b', '#4dabf7', '#69db7c'][i]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.36, 0]}>
+        <sphereGeometry args={[0.045, 10, 10]} />
+        <meshStandardMaterial color="#ffd43b" emissive="#ffb703" emissiveIntensity={0.4} />
+      </mesh>
     </group>
   )
 }

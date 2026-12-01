@@ -131,29 +131,25 @@ export function PeopleSidebar() {
     } catch {}
   }
   const count = (r) => list.filter((p) => p.rank === r).length
-  if (!open)
-    return (
-      <button className="sb-tab" onClick={toggle} title="인원 현황 펼치기">
-        <span className="sb-tab-ic">👥</span>
-        <b>{count(0)}</b>
-        <span className="sb-tab-txt">인원 현황</span>
-        {list.some((p) => p.bd) && <span className="sb-tab-bd">🎂</span>}
-        <span className="sb-tab-arrow">«</span>
-      </button>
-    )
   const shown = q.trim() ? list.filter((p) => (p.name + p.title + p.dept + p.tmi).includes(q.trim())) : list
   return (
-    <aside className="sidebar" aria-label="인원 현황">
+    <>
+      {/* 접혔을 때: 오른쪽 끝의 작은 [👥 인원] 탭 */}
+      <button className={'sb-tab' + (open ? ' hide' : '')} onClick={toggle} title="인원 현황 펼치기" tabIndex={open ? -1 : 0}>
+        <span>‹</span> 👥 인원 <b>{count(0)}</b>
+        {list.some((p) => p.bd) && <span className="sb-tab-bd">🎂</span>}
+      </button>
+    <aside className={'sidebar' + (open ? '' : ' closed')} aria-label="인원 현황" aria-hidden={!open}>
       <div className="sb-head">
-        <div>
+        <button className="sb-close" onClick={toggle} title="인원 현황 접기 (오른쪽으로 숨기기)">
+          ›
+        </button>
+        <div className="sb-head-txt">
           <b>👥 인원 현황</b>
           <span className="sb-sum">
             접속 {count(0)} · 외근 {count(1)} · 휴가 {count(2)} · 미접속 {count(3)}
           </span>
         </div>
-        <button className="sb-close" onClick={toggle} title="접기">
-          »
-        </button>
       </div>
       <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 이름·부서·한마디 검색" />
       <div className="sb-list">
@@ -191,6 +187,7 @@ export function PeopleSidebar() {
         })}
       </div>
     </aside>
+    </>
   )
 }
 

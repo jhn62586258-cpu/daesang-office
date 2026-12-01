@@ -148,7 +148,7 @@ function applyPeer(id, pr) {
     emote: pr.em && typeof pr.em === 'object' ? { kind: ['coffee', 'snack', 'fresh'].includes(pr.em.k) ? pr.em.k : 'snack', until: num(pr.em.u), key: num(pr.em.u) } : null,
     mood: str(pr.mo, 8),
     status: str(pr.st, 8),
-    accessory: pr.ac === 'santa' || pr.ac === 'rudolph' ? pr.ac : null,
+    accessory: ['santa', 'rudolph', 'beanie', 'party'].includes(pr.ac) ? pr.ac : null,
     outing: pr.og && typeof pr.og.d === 'string' && pr.og.d ? { dest: str(pr.og.d, 20), until: /^\d{2}:\d{2}$/.test(pr.og.u || '') ? pr.og.u : '' } : null,
   })
 

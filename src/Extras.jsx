@@ -5,6 +5,7 @@ import { BOARD, ROULETTE } from './layout'
 import { live, useStore } from './store'
 import { RESTAURANTS, WHEEL_COLORS } from './restaurants'
 import { noteAuthor, kstToday, ddayLabel } from './notes'
+import { openNotion } from './UI'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
 
@@ -1380,8 +1381,8 @@ export function NotionSign({ x, z }) {
   const click = (e) => {
     e.stopPropagation()
     if (!useStore.getState().joined) return
-    // 가까이 걸어가면 하단에 [노션 열기] 버튼이 뜸
-    window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: x + 0.75, z } }))
+    // v10: 사인을 클릭하면 바로 노션을 새 탭으로 (클릭 이벤트 안에서 열어야 팝업 차단이 안 됨)
+    openNotion()
   }
   return (
     <group position={[x, 1.0, z]} rotation={[0, Math.PI / 4, 0]}>
