@@ -17,6 +17,7 @@ import { useStore, uid } from './store'
 import { dbOn, dbSet, dbRemove, myUid, isFirebase, dbReady } from './db'
 import { NOTION_URL } from './config'
 import { initPeople, syncVacations } from './people'
+import { initSupplies } from './supplies'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
@@ -122,6 +123,7 @@ export async function initData() {
   dbOn('office_announcement', (v) => {
     const ok = v && typeof v === 'object' && typeof v.text === 'string' && v.text.trim()
     const at = ok ? n0(v.at) : 0
+    if (ok) useStore.getState().set({ lastAnnouncement: { text: s(v.text, 100), sender: s(v.sender, 30), at } }) // 📌 보드/공지 탭에 최근 공지로 표시
     if (annBase === null) {
       annBase = at
       return
@@ -138,6 +140,7 @@ export async function initData() {
     syncVacations()
   })
   initPeople() // v9: 근태 · 프로필(TMI·생일) · 칭찬 · 생일 축하 · 탕비실 재고
+  initSupplies() // v14: 📦 비품 요청 · 택배 진행 상황
   dbOn('custom_restaurants', (v) =>
     useStore.getState().set({
       customRestaurants: toList(v, (k, d) => (d && typeof d === 'object' ? { id: k, name: s(d.name, 30), by: s(d.by, 20), at: n0(d.at) } : null)).reverse(),

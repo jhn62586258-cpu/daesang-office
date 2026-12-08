@@ -30,6 +30,8 @@ import { kstNow } from './Ambience'
 import { kstToday } from './notes'
 import { openDm, initDm, dmUnread } from './dm'
 import { goOffice } from './rooftop/roof'
+import { SupplyTab, BoardTab, openSideTab } from './SidePanels'
+import { visibleSupplies, isMine } from './supplies'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 const dateTime = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -125,6 +127,9 @@ export function PeopleSidebar() {
   const dayTick = useStore((s) => s.dayTick)
   const dmInbox = useStore((s) => s.dmInbox)
   const dmRead = useStore((s) => s.dmRead)
+  const tab = useStore((s) => s.sbTab)
+  const stockN = useStore((s) => Object.keys(s.stock).length)
+  const supplies = useStore((s) => s.supplies)
   const [sel, setSel] = useState(null)
   const [q, setQ] = useState('')
   const list = useMemo(
@@ -144,28 +149,59 @@ export function PeopleSidebar() {
     } catch {}
   }
   const count = (r) => list.filter((p) => p.rank === r).length
+  const setTab = (t) => {
+    useStore.getState().set({ sbTab: t })
+    try {
+      localStorage.setItem('archi-office-3d-sbtab', t)
+    } catch {}
+  }
+  // 📦 탭 배지: 재고 부족 + (관리부) 처리할 요청 / (직원) 내 진행 중 요청
+  const admin = isAdminDept(me)
+  const vis = visibleSupplies(supplies)
+  const supN = admin ? vis.filter((r) => r.status === 'req').length : vis.filter((r) => isMine(r) && r.status !== 'arrived').length
+  const supplyBadge = stockN + supN
+  const TABS = [
+    { k: 'people', l: '👥 인원', n: count(0) },
+    { k: 'supply', l: '📦 비품/택배', n: supplyBadge, warn: stockN > 0 || (admin && supN > 0) },
+    { k: 'board', l: '📌 보드/공지' },
+  ]
+  const HEAD = {
+    people: ['👥 인원 현황', `접속 ${count(0)} · 외근 ${count(1)} · 휴가 ${count(2)} · 미접속 ${count(3)}`],
+    supply: ['📦 비품 · 택배', `탕비실 재고 부족 ${stockN} · ${admin ? `처리할 요청 ${supN}` : `내 진행 중 요청 ${supN}`}`],
+    board: ['📌 보드 · 공지', '마감 D-Day · 노션 서식함 · 자유 게시판'],
+  }
   const shown = q.trim() ? list.filter((p) => (p.name + p.title + p.dept + p.tmi).includes(q.trim())) : list
   return (
     <>
       {/* 접혔을 때: 오른쪽 끝의 작은 [👥 인원] 탭 */}
-      <button className={'sb-tab' + (open ? ' hide' : '')} onClick={toggle} title="인원 현황 펼치기" tabIndex={open ? -1 : 0}>
+      <button className={'sb-tab' + (open ? ' hide' : '')} onClick={toggle} title="오른쪽 패널 펼치기 (인원 · 비품/택배 · 보드/공지)" tabIndex={open ? -1 : 0}>
         <span>‹</span> 👥 인원 <b>{count(0)}</b>
+        {supplyBadge > 0 && <span className="sb-tab-sup">📦{supplyBadge}</span>}
         {Object.keys(dmInbox).some((n) => dmUnread({ dmInbox, dmRead }, n)) && <i className="sb-tab-dm" />}
         {list.some((p) => p.bd) && <span className="sb-tab-bd">🎂</span>}
       </button>
-    <aside className={'sidebar' + (open ? '' : ' closed')} aria-label="인원 현황" aria-hidden={!open}>
+    <aside className={'sidebar' + (open ? '' : ' closed')} aria-label="오른쪽 패널" aria-hidden={!open}>
+      <div className="sb-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.k} role="tab" aria-selected={tab === t.k} className={tab === t.k ? 'on' : ''} onClick={() => setTab(t.k)}>
+            {t.l}
+            {t.n > 0 && <em className={t.warn ? 'warn' : ''}>{t.n}</em>}
+          </button>
+        ))}
+      </div>
       <div className="sb-head">
-        <button className="sb-close" onClick={toggle} title="인원 현황 접기 (오른쪽으로 숨기기)">
+        <button className="sb-close" onClick={toggle} title="패널 접기 (오른쪽으로 숨기기)">
           ›
         </button>
         <div className="sb-head-txt">
-          <b>👥 인원 현황</b>
-          <span className="sb-sum">
-            접속 {count(0)} · 외근 {count(1)} · 휴가 {count(2)} · 미접속 {count(3)}
-          </span>
+          <b>{HEAD[tab][0]}</b>
+          <span className="sb-sum">{HEAD[tab][1]}</span>
         </div>
       </div>
-      <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 이름·부서·한마디 검색" />
+      {tab === 'supply' && <SupplyTab />}
+      {tab === 'board' && <BoardTab />}
+      {tab === 'people' && <input className="sb-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 이름·부서·한마디 검색" />}
+      {tab === 'people' && (
       <div className="sb-list">
         {GROUPS.map((g) => {
           const items = shown.filter((p) => p.rank === g.rank)
@@ -201,6 +237,7 @@ export function PeopleSidebar() {
           )
         })}
       </div>
+      )}
     </aside>
     </>
   )
@@ -701,7 +738,7 @@ export function StockChip() {
   const joined = useStore((s) => s.joined)
   if (!joined || !n) return null
   return (
-    <button className="pill stock-pill" onClick={() => useStore.getState().set({ modal: 'stock' })}>
+    <button className="pill stock-pill" onClick={() => openSideTab('supply')}>
       📦 탕비실 재고 부족 {n}
     </button>
   )

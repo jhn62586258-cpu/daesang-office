@@ -9,6 +9,7 @@ export const STROLLER = { x: 27.85, z: 1.75, rot: -Math.PI / 2 } // 🍼 하린�
 export const NIRO = { x: 21.72, z: 9.2 } // 🚗 주출입구 옆 니로 키박스
 export const STORY = { x: 26.4, z: 0.2 } // 🏛️ 다목적실 북쪽 벽 '오늘의 건축 이야기' 보드 (기존 화이트보드 자리)
 export const NOTION = { x: 20.6, z: 6.9 } // 📌 관리부 수납장 위 노션 공지·서식함
+export const PARCEL = { x: 20.5, z: 9.2 } // 📦 v14 주출입구 옆 택배·비품 보관함 (남쪽 벽)
 // 모든 항목: x,z = 중심, w = x폭, d = z깊이
 export const furniture = [
   // 조대호 대표님실
@@ -46,6 +47,8 @@ export const furniture = [
   { type: 'xmasTree', x: 25.95, z: 5.45, w: 0.9, d: 0.9 },
   // 🚗 니로 키박스 스탠드 (렌더링은 NiroKiosk)
   { type: 'niroKiosk', x: 21.72, z: 9.2, w: 0.5, d: 0.3 },
+  // 📦 택배·비품 보관함 (렌더링은 ParcelShelf)
+  { type: 'parcelShelf', x: 20.5, z: 9.2, w: 1.32, d: 0.42 },
   // 탕비실 옆 점심 룰렛 (렌더링은 Roulette3D)
   { type: 'roulette', x: 25.0, z: 9.26, w: 0.78, d: 0.45 },
 ]

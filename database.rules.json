@@ -475,6 +475,46 @@
           ".validate": "false"
         }
       }
+    },
+    "office_supplies": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('status').val() === 'req') || (data.exists() && (!newData.exists() || (newData.child('item').val() === data.child('item').val() && newData.child('qty').val() === data.child('qty').val() && newData.child('by').val() === data.child('by').val() && newData.child('at').val() === data.child('at').val()))))",
+        ".validate": "newData.hasChildren(['item', 'qty', 'by', 'status', 'at'])",
+        "item": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+        },
+        "qty": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "byName": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(req|ordered|arrived)$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "upAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "upBy": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
     }
   }
 }

@@ -138,6 +138,16 @@ export const useStore = create((set, get) => ({
     }
   })(),
   announcement: null, // 📣 화면 상단 공지 토스트 { text, sender, at, key }
+  lastAnnouncement: null, // 📣 가장 최근 전체 공지 (보드/공지 탭 표시용)
+  supplies: [], // 📦 v14 비품 요청 [{ id, item, qty, note, by, byName, status, at, upAt, upBy }]
+  sbTab: (() => {
+    try {
+      const v = localStorage.getItem('archi-office-3d-sbtab')
+      return ['people', 'supply', 'board'].includes(v) ? v : 'people'
+    } catch {
+      return 'people'
+    }
+  })(), // 우측 패널 탭
   outing: (() => {
     try {
       const o = JSON.parse(localStorage.getItem('archi-office-3d-outing') || 'null')

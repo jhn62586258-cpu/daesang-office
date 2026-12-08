@@ -6,6 +6,8 @@ import { live, useStore } from './store'
 import { RESTAURANTS, WHEEL_COLORS } from './restaurants'
 import { noteAuthor, kstToday, ddayLabel } from './notes'
 import { openNotion } from './UI'
+import { openSideTab } from './SidePanels'
+import { shelfParcels, visibleSupplies } from './supplies'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
 
@@ -1535,7 +1537,7 @@ export function BirthdayCake({ pos, today, onClick }) {
 }
 
 /* ───────────────────── v9 · 📦 탕비실 재고 체크 사인 ───────────────────── */
-function stockSignTexture(n) {
+function stockSignTexture(n, req) {
   return makeTex(360, 240, (g) => {
     g.fillStyle = n ? '#fff4e6' : '#ffffff'
     g.fillRect(0, 0, 360, 240)
@@ -1546,21 +1548,25 @@ function stockSignTexture(n) {
     g.textBaseline = 'middle'
     g.font = `900 64px ${FONT}`
     g.fillStyle = '#2b2a28'
-    g.fillText('📦 재고 체크', 180, 86)
-    g.font = `800 44px ${FONT}`
+    g.fillText('📦 재고·비품', 180, 70)
+    g.font = `800 40px ${FONT}`
     g.fillStyle = n ? '#e8590c' : '#2f6f73'
-    g.fillText(n ? `🚨 부족 ${n}건` : '✅ 모두 충분', 180, 172)
+    g.fillText(n ? `🚨 재고 부족 ${n}건` : '✅ 재고 충분', 180, 140)
+    g.font = `700 34px ${FONT}`
+    g.fillStyle = '#5d564c'
+    g.fillText(req ? `📝 비품 요청 진행 ${req}건` : '📝 비품 요청은 오른쪽 패널', 180, 198)
   })
 }
 export function StockSign({ x, z, ry = 0 }) {
   const n = useStore((s) => Object.keys(s.stock).length)
-  const map = useMemo(() => stockSignTexture(n), [n])
+  const req = useStore((s) => visibleSupplies(s.supplies).filter((r) => r.status !== 'arrived').length)
+  const map = useMemo(() => stockSignTexture(n, req), [n, req])
   useEffect(() => () => map.dispose(), [map])
   const ref = useRef()
   useFrame(({ clock }) => {
     if (ref.current) ref.current.position.y = n ? 0.32 + Math.abs(Math.sin(clock.elapsedTime * 4)) * 0.05 : 0.32
   })
-  const open = (e) => (e.stopPropagation(), useStore.getState().set({ modal: 'stock' }))
+  const open = (e) => (e.stopPropagation(), openSideTab('supply'))
   return (
     <group position={[x, 0.92, z]} rotation={[0, ry, 0]} onClick={open} onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))} onPointerOut={() => (document.body.style.cursor = '')}>
       <mesh position={[0, 0.06, 0]} castShadow>
@@ -1581,6 +1587,120 @@ export function StockSign({ x, z, ry = 0 }) {
           <meshStandardMaterial color="#fa5252" emissive="#fa5252" emissiveIntensity={1.2} />
         </mesh>
       )}
+    </group>
+  )
+}
+
+/* ───────────────────── v14 · 📦 택배·비품 보관함 (주출입구 옆) ───────────────────── */
+// 관리부가 [도착완료]로 바꾼 비품이 최근 7일 동안 상자로 놓여요 · 주문완료는 '배송 중' 표시
+const BOX_COLORS = ['#c8a27a', '#d4b08c', '#b98d62', '#e0c29f', '#a97c50']
+function parcelSignTexture(arrived, ordered) {
+  return makeTex(512, 200, (g) => {
+    g.fillStyle = '#2b2a28'
+    g.fillRect(0, 0, 512, 200)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = `900 58px ${FONT}`
+    g.fillStyle = '#ffd43b'
+    g.fillText('📦 택배·비품 보관함', 256, 66)
+    g.font = `800 40px ${FONT}`
+    g.fillStyle = '#ffffff'
+    g.fillText(`도착 ${arrived} · 배송 중 ${ordered}`, 256, 146)
+  })
+}
+function labelTexture(text) {
+  return makeTex(256, 128, (g) => {
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 256, 128)
+    g.fillStyle = '#2b2a28'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = `800 40px ${FONT}`
+    g.fillText(text.length > 8 ? text.slice(0, 8) + '…' : text, 128, 64)
+  })
+}
+function Parcel({ r, pos, size }) {
+  const map = useMemo(() => labelTexture(r.item), [r.item])
+  useEffect(() => () => map.dispose(), [map])
+  return (
+    <group position={pos}>
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={size} />
+        <meshStandardMaterial color={BOX_COLORS[r.id.charCodeAt(r.id.length - 1) % BOX_COLORS.length]} roughness={0.95} />
+      </mesh>
+      {/* 테이프 */}
+      <mesh position={[0, size[1] / 2 + 0.001, 0]}>
+        <boxGeometry args={[size[0] + 0.002, 0.002, 0.05]} />
+        <meshStandardMaterial color="#e9d8a6" />
+      </mesh>
+      {/* 송장 라벨 (앞뒤 양면 · 위에서도 보이게 윗면에도) */}
+      {[
+        [[0, 0, size[2] / 2 + 0.002], [0, 0, 0]],
+        [[0, 0, -size[2] / 2 - 0.002], [0, Math.PI, 0]],
+        [[0.04, size[1] / 2 + 0.003, 0.06], [-Math.PI / 2, 0, 0]],
+      ].map(([p, r], i) => (
+        <mesh key={i} position={p} rotation={r}>
+          <planeGeometry args={[Math.min(0.22, size[0] * 0.8), 0.11]} />
+          <meshStandardMaterial map={map} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+export function ParcelShelf({ x, z }) {
+  const supplies = useStore((s) => s.supplies)
+  const arrived = useMemo(() => shelfParcels(supplies).slice(0, 9), [supplies])
+  const ordered = useMemo(() => visibleSupplies(supplies).filter((r) => r.status === 'ordered').length, [supplies])
+  const sign = useMemo(() => parcelSignTexture(arrived.length, ordered), [arrived.length, ordered])
+  useEffect(() => () => sign.dispose(), [sign])
+  const glow = useRef()
+  useFrame(({ clock }) => {
+    if (glow.current) glow.current.material.emissiveIntensity = arrived.length ? 0.8 + Math.sin(clock.elapsedTime * 3) * 0.4 : 0.15
+  })
+  const open = (e) => (e.stopPropagation(), openSideTab('supply'))
+  // 선반 3단 × 3칸에 상자 배치 (앞쪽 = -z: 북쪽 복도 방향)
+  const slots = []
+  // 맨 위 칸부터 채워서 위에서 내려다보는 카메라에도 잘 보이게
+  for (let lv = 2; lv >= 0; lv--) for (let c = 0; c < 3; c++) slots.push([-0.42 + c * 0.42, 0.08 + lv * 0.42])
+  return (
+    <group position={[x, 0, z]} rotation={[0, Math.PI, 0]} onClick={open} onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))} onPointerOut={() => (document.body.style.cursor = '')}>
+      {/* 철제 선반 */}
+      {[-0.62, 0.62].map((sx) => (
+        <mesh key={sx} position={[sx, 0.66, 0]} castShadow>
+          <boxGeometry args={[0.04, 1.32, 0.38]} />
+          <meshStandardMaterial color="#6c757d" metalness={0.4} roughness={0.5} />
+        </mesh>
+      ))}
+      {[0.06, 0.48, 0.9, 1.3].map((y) => (
+        <mesh key={y} position={[0, y, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.28, 0.03, 0.38]} />
+          <meshStandardMaterial color="#adb5bd" metalness={0.3} roughness={0.5} />
+        </mesh>
+      ))}
+      {arrived.map((r, i) => {
+        const [sx, sy] = slots[i]
+        const h = 0.2 + ((r.qty % 3) * 0.05)
+        return <Parcel key={r.id} r={r} pos={[sx, sy + h / 2, 0.02]} size={[0.34, h, 0.28]} />
+      })}
+      {/* 간판 */}
+      <mesh position={[0, 1.62, 0]} castShadow>
+        <boxGeometry args={[1.3, 0.5, 0.03]} />
+        <meshStandardMaterial color="#2b2a28" />
+      </mesh>
+      <mesh ref={glow} position={[0, 1.62, 0.022]}>
+        <planeGeometry args={[1.26, 0.46]} />
+        <meshStandardMaterial map={sign} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={0.5} />
+      </mesh>
+      {/* 뒷면 간판 (기본 카메라는 남쪽에서 바라보므로 양면) */}
+      <mesh position={[0, 1.62, -0.022]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[1.26, 0.46]} />
+        <meshStandardMaterial map={sign} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={0.5} />
+      </mesh>
+      {/* 클릭 판정 */}
+      <mesh position={[0, 0.9, 0]} visible={false}>
+        <boxGeometry args={[1.4, 1.9, 0.5]} />
+        <meshBasicMaterial />
+      </mesh>
     </group>
   )
 }

@@ -33,6 +33,7 @@ import {
 } from './notes'
 import { COFFEE } from './furniture'
 import { isAdminDept, seatOf, ADMIN_ONLY_MSG } from './roles'
+import { openSideTab } from './SidePanels'
 import { live as liveState } from './store'
 import { canRide, standSpotFor, outingText } from './Player'
 import NiroLog from './NiroLog'
@@ -67,7 +68,7 @@ const SHIRTS = [
   { c: '#3d5a80', n: '네이비' },
 ]
 const PANTS = ['#2f3e55', '#5b5f63', '#8a7560', '#1f1f22']
-const NOTE_COLORS = [
+export const NOTE_COLORS = [
   { c: '#fff176', n: '노랑' },
   { c: '#f8bbd0', n: '분홍' },
   { c: '#b2f2bb', n: '민트' },
@@ -394,7 +395,7 @@ export function ActionPanel() {
           <button className="act b-roulette" onClick={() => useStore.getState().set({ modal: 'roulette' })}>
             🎰 룰렛 돌리기
           </button>
-          <button className="act b-stock" onClick={() => useStore.getState().set({ modal: 'stock' })}>
+          <button className="act b-stock" onClick={() => openSideTab('supply')}>
             📦 탕비실 재고 체크{stockN > 0 && <b className="act-badge">{stockN}</b>}
           </button>
         </div>
@@ -2123,10 +2124,10 @@ export function AnnouncementToast() {
   return (
     <div className="ann-toast-wrap" role="status" aria-live="assertive">
       <div className={'ann-toast ' + (a.kind || 'notice')} key={a.key}>
-        <span className="ann-icon">{a.kind === 'praise' ? '💐' : a.kind === 'stock' ? '📦' : '📣'}</span>
+        <span className="ann-icon">{a.kind === 'praise' ? '💐' : a.kind === 'stock' || a.kind === 'supply' ? '📦' : '📣'}</span>
         <div className="ann-body">
           <div className="ann-from">
-            {a.kind === 'praise' ? '칭찬 우체통' : a.kind === 'stock' ? '탕비실' : '관리부 공지'} · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+            {a.kind === 'praise' ? '칭찬 우체통' : a.kind === 'stock' ? '탕비실' : a.kind === 'supply' ? '비품·택배' : '관리부 공지'} · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
           </div>
           <div className="ann-text">{a.text}</div>
         </div>
@@ -2135,9 +2136,9 @@ export function AnnouncementToast() {
             열어보기
           </button>
         )}
-        {a.kind === 'stock' && (
-          <button className="ann-go" onClick={() => useStore.getState().set({ announcement: null, modal: 'stock' })}>
-            재고 보기
+        {(a.kind === 'stock' || a.kind === 'supply') && (
+          <button className="ann-go" onClick={() => (useStore.getState().set({ announcement: null }), openSideTab('supply'))}>
+            {a.kind === 'stock' ? '재고 보기' : '확인하기'}
           </button>
         )}
         <button className="ann-x" onClick={() => useStore.getState().set({ announcement: null })} aria-label="닫기">

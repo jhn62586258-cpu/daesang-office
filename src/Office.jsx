@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { walls, seats, roomLabels, W, D, WALL_H } from './layout'
-import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign, DeskStatusSign, BirthdayCake, StockSign } from './Extras'
+import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign, DeskStatusSign, BirthdayCake, StockSign, ParcelShelf } from './Extras'
 import { activeAtt, ATT, birthdayState } from './people'
-import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION } from './furniture'
+import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION, PARCEL } from './furniture'
+import { openSideTab } from './SidePanels'
 import { STORIES, todayStoryIndex } from './stories'
 import { lampMats, glowMat, lampOn, glowOnMat } from './Ambience'
 import { OFFICE_ELEVATOR } from './rooftop/layout'
@@ -910,7 +911,7 @@ function PantryCounter({ f }) {
       {/* 커피머신 */}
       <group
         position={[0.15, 0.9, 0.02]}
-        onClick={(e) => (e.stopPropagation(), useStore.getState().set({ modal: 'stock' }))}
+        onClick={(e) => (e.stopPropagation(), openSideTab('supply'))}
         onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
         onPointerOut={() => (document.body.style.cursor = '')}
       >
@@ -1060,6 +1061,7 @@ export default function Office() {
       {/* 🍼 하린이 유모차 · 🚗 니로 키박스 */}
       <HomeStroller x={STROLLER.x} z={STROLLER.z} rot={STROLLER.rot} />
       <NiroKiosk x={NIRO.x} z={NIRO.z} />
+      <ParcelShelf x={PARCEL.x} z={PARCEL.z} />
       {/* 📅 관리부 북쪽 창가 전광판 */}
       <DdayBoard x={DDAY.x} z={DDAY.z} />
       {/* 🏛️ 다목적실 북쪽 벽 (기존 화이트보드 자리) */}
