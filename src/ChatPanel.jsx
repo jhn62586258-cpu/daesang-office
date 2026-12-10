@@ -65,9 +65,12 @@ export function Chat() {
   const groupUnread = Object.values(rooms).reduce((n, r) => n + (open && tab === 'group' && r.id === roomId ? 0 : unreadCount(r)), 0)
 
   if (!joined) return null
-  if (mini) return <ChatMini since={miniSince} groupUnread={groupUnread + dmUnreadAll} onExpand={(t) => (setMini(false), setOpen(true), t && setTab(t))} dim={!!modal} />
+  // v15: 안 읽은 1:1 대화가 있는 상대 (최소화 · 접힘 상태에서도 바로 보이게)
+  const dmAlert = dmTabs.find((p) => !(tab === 'dm:' + p && !mini && open) && dmUnread({ dmInbox, dmRead }, p) > 0) || null
+  const tabLabel = tab === 'global' ? '📢 전체 채팅' : tab === 'group' ? '👥 그룹 채팅' : `🔒 ${tab.slice(3)} ${(seats.find((x) => x.name === tab.slice(3)) || {}).title || ''}님과 1:1`
+  if (mini) return <ChatMini since={miniSince} groupUnread={groupUnread + dmUnreadAll} dmAlert={dmAlert} onExpand={(t) => (setMini(false), setOpen(true), t && setTab(t))} dim={!!modal} />
   return (
-    <div className={'chat' + (open ? '' : ' closed') + (modal ? ' dim' : '')}>
+    <div className={'chat' + (open ? '' : ' closed') + (modal ? ' dim' : '') + (dmTabs.length ? ' has-dm' : '') + (tab.startsWith('dm:') ? ' on-dm' : '')}>
       <div className="chat-head">
         <div className="chat-tabs">
           <button className={tab === 'global' ? 'on' : ''} onClick={() => (setTab('global'), setOpen(true))}>
@@ -77,27 +80,6 @@ export function Chat() {
             👥 그룹 채팅
             {groupUnread > 0 && <span className="red-dot">{groupUnread > 99 ? '99+' : groupUnread}</span>}
           </button>
-          {dmTabs.map((p) => {
-            const seat = seats.find((x) => x.name === p)
-            const unread = tab === 'dm:' + p && open ? 0 : dmUnread({ dmInbox, dmRead }, p)
-            return (
-              <button key={p} className={'dm-tab' + (tab === 'dm:' + p ? ' on' : '')} onClick={() => (setTab('dm:' + p), setOpen(true))} title={`${p}님과 1:1 비밀 대화`}>
-                🔒 {p} {seat ? seat.title : ''}
-                {unread > 0 && <span className="red-dot">N</span>}
-                <span
-                  className="dm-x"
-                  role="button"
-                  title="탭 닫기 (대화 내용은 남아 있어요)"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    closeDm(p)
-                  }}
-                >
-                  ×
-                </span>
-              </button>
-            )
-          })}
         </div>
         <div className="chat-head-right">
           {open && tab === 'global' && (
@@ -128,6 +110,39 @@ export function Chat() {
           </button>
         </div>
       </div>
+      {/* v15: 1:1 대화 상대는 두 번째 줄에 모두 보이게 (가로로 숨지 않고 줄바꿈) */}
+      {dmTabs.length > 0 && (
+        <div className="dm-strip" aria-label="1:1 대화 목록">
+          <span className="dm-strip-l">🔒 1:1</span>
+          {dmTabs.map((p) => {
+            const seat = seats.find((x) => x.name === p)
+            const unread = tab === 'dm:' + p && open ? 0 : dmUnread({ dmInbox, dmRead }, p)
+            return (
+              <button key={p} className={'dm-tab' + (tab === 'dm:' + p ? ' on' : '') + (unread > 0 ? ' new' : '')} onClick={() => (setTab('dm:' + p), setOpen(true))} title={`${p}님과 1:1 비밀 대화`}>
+                {p} {seat ? seat.title : ''}
+                {unread > 0 && <span className="red-dot">N</span>}
+                <span
+                  className="dm-x"
+                  role="button"
+                  title="탭 닫기 (대화 내용은 남아 있어요)"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeDm(p)
+                  }}
+                >
+                  ×
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {!open && (
+        <button className={'chat-peek' + (dmAlert ? ' alert' : '')} onClick={() => (dmAlert && setTab('dm:' + dmAlert), setOpen(true))} title="대화 펼치기">
+          <span>{dmAlert ? `🔔 ${dmAlert}님의 새 1:1 메시지가 있어요` : `${tabLabel} 대화가 접혀 있어요`}</span>
+          <b>▴ 펼쳐 보기</b>
+        </button>
+      )}
       {open && tab === 'global' && <GlobalView />}
       {open && tab === 'group' && !room && <RoomList rooms={rooms} onOpen={setRoomId} onCreate={() => setCreating(true)} />}
       {open && tab === 'group' && room && <RoomView room={room} onBack={() => setRoomId(null)} />}
@@ -257,7 +272,7 @@ async function sendGlobalMsg(text) {
 }
 
 // v10: 최소화된 채팅 — 💬 아이콘 + 최신 메시지 한 줄 + 한 줄 입력창
-function ChatMini({ since, groupUnread, onExpand, dim }) {
+function ChatMini({ since, groupUnread, onExpand, dim, dmAlert }) {
   const globalChat = useStore((s) => s.globalChat)
   const uidMe = myUid()
   const last = globalChat.length ? globalChat[globalChat.length - 1] : null
@@ -268,7 +283,11 @@ function ChatMini({ since, groupUnread, onExpand, dim }) {
         💬{unread + groupUnread > 0 && <span className="red-dot">{unread + groupUnread > 99 ? '99+' : unread + groupUnread}</span>}
       </button>
       <div className="cm-body">
-        {last && (
+        {dmAlert ? (
+          <button className="cm-last dm" onClick={() => onExpand('dm:' + dmAlert)} title="1:1 대화 열기">
+            <b>🔒 {dmAlert}</b>님의 새 1:1 메시지 · 눌러서 보기
+          </button>
+        ) : last && (
           <button className="cm-last" onClick={() => onExpand()} title="펼쳐서 전체 대화 보기">
             <b>{last.name || '알림'}</b> {last.text}
           </button>

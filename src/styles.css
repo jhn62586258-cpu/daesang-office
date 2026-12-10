@@ -1701,3 +1701,31 @@ body.zen .coffee-toasts, body.zen .head-wrap, body.zen .stock-pill { display: no
 .sp-anon { display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: #6d655a; font-weight: 700; flex: none; }
 .sp-form textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 1100px) { :root { --sbw: 290px; } .sp-stock { grid-template-columns: repeat(4, 1fr); } }
+
+/* ═══════════ v15 · 1:1 대화 잘 보이게 ═══════════ */
+.chat.has-dm { width: min(400px, calc(100vw - 28px)); }
+.chat { background: rgba(214, 226, 236, 0.92); }
+.chat.on-dm { background: rgba(244, 240, 255, 0.97); }
+/* 1:1 상대 목록: 가로로 숨지 않고 줄바꿈으로 모두 표시 */
+.dm-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px 7px; background: rgba(255,255,255,.35); }
+.dm-strip-l { font-size: 11px; font-weight: 900; color: #5f3dc4; margin-right: 2px; }
+.dm-strip .dm-tab { border: 0; border-radius: 99px; padding: 5px 6px 5px 10px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.dm-strip .dm-tab.on { background: #7950f2 !important; color: #fff !important; }
+.dm-strip .dm-tab.on .dm-x { color: #fff; }
+.dm-strip .dm-tab.on .dm-x:hover { background: rgba(255,255,255,.25); color: #fff; }
+.dm-strip .dm-tab.new:not(.on) { box-shadow: 0 0 0 2px #fa5252 !important; animation: pop .3s ease-out; }
+.dm-strip .red-dot { margin-left: 3px; }
+/* 대화창: 더 크게 · 더 또렷하게 */
+.chat-list.dm { height: 300px; background: #fbfaff; }
+.dm-info { font-size: 12px; padding: 7px 12px; border-bottom: 1px solid #e5dbff; }
+.dm-scroll .msg .txt { font-size: 14px; background: #fff; border: 1px solid #e5dbff; color: #212529; }
+.dm-scroll .msg.mine .txt { background: #7950f2; border-color: #7950f2; color: #fff; }
+.dm-scroll .msg .time { color: #868e96; }
+.dm-scroll .msg .who { color: #5f3dc4; font-weight: 800; }
+/* 접힌 상태 안내 */
+.chat-peek { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: rgba(255,255,255,.7); padding: 9px 12px; font: inherit; font-size: 12.5px; color: #42505c; cursor: pointer; text-align: left; }
+.chat-peek span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-peek b { flex: none; color: #1971c2; font-size: 12px; }
+.chat-peek.alert { background: #fff0f6; color: #c2255c; font-weight: 800; animation: pop .3s ease-out; }
+.cm-last.dm { color: #5f3dc4; font-weight: 700; }
+.cm-last.dm b { color: #5f3dc4; }
