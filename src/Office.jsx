@@ -6,6 +6,7 @@ import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garl
 import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION, PARCEL } from './furniture'
 import { openSideTab } from './SidePanels'
+import { openProjectBoard } from './UI'
 import { STORIES, todayStoryIndex } from './stories'
 import { lampMats, glowMat, lampOn, glowOnMat } from './Ambience'
 import { OFFICE_ELEVATOR } from './rooftop/layout'
@@ -575,7 +576,7 @@ function Table({ x, z, w, d, h = 0.74, top = C.deskTop, leg = '#4a4f52' }) {
   )
 }
 
-// 📐 공용 회의 테이블 위 건축 매스 모형 3종 — 클릭하면 '진행 중인 프로젝트' 팝업
+// 📐 공용 회의 테이블 위 건축 매스 모형 3종 — 클릭하면 노션 '설계용역 현황판'이 새 탭으로 열림 (v20)
 function ModelDisplay({ x, z }) {
   const count = useStore((s) => s.archiModels.length)
   const label = useMemo(() => {
@@ -602,7 +603,7 @@ function ModelDisplay({ x, z }) {
   useEffect(() => () => label.dispose(), [label])
   const open = (e) => {
     e.stopPropagation()
-    if (useStore.getState().joined) useStore.getState().set({ modal: 'models' })
+    if (useStore.getState().joined) openProjectBoard() // v20: 노션 설계용역 현황판 (새 탭)
   }
   return (
     <group>
