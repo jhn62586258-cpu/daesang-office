@@ -1,6 +1,7 @@
 // 📐 v21 · 설계용역 현황판 데이터 (Firebase Realtime Database)
 //   /projects/{id}
-//     { name, start, end, amount(백만원), partners, engineer, status,
+//     { name, client(발주처), start, end, periodNote(기간 비고), amount(백만원), amountNote(금액 비고: '1차수 448'·'총차'),
+//       partners, engineer(책임기술자·담당PM), status(진행상황·비고),
 //       phases: [{ label, start, payLabel, payDate, payAmount, end, amount, memo }],
 //       amendments: [{ no, date, memo }],
 //       isDeleted, createdAt, createdBy, updatedAt, updatedBy, deletedAt?, deletedBy? }
@@ -28,9 +29,12 @@ function clean(id, v) {
   return {
     id,
     name: str(v.name, 60),
+    client: str(v.client, 40),
     start: date(v.start),
     end: date(v.end),
+    periodNote: str(v.periodNote, 30),
     amount: num(v.amount),
+    amountNote: str(v.amountNote, 30),
     partners: str(v.partners, 100),
     engineer: str(v.engineer, 30),
     status: str(v.status, 100),
@@ -55,9 +59,12 @@ function toDb(p) {
   const n = (x) => (x === null || x === undefined || x === '' ? null : Number(x))
   const o = {
     name: p.name.trim().slice(0, 60),
+    client: (p.client || '').slice(0, 40),
     start: p.start || '',
     end: p.end || '',
+    periodNote: (p.periodNote || '').slice(0, 30),
     amount: n(p.amount),
+    amountNote: (p.amountNote || '').slice(0, 30),
     partners: (p.partners || '').slice(0, 100),
     engineer: (p.engineer || '').slice(0, 30),
     status: (p.status || '').slice(0, 100),
@@ -94,45 +101,76 @@ export async function saveProject(p) {
 export const softDelete = (p) => saveProject({ ...p, isDeleted: true, deletedAt: Date.now(), deletedBy: meLabel() })
 export const restoreProject = (p) => saveProject({ ...p, isDeleted: false, deletedAt: 0, deletedBy: '' })
 
-// 처음 비어 있을 때 샘플 (고정 id라 여러 명이 동시에 열어도 하나만 생김)
-const SEED_ID = 'seed_B540'
-function seed() {
-  return {
-    id: SEED_ID,
-    name: 'B540',
-    start: '2023-04-03',
-    end: '2027-06-30',
-    amount: 887,
-    partners: '씨에이, 한양, 한국종합',
-    engineer: '변소영',
-    status: '공기연장, 수정계약(6차)',
-    phases: [newPhase(1), newPhase(2)],
-    amendments: [1, 2, 3, 4, 5, 6].map((no) => ({ no, date: '', memo: '' })),
-    createdBy: '샘플',
+// 📋 기본 설계용역 8건 (화이트보드 기준) · 고정 id라 여러 명이 동시에 열어도 중복으로 생기지 않아요
+//   · 접속 시 DB에 없는 기본 용역만 자동으로 채움 (이미 있는 건 · 숨긴 건은 건드리지 않음)
+//   · 목록의 [📋 기본 8건 채우기] 버튼으로도 한 번에 등록 가능
+const ph = (n, amount) => ({ ...newPhase(n), amount: amount ?? null })
+const twoPhases = (first) => [ph(1, first), ph(2)]
+const SEEDS = [
+  { id: 'seed_B540', name: '23-D-00부대 설계용역 (B540)', start: '2023-04-03', end: '2027-06-30', amount: 887, partners: '씨에이, 한양, 한국종합', engineer: '변소영', status: '공기연장, 수정계약(6차)', phases: twoPhases(), amendments: [1, 2, 3, 4, 5, 6].map((no) => ({ no, date: '', memo: '' })) },
+  { id: 'seed_C011', name: '25-M-00연대 초과창고 신축 등 13건 설계용역 (C011)', client: '해병1사단', start: '2025-04-25', end: '2027-03-20', amount: 616, amountNote: '1차수 448', engineer: '변소영', status: '공기연장', phases: twoPhases(448) },
+  { id: 'seed_B605', name: '25-B605', start: '2024-12-26', end: '2027-01-25', amount: 523, amountNote: '1차수 249', engineer: '변소영', phases: twoPhases(249) },
+  { id: 'seed_B501', name: '26-B501', start: '2026-04-03', end: '2026-11-02', periodNote: '(12.31)', amount: 256, amountNote: '총차', engineer: '변소영', phases: [ph(1)] },
+  { id: 'seed_A141', name: '성당 신축 (26062, A141, B552)', start: '2026-05-08', end: '2027-05-07', amount: 228, amountNote: '총차', engineer: '변소영', status: '고시미만', phases: [ph(1)] },
+  { id: 'seed_D017', name: '25-F-장비자재통합저장고 신축 등 (3건 설계용역 D017)', client: '8전비', start: '2025-06-12', end: '2026-09-11', amount: 441, amountNote: '1차수 259', engineer: '박', phases: twoPhases(259) },
+  { id: 'seed_B527', name: '25-D-00부대 설계용역 (B527)', client: '시설본부', start: '2025-06-23', end: '2026-12-31', amount: 1018, amountNote: '1차수 724', engineer: '박', status: '공기연장 (9/28)', phases: twoPhases(724) },
+  { id: 'seed_B572', name: '25-D-00부대 설계용역 (B572)', client: '시설본부', start: '2025-07-14', end: '2027-05-04', amount: 661, amountNote: '1차수 344', engineer: '박', phases: twoPhases(344) },
+].map((x) => ({ amendments: [], createdBy: '기본 등록', ...x }))
+export const SEED_COUNT = SEEDS.length
+
+// DB에 아예 없는 기본 용역 / 숨겨진 기본 용역
+export const seedState = (projects) => {
+  const byId = Object.fromEntries(projects.map((p) => [p.id, p]))
+  return { missing: SEEDS.filter((s) => !byId[s.id]).length, hidden: SEEDS.filter((s) => byId[s.id]?.isDeleted).length }
+}
+// 없는 것만 새로 등록 (restoreHidden이면 숨긴 기본 용역도 다시 꺼냄) → 등록·복구한 개수
+export async function fillSeeds(existing, { restoreHidden = false } = {}) {
+  let n = 0
+  for (const s of SEEDS) {
+    const cur = existing[s.id]
+    if (!cur) {
+      await saveProject(s)
+      n++
+    } else if (s.id === 'seed_B540' && cur.createdBy === '샘플' && cur.name === 'B540') {
+      // v21 첫 샘플(이름 'B540')은 내용은 그대로 두고 이름만 화이트보드 정식 명칭으로
+      const c = clean(s.id, cur)
+      if (c) await saveProject({ ...c, name: s.name })
+    } else if (restoreHidden && cur.isDeleted === true) {
+      const c = clean(s.id, cur)
+      if (c) (await restoreProject(c), n++)
+    }
   }
+  return n
 }
 
 let started = false
 export function initProjects() {
   if (started) return
   started = true
-  let seeded = false
+  let checked = false
   dbOn('projects', (v) => {
     const all = Object.entries(v || {})
       .map(([id, p]) => clean(id, p))
       .filter(Boolean)
       .sort((a, b) => (b.start || '').localeCompare(a.start || '') || a.name.localeCompare(b.name))
     useStore.getState().set({ projects: all, projectsLoaded: true })
-    if (!all.length && !seeded && (v === null || v === undefined)) {
-      seeded = true
-      saveProject(seed()).catch((e) => console.warn('[projects] 샘플 생성 실패', e))
+    // 첫 응답에서 한 번만: DB에 없는 기본 용역 자동 등록 (B540만 있어도 나머지 7건이 채워짐)
+    if (!checked) {
+      checked = true
+      fillSeeds(v || {})
+        .then((n) => n && console.info(`[projects] 기본 설계용역 ${n}건 자동 등록`))
+        .catch((e) => console.warn('[projects] 기본 용역 등록 실패', e))
     }
+  }, {
+    // 읽기 실패(권한·네트워크)를 '비어 있음'으로 착각해 기본 용역을 덮어쓰지 않도록 오류는 따로 처리
+    onError: (e) => console.warn('[projects] 현황판을 불러오지 못했어요 (Firebase 보안 규칙 게시 여부를 확인해 주세요)', e),
   })
 }
 
 /* ───────── 표시용 ───────── */
 export const shortDate = (d) => (d ? `'${d.slice(2, 4)}.${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}` : '')
-export const periodText = (p) => (p.start || p.end ? `${shortDate(p.start) || '?'} ~ ${shortDate(p.end) || '?'}` : '')
+export const periodText = (p) => (p.start || p.end ? `${shortDate(p.start) || '?'} ~ ${shortDate(p.end) || '?'}${p.periodNote ? ' ' + p.periodNote : ''}` : '')
+export const amountText = (p) => (p.amount === null || p.amount === undefined || p.amount === '' ? '' : money(p.amount) + (p.amountNote ? ` (${p.amountNote})` : ''))
 export const money = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('ko-KR'))
 
 /* ───────── 📥 엑셀(CSV) 백업 ───────── */
@@ -141,19 +179,20 @@ export function downloadCsv(projects) {
     const s = v === null || v === undefined ? '' : String(v)
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const head = ['구분', '용역명', '기간', '시작일', '종료일', '금액(백만원)', '분담업체', '책임기술자', '진행상황', '차수/회차', '단계', '날짜', '단계 금액(백만원)', '메모', '숨김(삭제)', '최종 수정', '수정한 사람']
+  const head = ['구분', '용역명', '발주처', '기간', '시작일', '종료일', '기간 비고', '금액(백만원)', '금액 비고', '분담업체', '책임기술자(담당PM)', '진행상황(비고)', '차수/회차', '단계', '날짜', '단계 금액(백만원)', '메모', '숨김(삭제)', '최종 수정', '수정한 사람']
   const rows = [head]
   for (const p of projects) {
-    const base = [p.name, periodText(p), p.start, p.end, p.amount ?? '', p.partners, p.engineer, p.status]
+    const base = [p.name, p.client, periodText(p), p.start, p.end, p.periodNote, p.amount ?? '', p.amountNote, p.partners, p.engineer, p.status]
+    const E = ['', '', '', '', '', '', '', '', '', ''] // 용역명 뒤 기본 정보 빈칸 10개
     const tail = [p.isDeleted ? '숨김' : '', p.updatedAt ? new Date(p.updatedAt).toLocaleString('ko-KR') : '', p.updatedBy]
     rows.push(['용역', ...base, '', '', '', '', '', ...tail])
-    rows.push(['계약', p.name, '', '', '', '', '', '', '', '', '계약', p.start, p.amount ?? '', '', ...tail])
+    rows.push(['계약', p.name, ...E, '', '계약', p.start, p.amount ?? '', '', ...tail])
     p.phases.forEach((ph) => {
-      rows.push(['차수', p.name, '', '', '', '', '', '', '', ph.label, `${ph.label} 착수`, ph.start, ph.amount ?? '', ph.memo, ...tail])
-      rows.push(['차수', p.name, '', '', '', '', '', '', '', ph.label, ph.payLabel, ph.payDate, ph.payAmount ?? '', '', ...tail])
-      rows.push(['차수', p.name, '', '', '', '', '', '', '', ph.label, `${ph.label} 준공`, ph.end, '', '', ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 착수`, ph.start, ph.amount ?? '', ph.memo, ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, ph.payLabel, ph.payDate, ph.payAmount ?? '', '', ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 준공`, ph.end, '', '', ...tail])
     })
-    p.amendments.forEach((a) => rows.push(['수정계약', p.name, '', '', '', '', '', '', '', `${a.no}차`, '수정계약', a.date, '', a.memo, ...tail]))
+    p.amendments.forEach((a) => rows.push(['수정계약', p.name, ...E, `${a.no}차`, '수정계약', a.date, '', a.memo, ...tail]))
   }
   // 엑셀에서 한글이 깨지지 않도록 BOM + CRLF
   const csv = '﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n')

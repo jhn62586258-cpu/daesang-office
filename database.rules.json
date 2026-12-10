@@ -681,6 +681,15 @@
         },
         "$other": {
           ".validate": false
+        },
+        "client": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "periodNote": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "amountNote": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
         }
       }
     },

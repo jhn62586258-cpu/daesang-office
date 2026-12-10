@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from './store'
 import { Sheet, sysMsg, askConfirm } from './UI'
 import { kstToday } from './notes'
-import { initProjects, saveProject, softDelete, restoreProject, newPhase, periodText, shortDate, money, downloadCsv } from './projects'
+import { initProjects, saveProject, softDelete, restoreProject, newPhase, periodText, shortDate, money, amountText, downloadCsv, seedState, fillSeeds, SEED_COUNT } from './projects'
 
 const fail = (e) => (console.warn(e), sysMsg('⚠️ 저장하지 못했어요. (Firebase 보안 규칙을 확인해 주세요)'))
-const blank = () => ({ name: '', start: '', end: '', amount: '', partners: '', engineer: '', status: '', phases: [newPhase(1), newPhase(2)], amendments: [] })
+const blank = () => ({ name: '', client: '', start: '', end: '', periodNote: '', amount: '', amountNote: '', partners: '', engineer: '', status: '', phases: [newPhase(1), newPhase(2)], amendments: [] })
 
 export default function ProjectBoard({ onClose }) {
   const all = useStore((s) => s.projects)
@@ -24,7 +24,7 @@ export default function ProjectBoard({ onClose }) {
   const shown = useMemo(() => {
     const base = showHidden ? hidden : live
     const k = q.trim()
-    return k ? base.filter((p) => [p.name, p.partners, p.engineer, p.status].join(' ').includes(k)) : base
+    return k ? base.filter((p) => [p.name, p.client, p.partners, p.engineer, p.status].join(' ').includes(k)) : base
   }, [all, q, showHidden])
   const leave = (fn) => {
     if (!dirty) return fn()
@@ -35,6 +35,19 @@ export default function ProjectBoard({ onClose }) {
     const n = downloadCsv(all)
     sysMsg(`📥 설계용역 ${all.length}건(숨김 포함) · ${n}줄을 CSV로 내려받았어요.`)
   }
+  const seeds = seedState(all)
+  const fillDefault = () =>
+    askConfirm({
+      title: `기본 설계용역 ${SEED_COUNT}건 중 ${seeds.missing ? `빠진 ${seeds.missing}건을 등록` : ''}${seeds.missing && seeds.hidden ? '하고 ' : ''}${seeds.hidden ? `숨긴 ${seeds.hidden}건을 다시 꺼낼` : '할'}까요? (이미 있는 용역은 그대로 둬요)`,
+      okText: '채우기',
+      onOk: () => {
+        // 실시간 동기화된 최신 목록 기준 (숨긴 것 포함)
+        const existing = Object.fromEntries(useStore.getState().projects.map((p) => [p.id, p]))
+        fillSeeds(existing, { restoreHidden: true })
+          .then((n) => sysMsg(`📋 기본 설계용역 ${n}건을 등록·복구했어요.`))
+          .catch(fail)
+      },
+    })
   const cur = view.id && view.id !== 'new' ? all.find((p) => p.id === view.id) : null
   return (
     <Sheet onClose={close} wide className="pb-sheet">
@@ -54,10 +67,15 @@ export default function ProjectBoard({ onClose }) {
       {!view.id ? (
         <>
           <div className="pb-tools">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 용역명 · 업체 · 책임기술자 · 진행상황 검색" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 용역명 · 발주처 · 업체 · 담당PM · 진행상황 검색" />
             <span className="pb-count">
               {showHidden ? `숨긴 용역 ${hidden.length}건` : `진행 용역 ${live.length}건`}
             </span>
+            {loaded && !showHidden && (seeds.missing > 0 || seeds.hidden > 0) && (
+              <button className="pb-seed" onClick={fillDefault} title="화이트보드 기본 설계용역 8건 중 빠진 것만 한 번에 등록 (이미 있는 건 그대로)">
+                📋 기본 {SEED_COUNT}건 채우기 ({seeds.missing + seeds.hidden})
+              </button>
+            )}
             <button className={'pb-hidden' + (showHidden ? ' on' : '')} onClick={() => setShowHidden(!showHidden)}>
               {showHidden ? '← 목록으로' : `🗂️ 숨긴 용역 ${hidden.length}`}
             </button>
@@ -70,7 +88,7 @@ export default function ProjectBoard({ onClose }) {
                   <th>기간</th>
                   <th className="r">금액(백만원)</th>
                   <th>분담업체</th>
-                  <th>책임기술자</th>
+                  <th>책임기술자(PM)</th>
                   <th>진행상황</th>
                   <th />
                 </tr>
@@ -94,9 +112,13 @@ export default function ProjectBoard({ onClose }) {
                       <button className="pb-name" onClick={() => setView({ id: p.id })} title="상세 · 타임라인 보기">
                         {p.name}
                       </button>
+                      {p.client && <div className="pb-client">발주처 · {p.client}</div>}
                     </td>
                     <td className="nw">{periodText(p)}</td>
-                    <td className="r">{money(p.amount)}</td>
+                    <td className="r nw">
+                      {money(p.amount)}
+                      {p.amountNote && <div className="pb-anote">({p.amountNote})</div>}
+                    </td>
                     <td>{p.partners}</td>
                     <td className="nw">{p.engineer}</td>
                     <td>{p.status && <span className="pb-status">{p.status}</span>}</td>
@@ -183,9 +205,17 @@ function ProjectDetail({ project, onBack, onSaved, setDirty }) {
 
       {/* 기본 정보 */}
       <div className="pd-form">
-        <label className="w2">
+        <label className="w3">
           용역명
-          <input value={f.name} maxLength={60} onChange={(e) => upd({ name: e.target.value })} placeholder="예: B540" />
+          <input value={f.name} maxLength={60} onChange={(e) => upd({ name: e.target.value })} placeholder="예: 23-D-00부대 설계용역 (B540)" />
+        </label>
+        <label className="w2">
+          발주처
+          <input value={f.client || ''} maxLength={40} onChange={(e) => upd({ client: e.target.value })} placeholder="예: 시설본부" />
+        </label>
+        <label>
+          책임기술자 (담당PM)
+          <input value={f.engineer} maxLength={30} onChange={(e) => upd({ engineer: e.target.value })} placeholder="예: 변소영" />
         </label>
         <label>
           기간 시작 (계약일)
@@ -196,22 +226,28 @@ function ProjectDetail({ project, onBack, onSaved, setDirty }) {
           <input type="date" value={f.end} onChange={(e) => upd({ end: e.target.value })} />
         </label>
         <label>
+          기간 비고
+          <input value={f.periodNote || ''} maxLength={30} onChange={(e) => upd({ periodNote: e.target.value })} placeholder="예: (12.31)" />
+        </label>
+        <label>
           금액 (백만원)
           <input value={f.amount ?? ''} inputMode="decimal" onChange={(e) => upd({ amount: e.target.value.replace(/[^\d.]/g, '') })} placeholder="예: 887" />
         </label>
         <label className="w2">
+          금액 비고
+          <input value={f.amountNote || ''} maxLength={30} onChange={(e) => upd({ amountNote: e.target.value })} placeholder="예: 1차수 448 / 총차" />
+        </label>
+        <label className="w3">
           분담업체
           <input value={f.partners} maxLength={100} onChange={(e) => upd({ partners: e.target.value })} placeholder="예: 씨에이, 한양, 한국종합" />
         </label>
-        <label>
-          책임기술자
-          <input value={f.engineer} maxLength={30} onChange={(e) => upd({ engineer: e.target.value })} placeholder="예: 변소영" />
-        </label>
         <label className="w3">
-          진행상황
+          진행상황 (비고)
           <input value={f.status} maxLength={100} onChange={(e) => upd({ status: e.target.value })} placeholder="예: 공기연장, 수정계약(6차)" />
         </label>
-        <div className="pd-period">기간 표시: {periodText(f) || '—'}</div>
+        <div className="pd-period">
+          목록 표시: 기간 {periodText(f) || '—'} · 금액 {amountText(f) || '—'}
+        </div>
       </div>
 
       {/* 타임라인 */}
