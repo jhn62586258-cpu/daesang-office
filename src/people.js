@@ -10,6 +10,7 @@
 //   /pantry_stock/{품목키}             📦 탕비실 재고 부족 { low: true, by, at }  (채워지면 삭제)
 //   /leave_calendar/{id}             📅 v16 연차 캘린더 { name, type, from, to, note?, by, at }  (관리부 화면에서 관리)
 //                                    type: annual | am | pm | quarter | field | off(🏢 회사 휴무 · name 없음)
+//   /leave_quota/{연도}/{직원이름}     📊 v17 그해 부여 연차 일수 (기본 15일 · 1월 1일마다 새 연도로 리셋)
 //                                    오늘이 포함된 일정은 /attendance에 따로 적힌 근태가 없을 때 책상 팻말·이름표·인원 현황에 자동 반영
 import { useStore } from './store'
 import { dbOn, dbSet, dbRemove, newKey } from './db'
@@ -164,6 +165,16 @@ export function initPeople() {
     }
     useStore.getState().set({ attendanceRaw: map })
     mergeAttendance()
+  })
+  dbOn('leave_quota', (v) => {
+    // 📊 v17 연도별 부여 연차 { 2027: { 이름: 15 } }
+    const q = {}
+    for (const [y, m] of Object.entries(v || {})) {
+      if (!/^\d{4}$/.test(y) || !m || typeof m !== 'object') continue
+      q[y] = {}
+      for (const [n, d] of Object.entries(m)) if (typeof d === 'number' && d >= 0 && d <= 60) q[y][n] = d
+    }
+    useStore.getState().set({ leaveQuota: q })
   })
   dbOn('leave_calendar', (v) => {
     const list = Object.entries(v || {})
@@ -363,4 +374,10 @@ export function mergeAttendance() {
   }
   st.set({ attendance: map })
   syncVacations()
+}
+
+// 📊 v17 연도별 부여 연차 (관리부)
+export async function saveQuota(year, name, days) {
+  const d = Math.max(0, Math.min(60, Math.round(Number(days) * 4) / 4))
+  await dbSet(`leave_quota/${year}/${name}`, d)
 }

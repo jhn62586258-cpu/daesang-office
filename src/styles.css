@@ -1778,3 +1778,46 @@ body.zen .coffee-toasts, body.zen .head-wrap, body.zen .stock-pill { display: no
 .lc-dates > span { padding-bottom: 8px; color: #9a9184; }
 .ghost.danger { color: #c92a2a; margin-right: auto; }
 @media (max-width: 800px) { .lc-day { min-height: 70px; } .lc-ev { font-size: 10px; padding: 2px 4px; } }
+
+/* ═══════════ v17 · 📊 연간 연차 누적표 ═══════════ */
+.ly { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ly-bar { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ly-years, .ly-sort { display: flex; gap: 3px; background: #f3efe7; border-radius: 10px; padding: 3px; }
+.ly-years button, .ly-sort button { border: 0; background: transparent; border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 12.5px; font-weight: 800; color: #7a7266; cursor: pointer; }
+.ly-years button.on, .ly-sort button.on { background: #fff; color: #2b2a28; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.ly-sum { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: #4b4740; background: #fbfaf7; border: 1px solid #ebe6dd; border-radius: 10px; padding: 8px 12px; }
+.ly-sum .dim { margin-left: auto; color: #9a9184; font-size: 11.5px; }
+.ly-scroll { overflow: auto; max-height: calc(100vh - 330px); border: 1px solid #ebe6dd; border-radius: 10px; }
+.ly-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.ly-table th { position: sticky; top: 0; background: #fbfaf7; color: #7a7266; font-weight: 800; font-size: 11.5px; padding: 7px 6px; border-bottom: 1px solid #ebe6dd; z-index: 1; white-space: nowrap; }
+.ly-table td { padding: 5px 6px; border-bottom: 1px solid #f3efe7; text-align: center; white-space: nowrap; }
+.ly-table .nm { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; }
+.ly-table th.nm { background: #fbfaf7; z-index: 2; }
+.ly-name { border: 0; background: none; font: inherit; font-weight: 800; color: #2b2a28; cursor: pointer; padding: 2px 0; }
+.ly-name small { color: #9a9184; font-weight: 600; }
+.ly-name:hover { color: #e8590c; text-decoration: underline; }
+.ly-dept td { text-align: left; background: #f6f3ee; color: #6d655a; font-weight: 900; font-size: 11.5px; padding: 4px 8px; position: sticky; left: 0; }
+.ly-q { width: 54px; border: 1px solid #e4ded3; border-radius: 7px; padding: 4px 5px; font: inherit; font-size: 12.5px; text-align: center; }
+.ly-q:focus { border-color: #f2a516; outline: none; }
+.ly-table .num b { font-size: 13.5px; }
+.ly-table .left { font-weight: 900; color: #2b8a3e; }
+.ly-table .left.low { color: #e8590c; }
+.ly-table .left.over { color: #e03131; }
+.ly-table tr.over { background: #fff5f5; }
+.ly-table tr.over .nm { background: #fff5f5; }
+.ly-table .bar { min-width: 90px; }
+.ly-bar-bg { height: 7px; border-radius: 99px; background: #f1ede6; overflow: hidden; }
+.ly-bar-bg i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffc078, #ff922b); }
+.ly-table tr.low .ly-bar-bg i { background: linear-gradient(90deg, #ff922b, #e8590c); }
+.ly-table tr.over .ly-bar-bg i { background: #e03131; }
+.ly-table .bk { color: #7a7266; font-size: 11.5px; }
+.ly-table .mo { min-width: 30px; color: #c4bdb1; font-size: 11.5px; }
+.ly-table .mo.has { color: #d9480f; font-weight: 800; background: #fff8f0; }
+.ly-table .mo.cur { box-shadow: inset 0 0 0 1.5px #ffd8a8; }
+.ly-table th.mo.cur { color: #e8590c; }
+.ly-foot { margin: 0; font-size: 11px; color: #9a9184; }
+.lc-usage small { color: #9a9184; font-weight: 600; }
+.lc-quota { font-size: 12px; background: #f1f8ff; color: #1c4f82; border-radius: 9px; padding: 7px 10px; }
+.lc-quota.low { background: #fff4e6; color: #a34700; }
+.lc-quota.over { background: #fff5f5; color: #c92a2a; }
+.lc-quota span { color: inherit; opacity: .8; }

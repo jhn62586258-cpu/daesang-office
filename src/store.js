@@ -98,6 +98,7 @@ export const useStore = create((set, get) => ({
   // v9
   attendance: {}, // 근태 { 이름: { type, from, to, dest, until } } — 직접 입력 + 오늘의 연차 캘린더 일정을 합친 값
   attendanceRaw: {}, // /attendance 원본 (관리부 근태 탭 편집용)
+  leaveQuota: {}, // 📊 v17 연도별 부여 연차 { 2027: { 이름: 15 } }
   leaves: [], // 📅 v16 연차 캘린더 [{ id, name, type, from, to, note, by, at }]
   legacyVacations: {}, // v8 휴가 체크 (/vacation_status)
   profiles: {}, // { 이름: { tmi, tmiAt, birthday } }

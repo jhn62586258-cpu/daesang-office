@@ -32,6 +32,7 @@ import { openDm, initDm, dmUnread } from './dm'
 import { goOffice } from './rooftop/roof'
 import { SupplyTab, BoardTab, openSideTab } from './SidePanels'
 import LeaveCalendar from './LeaveCalendar'
+import LeaveYear from './LeaveYear'
 import { visibleSupplies, isMine } from './supplies'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
@@ -545,6 +546,7 @@ export function AttendanceModal({ onClose }) {
   const profiles = useStore((s) => s.profiles)
   const leaveN = useStore((s) => s.leaves.filter((e) => e.to >= kstToday()).length)
   const [tab, setTab] = useState('cal')
+  const [calPick, setCalPick] = useState(null) // 누적표에서 이름을 누르면 캘린더로 이동 { who, month }
   const [busy, setBusy] = useState(null)
   if (!isAdminDept(me))
     return (
@@ -567,11 +569,14 @@ export function AttendanceModal({ onClose }) {
   const today = kstToday()
   const onCount = Object.keys(attendance).filter((n) => activeAtt(attendance, n)).length + Object.keys(legacy).length
   return (
-    <Sheet onClose={onClose} wide className={"att-sheet" + (tab === "cal" ? " cal-wide" : "")}>
+    <Sheet onClose={onClose} wide className={"att-sheet" + (tab === "cal" || tab === "year" ? " cal-wide" : "")}>
       <h2>🗓️ 직원 근태·생일 관리</h2>
       <div className="tabs2">
         <button className={tab === 'cal' ? 'on' : ''} onClick={() => setTab('cal')}>
           📅 연차 캘린더 <em>{leaveN}</em>
+        </button>
+        <button className={tab === 'year' ? 'on' : ''} onClick={() => setTab('year')}>
+          📊 연차 누적
         </button>
         <button className={tab === 'att' ? 'on' : ''} onClick={() => setTab('att')}>
           🏖️ 근태 (연차·반차·외근) <em>{onCount}</em>
@@ -580,13 +585,14 @@ export function AttendanceModal({ onClose }) {
           🎂 생일
         </button>
       </div>
-      {tab === 'cal' && <LeaveCalendar />}
-      {tab === 'cal' ? null : tab === 'att' ? (
+      {tab === 'cal' && <LeaveCalendar key={calPick ? calPick.key : 'cal'} pick={calPick} />}
+      {tab === 'year' && <LeaveYear onPick={(who, y) => (setCalPick({ who, month: `${y}-${kstToday().slice(0, 4) == y ? kstToday().slice(5, 7) : '01'}`, key: Date.now() }), setTab('cal'))} />}
+      {tab === 'cal' || tab === 'year' ? null : tab === 'att' ? (
         <p className="sub">상태를 고르면 바로 저장돼요. 기간이 여러 날이면 ‘마지막 날’을 바꿔 주세요. 책상 팻말·이름표·인원 현황에 실시간으로 표시돼요.</p>
       ) : (
         <p className="sub">생일(월/일)을 입력하면 생일 주간에 책상에 케이크가 놓이고, 당일엔 축하 이펙트가 떠요. 직원 본인도 ‘오늘의 상태/기분’에서 입력할 수 있어요.</p>
       )}
-      {tab !== 'cal' && (
+      {tab !== 'cal' && tab !== 'year' && (
       <div className="att-scroll">
         {Object.entries(groups).map(([dept, list]) => (
           <div key={dept} className="vac-group">

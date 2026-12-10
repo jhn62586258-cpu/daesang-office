@@ -549,6 +549,16 @@
           ".validate": "false"
         }
       }
+    },
+    "leave_quota": {
+      ".read": "auth != null",
+      "$year": {
+        ".validate": "$year.matches(/^\\d{4}$/)",
+        "$name": {
+          ".write": "auth != null",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60 && $name.length <= 10"
+        }
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { kstToday } from './notes'
 import { LEAVE_TYPES, LEAVE_DAYS, saveLeave, removeLeave, addDays } from './people'
 import { HOLIDAYS } from './holidays'
 import { sysMsg, askConfirm } from './UI'
+import { yearUsage, quotaOf, fmtDays, leaveDays, offDaysOf } from './leaveStats'
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
 const TYPE_ORDER = ['annual', 'am', 'pm', 'quarter', 'field', 'off']
@@ -15,12 +16,13 @@ const ym = (d) => d.slice(0, 7)
 const dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay()
 const isWorkday = (d, offDays) => dow(d) !== 0 && dow(d) !== 6 && !HOLIDAYS[d] && !offDays.has(d)
 
-export default function LeaveCalendar() {
+export default function LeaveCalendar({ pick }) {
   const leaves = useStore((s) => s.leaves)
+  const quotas = useStore((s) => s.leaveQuota)
   const today = kstToday()
-  const [month, setMonth] = useState(ym(today)) // 'YYYY-MM'
+  const [month, setMonth] = useState(pick ? pick.month : ym(today)) // 'YYYY-MM'
   const [form, setForm] = useState(null) // { id?, name, type, from, to, note }
-  const [who, setWho] = useState('') // 사람 필터
+  const [who, setWho] = useState(pick ? pick.who : '') // 사람 필터
   const [busy, setBusy] = useState(false)
   const names = seats.map((s) => s.name)
   const titleOf = (n) => (seats.find((s) => s.name === n) || {}).title || ''
@@ -58,6 +60,8 @@ export default function LeaveCalendar() {
     }
     return Object.entries(u).sort((a, b) => b[1] - a[1])
   }, [leaves, month])
+  const yearOfView = month.slice(0, 4)
+  const yUse = useMemo(() => yearUsage(leaves, yearOfView), [leaves, yearOfView])
 
   const move = (n) => {
     const [y, m] = month.split('-').map(Number)
@@ -166,7 +170,11 @@ export default function LeaveCalendar() {
         ) : (
           usage.map(([n, v]) => (
             <button key={n} className={who === n ? 'on' : ''} onClick={() => setWho(who === n ? '' : n)} title="눌러서 이 사람만 보기">
-              {n} <em>{Number.isInteger(v) ? v : v.toFixed(2).replace(/0+$/, '')}일</em>
+              {n} <em>{fmtDays(v)}일</em>
+              <small>
+                {' '}
+                · {yearOfView} 누적 {fmtDays((yUse[n] || { days: 0 }).days)}/{fmtDays(quotaOf(quotas, yearOfView, n))}
+              </small>
             </button>
           ))
         )}
@@ -211,6 +219,7 @@ export default function LeaveCalendar() {
               {form.type === 'field' ? '행선지' : form.type === 'off' ? '휴무 이름' : '메모 (선택)'}
               <input value={form.note || ''} maxLength={30} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder={form.type === 'field' ? '예: 과천 현장' : form.type === 'off' ? '예: 창립기념일' : '예: 가족 여행'} />
             </label>
+            {form.type !== 'off' && LEAVE_DAYS[form.type] && <FormQuota form={form} leaves={leaves} quotas={quotas} />}
             <p className="dim">오늘이 포함된 일정은 책상 팻말·이름표·인원 현황에도 자동으로 표시돼요. (근태 탭에서 직접 바꾼 상태가 있으면 그게 우선)</p>
             <div className="sheet-foot">
               {form.id && (
@@ -228,6 +237,22 @@ export default function LeaveCalendar() {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+// 등록 전에 이 직원의 올해 누적 → 등록 후 누적 · 잔여 미리보기
+function FormQuota({ form, leaves, quotas }) {
+  const year = form.from.slice(0, 4)
+  const others = leaves.filter((e) => e.id !== form.id)
+  const before = (yearUsage(others, year)[form.name] || { days: 0 }).days
+  const add = leaveDays(form, `${year}-01-01`, `${year}-12-31`, offDaysOf(leaves))
+  const q = quotaOf(quotas, year, form.name)
+  const after = before + add
+  return (
+    <div className={'lc-quota' + (after > q ? ' over' : q - after <= 2 ? ' low' : '')}>
+      📊 {form.name}님 {year}년 누적 <b>{fmtDays(before)}일</b> → 이 일정 <b>+{fmtDays(add)}일</b> → <b>{fmtDays(after)}</b> / {fmtDays(q)}일
+      <span> (잔여 {fmtDays(q - after)}일)</span>
     </div>
   )
 }
