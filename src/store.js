@@ -96,7 +96,9 @@ export const useStore = create((set, get) => ({
   notionUrl: '', // 📌 노션 사내 공지·서식함 링크 (Firebase /office_notion_url)
   vacations: {},
   // v9
-  attendance: {}, // 근태 { 이름: { type, from, to, dest, until } }
+  attendance: {}, // 근태 { 이름: { type, from, to, dest, until } } — 직접 입력 + 오늘의 연차 캘린더 일정을 합친 값
+  attendanceRaw: {}, // /attendance 원본 (관리부 근태 탭 편집용)
+  leaves: [], // 📅 v16 연차 캘린더 [{ id, name, type, from, to, note, by, at }]
   legacyVacations: {}, // v8 휴가 체크 (/vacation_status)
   profiles: {}, // { 이름: { tmi, tmiAt, birthday } }
   bdayWishes: {}, // { 이름: [ { text, from, ... } ] } 올해 것만

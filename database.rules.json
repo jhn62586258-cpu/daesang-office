@@ -3,7 +3,7 @@
     "presence": {
       ".read": "auth != null",
       "$sid": {
-        ".write": "auth != null && $sid.beginsWith(auth.uid)",
+        ".write": "auth != null && ($sid.beginsWith(auth.uid) || (!newData.exists() && data.exists() && (!data.child('ts').exists() || data.child('ts').val() < now - 120000)))",
         ".validate": "newData.hasChildren(['n', 'x', 'z']) && newData.child('n').isString() && newData.child('n').val().length <= 10"
       }
     },
@@ -510,6 +510,40 @@
         },
         "upBy": {
           ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
+    "leave_calendar": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "from"
+      ],
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['type', 'from', 'to', 'at'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+        },
+        "type": {
+          ".validate": "newData.isString() && newData.val().matches(/^(annual|am|pm|quarter|field|off)$/)"
+        },
+        "from": {
+          ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+        },
+        "to": {
+          ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.val() >= newData.parent().child('from').val()"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         },
         "$other": {
           ".validate": "false"

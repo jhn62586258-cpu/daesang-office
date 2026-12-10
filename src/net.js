@@ -3,7 +3,7 @@
 // ▸ Firebase 모드: /presence/{uid_탭} — 내 현재 상태 한 덩어리. 접속이 끊기면 onDisconnect로 자동 삭제
 // ▸ 로컬 모드: BroadcastChannel — 같은 브라우저의 다른 탭끼리만 공유 (개발/미리보기용)
 // (채팅은 chat.js, 저장 데이터는 notes.js 가 담당)
-import { ref, set, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, serverTimestamp, remove } from 'firebase/database'
+import { ref, set, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, serverTimestamp, remove, onValue } from 'firebase/database'
 import { live, useStore, fmtTime, REACTIONS } from './store'
 import { RESTAURANTS } from './restaurants'
 import { firebaseReady } from './firebase'
@@ -26,6 +26,10 @@ const col = (v, d) => (typeof v === 'string' && HEX.test(v) ? v : d)
 
 // 내 접속 세션 ID (채팅 말풍선을 내 캐릭터에 띄우는 데 사용)
 export const getSessionKey = () => sessionKey
+// 살아 있는 탭은 15초마다 신호를 보내요 → 40초 넘게 조용하면 '유령', 2분 넘으면 DB에서 정리
+const STALE_MS = 40000
+const PURGE_MS = 120000
+let serverOffset = 0
 
 export async function initNet() {
   fb = await firebaseReady()
@@ -46,11 +50,36 @@ function startFirebase() {
   useStore.getState().set({ netMode: 'firebase' })
   sessionKey = `${uid}_${tab}`
   myRef = ref(db, `presence/${sessionKey}`)
-  onDisconnect(myRef).remove()
+  // v15 버그 수정: onDisconnect 예약은 '한 번 끊기면' 소모돼요.
+  //   와이파이가 잠깐 끊겼다 다시 붙으면 예약이 사라진 채로 내 기록만 다시 쓰여서,
+  //   나중에 노트북을 덮거나 브라우저가 강제 종료되면 /presence에 '유령 캐릭터'가 영영 남았어요.
+  //   → 다시 연결될 때마다 onDisconnect를 새로 예약하고, 내 상태를 즉시 다시 보내요.
+  onValue(ref(db, '.info/connected'), (snap) => {
+    if (snap.val() !== true) return
+    onDisconnect(myRef)
+      .remove()
+      .then(() => {
+        lastSent = ''
+        publish()
+      })
+      .catch(() => {})
+  })
+  onValue(ref(db, '.info/serverTimeOffset'), (snap) => (serverOffset = num(snap.val())))
   window.addEventListener('beforeunload', () => remove(myRef))
 
   const pres = ref(db, 'presence')
-  const onPeer = (snap) => snap.key !== sessionKey && applyPeer(snap.key, snap.val())
+  const onPeer = (snap) => {
+    if (snap.key === sessionKey) return
+    const pr = snap.val()
+    // 마지막 신호(ts)가 오래된 기록 = 이미 나간 사람이 남긴 '유령' → 화면에 그리지 않고, 충분히 오래됐으면 지워 줘요
+    const age = pr && typeof pr.ts === 'number' ? Date.now() + serverOffset - pr.ts : 0
+    if (age > STALE_MS) {
+      useStore.getState().removeRemote(snap.key)
+      if (age > PURGE_MS) remove(ref(db, `presence/${snap.key}`)).catch(() => {})
+      return
+    }
+    applyPeer(snap.key, pr)
+  }
   onChildAdded(pres, onPeer)
   onChildChanged(pres, onPeer)
   onChildRemoved(pres, (snap) => useStore.getState().removeRemote(snap.key))

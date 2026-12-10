@@ -8,6 +8,9 @@
 //   /praises/{id}                    💐 칭찬 { to, text, anon, from, fromTitle, coupon, at }
 //   /birthday_wishes/{직원이름}/{id}   🎂 생일 축하 한마디 { text, from, fromTitle, year, at }
 //   /pantry_stock/{품목키}             📦 탕비실 재고 부족 { low: true, by, at }  (채워지면 삭제)
+//   /leave_calendar/{id}             📅 v16 연차 캘린더 { name, type, from, to, note?, by, at }  (관리부 화면에서 관리)
+//                                    type: annual | am | pm | quarter | field | off(🏢 회사 휴무 · name 없음)
+//                                    오늘이 포함된 일정은 /attendance에 따로 적힌 근태가 없을 때 책상 팻말·이름표·인원 현황에 자동 반영
 import { useStore } from './store'
 import { dbOn, dbSet, dbRemove, newKey } from './db'
 import { seats } from './layout'
@@ -159,8 +162,16 @@ export function initPeople() {
       const c = cleanAtt(a)
       if (c) map[name] = c
     }
-    useStore.getState().set({ attendance: map })
-    syncVacations()
+    useStore.getState().set({ attendanceRaw: map })
+    mergeAttendance()
+  })
+  dbOn('leave_calendar', (v) => {
+    const list = Object.entries(v || {})
+      .map(([id, e]) => cleanLeave(id, e))
+      .filter(Boolean)
+      .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.at - b.at))
+    useStore.getState().set({ leaves: list })
+    mergeAttendance()
   })
   dbOn('profiles', (v) => {
     const map = {}
@@ -233,7 +244,7 @@ export function initPeople() {
   setInterval(() => {
     if (kstToday() !== day) {
       day = kstToday()
-      syncVacations()
+      mergeAttendance()
       useStore.getState().set({ dayTick: day })
     }
   }, 60000)
@@ -313,3 +324,43 @@ export function roster(st) {
 }
 
 export { playChime }
+
+/* ───────── 📅 v16 연차 캘린더 ───────── */
+export const LEAVE_TYPES = { ...ATT, off: { e: '🏢', l: '회사 휴무', leave: false, color: '#e03131' } }
+// 하루 차감량 (월별 사용 일수 집계)
+export const LEAVE_DAYS = { annual: 1, am: 0.5, pm: 0.5, quarter: 0.25 }
+function cleanLeave(id, v) {
+  if (!v || typeof v !== 'object' || !LEAVE_TYPES[v.type] || !DATE.test(v.from || '')) return null
+  const to = DATE.test(v.to || '') && v.to >= v.from ? v.to : v.from
+  const name = s(v.name, 10)
+  if (v.type !== 'off' && !name) return null
+  return { id, name, type: v.type, from: v.from, to, note: s(v.note, 30), by: s(v.by, 20), at: n0(v.at) }
+}
+export async function saveLeave({ id, name, type, from, to, note }) {
+  const me = useStore.getState().me
+  if (!LEAVE_TYPES[type] || !DATE.test(from || '')) throw new Error('bad leave')
+  const end = DATE.test(to || '') && to >= from ? to : from
+  const v = { type, from, to: end, by: me ? me.name : '', at: Date.now() }
+  if (type !== 'off') v.name = String(name || '').slice(0, 10)
+  const n = String(note || '').trim().slice(0, 30)
+  if (n) v.note = n
+  await dbSet(`leave_calendar/${id || newKey()}`, v)
+}
+export const removeLeave = (id) => dbRemove(`leave_calendar/${id}`)
+// 날짜 문자열 하루씩 넘기기 (UTC 기준 계산이라 시간대 영향 없음)
+export const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+// 직접 입력한 근태(/attendance)가 우선 · 없으면 오늘이 포함된 캘린더 일정을 근태로 사용
+export function mergeAttendance() {
+  const st = useStore.getState()
+  const raw = st.attendanceRaw || {}
+  const map = { ...raw }
+  const t = kstToday()
+  for (const e of st.leaves || []) {
+    if (e.type === 'off' || !e.name || e.from > t || e.to < t) continue
+    const cur = map[e.name]
+    const curLive = cur && cur.to >= t // 오늘이거나 앞으로 예정된 직접 입력 근태는 그대로
+    if (!curLive) map[e.name] = { type: e.type, from: e.from, to: e.to, dest: e.type === 'field' ? e.note : '', until: '', by: e.by, at: e.at, fromCal: true }
+  }
+  st.set({ attendance: map })
+  syncVacations()
+}
