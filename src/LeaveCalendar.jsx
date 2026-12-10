@@ -16,7 +16,9 @@ const ym = (d) => d.slice(0, 7)
 const dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay()
 const isWorkday = (d, offDays) => dow(d) !== 0 && dow(d) !== 6 && !HOLIDAYS[d] && !offDays.has(d)
 
-export default function LeaveCalendar({ pick }) {
+// readOnly: 일반 직원용 보기 전용 (등록·수정 불가 · 사용량은 내 것만)
+export default function LeaveCalendar({ pick, readOnly = false }) {
+  const me = useStore((s) => s.me)
   const leaves = useStore((s) => s.leaves)
   const quotas = useStore((s) => s.leaveQuota)
   const today = kstToday()
@@ -68,9 +70,10 @@ export default function LeaveCalendar({ pick }) {
     const d = new Date(Date.UTC(y, m - 1 + n, 1))
     setMonth(d.toISOString().slice(0, 7))
   }
-  const openNew = (d) => setForm({ name: who || names[0], type: 'annual', from: d, to: d, note: '' })
+  const openNew = (d) => !readOnly && setForm({ name: who || names[0], type: 'annual', from: d, to: d, note: '' })
   const openEdit = (e, ev) => {
     ev.stopPropagation()
+    if (readOnly) return
     setForm({ ...e })
   }
   const save = async (ev) => {
@@ -121,9 +124,13 @@ export default function LeaveCalendar({ pick }) {
             ›
           </button>
         </span>
-        <button className="go small" onClick={() => openNew(month === ym(today) ? today : month + '-01')}>
-          + 새로 만들기
-        </button>
+        {readOnly ? (
+          <span className="lc-ro">👀 보기 전용 · 등록·수정은 관리부</span>
+        ) : (
+          <button className="go small" onClick={() => openNew(month === ym(today) ? today : month + '-01')}>
+            + 새로 만들기
+          </button>
+        )}
       </div>
       <div className="lc-legend">
         {TYPE_ORDER.map((k) => (
@@ -148,7 +155,7 @@ export default function LeaveCalendar({ pick }) {
           const list = byDay[d] || []
           const dd = Number(d.slice(8))
           return (
-            <div key={d} className={'lc-day' + (out ? ' out' : '') + (wk === 0 || wk === 6 ? ' wkend' : '') + (d === today ? ' today' : '') + (hol ? ' hol' : '')} onClick={() => openNew(d)} title="눌러서 이 날짜에 일정 등록">
+            <div key={d} className={'lc-day' + (out ? ' out' : '') + (wk === 0 || wk === 6 ? ' wkend' : '') + (d === today ? ' today' : '') + (hol ? ' hol' : '')} onClick={() => openNew(d)} title={readOnly ? '' : '눌러서 이 날짜에 일정 등록'} data-ro={readOnly ? '1' : undefined}>
               <div className="lc-num">
                 <span>{dd === 1 ? `${Number(d.slice(5, 7))}월 1일` : dd}</span>
               </div>
@@ -163,6 +170,7 @@ export default function LeaveCalendar({ pick }) {
           )
         })}
       </div>
+      {readOnly ? <MyUsage me={me} leaves={leaves} quotas={quotas} month={month} /> : (
       <div className="lc-usage">
         <b>📊 {m}월 사용</b>
         {usage.length === 0 ? (
@@ -180,7 +188,7 @@ export default function LeaveCalendar({ pick }) {
         )}
         <span className="dim lc-note">연차 1 · 반차 0.5 · 반반차 0.25 (주말·공휴일·회사 휴무 제외)</span>
       </div>
-
+      )}
       {form && (
         <div className="lc-form-bg" onMouseDown={(e) => e.target === e.currentTarget && setForm(null)}>
           <form className="lc-form" onSubmit={save}>
@@ -253,6 +261,32 @@ function FormQuota({ form, leaves, quotas }) {
     <div className={'lc-quota' + (after > q ? ' over' : q - after <= 2 ? ' low' : '')}>
       📊 {form.name}님 {year}년 누적 <b>{fmtDays(before)}일</b> → 이 일정 <b>+{fmtDays(add)}일</b> → <b>{fmtDays(after)}</b> / {fmtDays(q)}일
       <span> (잔여 {fmtDays(q - after)}일)</span>
+    </div>
+  )
+}
+
+// 👤 직원용: 내 이번 달 · 올해 누적 연차만 보여 줌 (다른 사람 사용량은 관리부만)
+function MyUsage({ me, leaves, quotas, month }) {
+  if (!me) return null
+  const year = month.slice(0, 4)
+  const mine = leaves.filter((e) => e.name === me.name)
+  const y = (yearUsage(mine.concat(leaves.filter((e) => e.type === 'off')), year)[me.name] || { days: 0, months: Array(12).fill(0) })
+  const q = quotaOf(quotas, year, me.name)
+  const m = y.months[Number(month.slice(5, 7)) - 1] || 0
+  const left = q - y.days
+  return (
+    <div className={'lc-usage mine' + (left < 0 ? ' over' : left <= 2 ? ' low' : '')}>
+      <b>🙋 내 연차</b>
+      <span>
+        {Number(month.slice(5, 7))}월 사용 <em>{fmtDays(m)}일</em>
+      </span>
+      <span>
+        {year}년 누적 <em>{fmtDays(y.days)}일</em> / 부여 {fmtDays(q)}일
+      </span>
+      <span>
+        잔여 <em className="left">{fmtDays(left)}일</em>
+      </span>
+      <span className="dim lc-note">예정된 연차 포함 · 1월 1일에 새로 시작 · 숫자가 다르면 관리부에 문의해 주세요</span>
     </div>
   )
 }

@@ -40,6 +40,8 @@ export const ROOF_SPOTS = {
   footbath: { x: 3.6, z: 7.75, stand: { x: 3.6, z: 6.55 }, r: 1.6 }, // ♨️ 족욕탕
   bbq: { x: 26.0, z: 6.2, stand: { x: 26.0, z: 7.25 }, r: 1.5 }, // 🍖 그릴
   plane: { x: 19.6, z: 8.4, stand: { x: 19.6, z: 7.45 }, r: 1.25 }, // ✈️ 도면 이면지함 (남쪽 난간 옆)
+  skybuild: { x: 13.9, z: 0.95, stand: { x: 13.9, z: 2.1 }, r: 1.3 }, // 🏗️ v19 하늘 건축 사무소 (북쪽 하늘 섬)
+  kart: { x: 26.6, z: 4.1, stand: { x: 25.2, z: 4.1 }, r: 1.4 }, // 🏎️ v19 스카이 카트 정류장
 }
 export const ROOF_SPAWN = { x: 3.0, z: 4.5, rot: Math.PI / 2 } // 엘리베이터에서 내리면 동쪽을 바라봄
 export const TREES = [
@@ -89,6 +91,8 @@ export const roofObstacles = [
   R(19.6, 8.5, 0.8, 0.5), // 이면지함
   R(5.7, 1.05, 0.9, 0.9), // 화분 (다트벽과 피아노 사이)
   R(6.9, 5.2, 0.7, 0.7), // 랜턴 화분
+  R(13.9, 0.95, 1.4, 0.65), // 🏗️ 하늘 건축 사무소
+  R(26.6, 4.1, 1.4, 1.05), // 🏎️ 카트 정류장
 ]
 
 export function roofZone(x, z) {
@@ -98,6 +102,7 @@ export function roofZone(x, z) {
   if (Math.hypot(x - ROOF_SPOTS.garden.x, z - ROOF_SPOTS.garden.z) < 2.6) return '🌿 옥상 · 텃밭'
   if (inR(GRASS)) return '🌿 옥상 · 잔디 쉼터'
   if (x < 9 && z < 3) return '🌿 옥상 · 오락 코너'
+  if (x > 24.5 && z > 3.4 && z < 5) return '🌿 옥상 · 스카이 카트 정류장'
   if (x > 22.5 && z < 4) return '🌿 옥상 · 놀이터'
   return '🌿 옥상 정원'
 }

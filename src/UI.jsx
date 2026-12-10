@@ -34,6 +34,7 @@ import {
 import { COFFEE } from './furniture'
 import { isAdminDept, seatOf, ADMIN_ONLY_MSG } from './roles'
 import { openSideTab } from './SidePanels'
+import LeaveCalendar from './LeaveCalendar'
 import { live as liveState } from './store'
 import { canRide, standSpotFor, outingText } from './Player'
 import NiroLog from './NiroLog'
@@ -575,6 +576,7 @@ export function Modals() {
   if (modal === 'niro') return <NiroModal onClose={close} />
   if (modal === 'notionEdit') return <NotionEditModal onClose={close} />
   if (modal === 'vacation') return <AttendanceModal onClose={close} />
+  if (modal === 'leaveCal') return <LeaveCalModal onClose={close} />
   if (modal === 'stock') return <StockModal onClose={close} />
   if (modal === 'praiseBox') return <PraiseBox onClose={close} />
   if (modal === 'cleanup') return <CleanupModal onClose={close} />
@@ -2124,10 +2126,10 @@ export function AnnouncementToast() {
   return (
     <div className="ann-toast-wrap" role="status" aria-live="assertive">
       <div className={'ann-toast ' + (a.kind || 'notice')} key={a.key}>
-        <span className="ann-icon">{a.kind === 'praise' ? '💐' : a.kind === 'stock' || a.kind === 'supply' ? '📦' : '📣'}</span>
+        <span className="ann-icon">{a.kind === 'praise' ? '💐' : a.kind === 'stock' || a.kind === 'supply' ? '📦' : a.kind === 'bonk' ? '🔨' : '📣'}</span>
         <div className="ann-body">
           <div className="ann-from">
-            {a.kind === 'praise' ? '칭찬 우체통' : a.kind === 'stock' ? '탕비실' : a.kind === 'supply' ? '비품·택배' : '관리부 공지'} · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+            {a.kind === 'praise' ? '칭찬 우체통' : a.kind === 'stock' ? '탕비실' : a.kind === 'supply' ? '비품·택배' : a.kind === 'bonk' ? '뿅망치' : '관리부 공지'} · {a.sender} · {new Date(a.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
           </div>
           <div className="ann-text">{a.text}</div>
         </div>
@@ -2521,3 +2523,22 @@ function ModelsModal({ onClose }) {
 }
 
 export { live }
+
+// 📅 v18 · 연차 캘린더 (전 직원 보기 · 관리부는 근태 관리 창으로)
+function LeaveCalModal({ onClose }) {
+  const me = useStore((s) => s.me)
+  const admin = isAdminDept(me)
+  return (
+    <Sheet onClose={onClose} wide className="att-sheet cal-wide">
+      <h2>
+        📅 연차 캘린더
+        {admin && (
+          <button className="lc-admin-link" onClick={() => useStore.getState().set({ modal: 'vacation' })}>
+            🗓️ 관리 화면에서 등록·누적 보기 →
+          </button>
+        )}
+      </h2>
+      <LeaveCalendar readOnly />
+    </Sheet>
+  )
+}

@@ -8,6 +8,8 @@ import { live, useStore } from './store'
 import { isFree, findPath, nearestFreePoint } from './nav'
 import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, roofZone } from './rooftop/layout'
 import { Balloons } from './rooftop/RooftopScene'
+import Bonkable from './BonkFx'
+import { KartModel } from './rooftop/Kart'
 import { zoneAt, PANTRY, W, D, seats, chairOf, ROULETTE } from './layout'
 import { TREE, COFFEE, MODELS, STROLLER, NIRO, STORY, NOTION } from './furniture'
 import { Stroller } from './Extras'
@@ -158,7 +160,7 @@ export function Player() {
       afterStand.current = then || null
     }
     const down = (e) => {
-      if (typing() || useStore.getState().modal || useStore.getState().zen) return
+      if (typing() || useStore.getState().modal || useStore.getState().zen || useStore.getState().roofMode) return // v19 건축가·카트 모드는 각자 키를 씀
       const act = live.player.activity
       if (act && act.kind === 'balloon') {
         // 🎈 Space 상승 · Shift 하강
@@ -196,6 +198,7 @@ export function Player() {
     const blur = () => keys.clear()
     const click = (e) => {
       const { x, z } = e.detail
+      if (useStore.getState().roofMode) return
       const act = live.player.activity
       if (act && act.kind === 'balloon') return // 비행 중에는 [착지하기]로
       if (act) return endActivity({ x, z })
@@ -226,6 +229,16 @@ export function Player() {
       const p = live.player
       const a = p.activity
       if (!a) return
+      if (a.kind === 'kart') {
+        // 🏎️ 카트는 정류장으로 바로 돌아오기 (하늘 레일에서 걸어오지 않게)
+        p.activity = null
+        p.y = 0
+        p.vy = 0
+        p.x = ROOF_SPOTS.kart.stand.x
+        p.z = ROOF_SPOTS.kart.stand.z
+        useStore.getState().set({ roofAct: null, roofMode: null, kartHud: null })
+        return
+      }
       p.activity = null
       useStore.getState().set({ roofAct: null })
       if (a.kind === 'balloon') {
@@ -303,11 +316,13 @@ export function Player() {
       keys.clear()
       useStore.getState().set({ ...OFFICE_FLAGS, nearRoof: null })
     }
-    // 🦘 점프: 바닥에 있을 때만 (앉아 있거나 유모차 탑승 중에는 불가)
+    // 🦘 점프: 바닥에 있을 때만 (의자에 앉아 있거나 옥상 활동 중에는 불가)
+    //   v19: 🍼 유모차를 탄 채로도 점프! (유모차째 붕~ 살짝 더 높이)
     const jump = () => {
       const p = live.player
-      if (p.y > 0.001 || p.sitting || p.riding || glide.current) return
-      p.vy = JUMP_V
+      if (p.y > 0.001 || p.sitting || p.activity || glide.current) return
+      p.vy = p.riding ? JUMP_V * 1.12 : JUMP_V
+      if (p.riding) playBoing()
       p.jumpCount = (p.jumpCount || 0) + 1
     }
     // 🍼 유모차 타기 / 내리기
@@ -478,13 +493,13 @@ export function Player() {
 
     p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
-    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath'
+    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart'
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
       group.current.position.set(p.x, p.y, p.z)
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
-      group.current.rotation.set(lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
+      group.current.rotation.set(p.riding && p.y > 0.02 ? -0.18 * Math.sign(p.vy || 1) : lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
     strollerAnim.current.moving = p.moving
 
@@ -533,6 +548,7 @@ export function Player() {
   if (!me) return null
   return (
     <group ref={group}>
+      <Bonkable name={me.name}>
       {riding ? (
         <>
           <Stroller anim={strollerAnim} />
@@ -543,6 +559,7 @@ export function Player() {
       ) : (
         <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
       )}
+      </Bonkable>
       {roofAct === 'balloon' && <Balloons />}
       <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
     </group>
@@ -555,6 +572,28 @@ function footbathSeatX() {
   const taken = Object.values(others).filter((r) => r && r.act === 'footbath' && r.floor === 'rooftop').map((r) => r.x)
   const slots = [-0.75, 0, 0.75].map((d) => FOOTBATH.x + d)
   return slots.find((x) => taken.every((t) => Math.abs(t - x) > 0.4)) ?? FOOTBATH.x
+}
+
+// 🍼 유모차 점프 효과음 (뾰잉~)
+let boingCtx = null
+function playBoing() {
+  try {
+    boingCtx ||= new (window.AudioContext || window.webkitAudioContext)()
+    const c = boingCtx
+    const t = c.currentTime + 0.01
+    const o = c.createOscillator()
+    const g = c.createGain()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(220, t)
+    o.frequency.exponentialRampToValueAtTime(880, t + 0.18)
+    o.frequency.exponentialRampToValueAtTime(440, t + 0.35)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.15, t + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4)
+    o.connect(g).connect(c.destination)
+    o.start(t)
+    o.stop(t + 0.42)
+  } catch {}
 }
 
 // 🌿 옥상 활동 한 프레임
@@ -705,17 +744,18 @@ export function RemotePlayer({ r }) {
       j.y = r.act === 'swing' ? actY : THREE.MathUtils.damp(j.y, actY, 8, dt)
     }
     anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
-    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath'
+    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'kart'
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
     if (group.current) {
       group.current.position.set(p.x, j.y, p.z)
-      group.current.rotation.set(tilt, p.rot, 0, 'YXZ')
+      group.current.rotation.set(r.riding && j.y > 0.02 ? -0.18 * Math.sign(j.vy || 1) : tilt, p.rot, 0, 'YXZ')
     }
   })
   const statusText = r.status ? `${r.status} ${STATUS_LABEL[r.status] || ''}`.trim() : null
   return (
     <group ref={group}>
+      <Bonkable name={r.name}>
       {r.riding ? (
         <>
           <Stroller anim={strollerAnim} />
@@ -726,7 +766,13 @@ export function RemotePlayer({ r }) {
       ) : (
         <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
       )}
+      </Bonkable>
       {r.act === 'balloon' && <Balloons />}
+      {r.act === 'kart' && (
+        <group position={[0, -0.18, 0]}>
+          <KartModel color={r.shirt || '#4dabf7'} />
+        </group>
+      )}
       <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={(!!r.sitting && !r.riding) || (!!r.act && r.act !== 'balloon')} reaction={reaction} />
     </group>
   )
@@ -765,7 +811,7 @@ export function CameraRig() {
   }, [gl])
   useFrame((_, dt) => {
     const p = live.player
-    if (useStore.getState().zen) return // 🌙 멍때리기 모드는 옥상 장면이 카메라를 맡음
+    if (useStore.getState().zen || useStore.getState().roofMode) return // 🌙 멍때리기 · 🏗️ 건축가 · 🏎️ 카트 모드는 옥상 장면이 카메라를 맡음
     let tx, ty, tz, lx, lz
     const fy = p.activity && p.activity.kind === 'balloon' ? p.y : 0 // 🎈 비행 높이 따라가기
     if (live.overview) {

@@ -7,6 +7,8 @@ import { isAdminDept, ADMIN_ONLY_MSG } from './roles'
 import { STOCK_ITEMS, reportLow, restock } from './people'
 import { addNote, deleteNote, noteAuthor, saveDday, removeDday, ddayLabel, kstToday, saveNotionUrl } from './notes'
 import { myUid } from './db'
+import { LEAVE_TYPES, addDays } from './people'
+import { HOLIDAYS } from './holidays'
 import { SUPPLY_STEPS, SUPPLY_PRESETS, stepOf, nextStep, prevStep, requestSupply, setSupplyStatus, removeSupply, isMine, visibleSupplies } from './supplies'
 
 const fail = (e) => (console.warn(e), sysMsg('⚠️ 저장하지 못했어요. (Firebase 보안 규칙을 확인해 주세요)'))
@@ -249,6 +251,7 @@ export function BoardTab() {
   return (
     <div className="sp-body">
       <AnnounceSec admin={admin} />
+      <LeaveSec />
       <DdaySec admin={admin} me={me} />
       <NotionSec admin={admin} />
       <NotesSec admin={admin} me={me} />
@@ -542,6 +545,56 @@ function NotesSec({ admin, me }) {
       <button className="sp-more" onClick={() => useStore.getState().set({ modal: 'board' })}>
         🖼️ 코르크 보드 크게 보기
       </button>
+    </Section>
+  )
+}
+
+// 📅 v18 · 오늘 · 이번 주 연차 (전 직원 공개) + 연차 캘린더 열기
+const SHORT = { annual: '연차', am: '오전 반차', pm: '오후 반차', quarter: '반반차', field: '외근', off: '휴무' }
+function LeaveSec() {
+  const leaves = useStore((s) => s.leaves)
+  const today = kstToday()
+  const week = useMemo(() => {
+    // 오늘부터 7일 동안 평일 기준
+    const out = []
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(today, i)
+      const w = new Date(d + 'T00:00:00Z').getUTCDay()
+      if (w === 0 || w === 6) continue
+      const list = leaves.filter((e) => e.from <= d && e.to >= d)
+      if (HOLIDAYS[d] || list.length) out.push({ d, w, hol: HOLIDAYS[d], list })
+    }
+    return out.slice(0, 5)
+  }, [leaves, today])
+  const W = ['일', '월', '화', '수', '목', '금', '토']
+  return (
+    <Section
+      icon="📅"
+      title="연차 · 휴무"
+      right={
+        <button className="sp-link" onClick={() => useStore.getState().set({ modal: 'leaveCal' })}>
+          캘린더 보기
+        </button>
+      }
+    >
+      {week.length === 0 && <p className="sp-empty">앞으로 일주일 동안 연차·휴무가 없어요.</p>}
+      <ul className="sp-leave">
+        {week.map((x) => (
+          <li key={x.d} className={x.d === today ? 'today' : ''}>
+            <span className="dt">
+              {x.d === today ? '오늘' : `${Number(x.d.slice(5, 7))}/${Number(x.d.slice(8))}(${W[x.w]})`}
+            </span>
+            <span className="who">
+              {x.hol && <i className="hol">🎌 {x.hol}</i>}
+              {x.list.map((e) => (
+                <i key={e.id} style={{ '--c': LEAVE_TYPES[e.type].color }}>
+                  {e.type === 'off' ? `🏢 ${e.note || '회사 휴무'}` : `${e.name} ${SHORT[e.type]}`}
+                </i>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Section>
   )
 }

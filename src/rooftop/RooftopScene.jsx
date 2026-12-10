@@ -11,6 +11,8 @@ import { W, D } from '../layout'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, BBQ_DECK, PYEONG, FOOTBATH, PICNIC } from './layout'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { drawDartboard } from './draw'
+import { SkyIsland, BuildCamera } from './SkyBuild'
+import { SkyTrack, KartStation, KartDriver } from './Kart'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
 const ptr = {
@@ -2179,6 +2181,60 @@ function ZenCamera() {
   return null
 }
 
+/* ───────────────────── 🏗️ v19 하늘 건축 사무소 (작은 크레인 + 설계 데스크) ───────────────────── */
+function BuildStation() {
+  const s = ROOF_SPOTS.skybuild
+  const hook = useRef()
+  useFrame(({ clock }) => {
+    if (hook.current) hook.current.position.y = 2.0 + Math.sin(clock.elapsedTime * 1.2) * 0.12
+  })
+  return (
+    <group position={[s.x, 0, s.z]} onClick={approach('skybuild')} {...ptr}>
+      <mesh position={[0, 0.42, 0]} castShadow>
+        <boxGeometry args={[1.3, 0.84, 0.55]} />
+        <meshStandardMaterial color="#ffd43b" />
+      </mesh>
+      {/* 경고 줄무늬 */}
+      {[-0.45, -0.15, 0.15, 0.45].map((x) => (
+        <mesh key={x} position={[x, 0.42, 0.28]} rotation={[0, 0, 0.6]}>
+          <planeGeometry args={[0.12, 0.9]} />
+          <meshStandardMaterial color="#212529" />
+        </mesh>
+      ))}
+      {/* 미니 블록 모형 */}
+      {[[-0.35, 0, '#c2553f'], [-0.05, 0, '#f3f0ea'], [0.25, 0, '#9fd3f0'], [-0.2, 1, '#3f4a59'], [0.1, 1, '#d9480f']].map(([x, l, c], i) => (
+        <mesh key={i} position={[x, 0.95 + l * 0.22, 0]} castShadow>
+          <boxGeometry args={[0.2, 0.2, 0.2]} />
+          <meshStandardMaterial color={c} />
+        </mesh>
+      ))}
+      {/* 크레인 */}
+      <mesh position={[0.55, 1.3, -0.12]}>
+        <boxGeometry args={[0.08, 2.6, 0.08]} />
+        <meshStandardMaterial color="#f08c00" />
+      </mesh>
+      <mesh position={[0.15, 2.55, -0.12]}>
+        <boxGeometry args={[1.0, 0.07, 0.07]} />
+        <meshStandardMaterial color="#f08c00" />
+      </mesh>
+      <group ref={hook} position={[-0.25, 2.0, -0.12]}>
+        <mesh position={[0, 0.27, 0]}>
+          <cylinderGeometry args={[0.01, 0.01, 0.55]} />
+          <meshStandardMaterial color="#343a40" />
+        </mesh>
+        <mesh>
+          <boxGeometry args={[0.24, 0.24, 0.24]} />
+          <meshStandardMaterial color="#6fbf4e" />
+        </mesh>
+      </group>
+      <mesh position={[0, 1.2, 0]} visible={false}>
+        <boxGeometry args={[1.5, 2.4, 0.9]} />
+        <meshBasicMaterial />
+      </mesh>
+    </group>
+  )
+}
+
 /* ───────────────────── 장면 ───────────────────── */
 export default function RooftopScene() {
   return (
@@ -2214,6 +2270,13 @@ export default function RooftopScene() {
       <BalloonPost />
       <Decor />
       <ZenCamera />
+      {/* v19 🏗️ 하늘 마을 · 🏎️ 하늘 레일 카트 */}
+      <SkyIsland />
+      <BuildCamera />
+      <BuildStation />
+      <SkyTrack />
+      <KartStation onClick={approach('kart')} ptr={ptr} />
+      <KartDriver />
     </group>
   )
 }

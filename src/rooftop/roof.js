@@ -12,6 +12,8 @@ import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
 import { sendGlobal } from '../chat'
 import { getSessionKey } from '../net'
+import { initSky } from './sky'
+import { initKart } from './Kart'
 import { setNavFloor } from '../nav'
 import { seats } from '../layout'
 import { standSpotFor } from '../Player'
@@ -146,6 +148,8 @@ let started = false
 export function initRooftop() {
   if (started) return
   started = true
+  initSky() // 🏗️ v19 하늘 마을
+  initKart() // 🏎️ v19 스카이 카트 기록
   dbOn(
     'rooftop_garden/log',
     (v) => {

@@ -6,6 +6,8 @@ import { Sheet, sysMsg } from '../UI'
 import { OFFICE_ELEVATOR, ROOF_SPOTS } from './layout'
 import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, playPiano, startZenMusic, stopZenMusic, sfx } from './roof'
 import { SlotModal, DartModal, PoolModal, EyeTestModal, BBQModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
+import { SkyBuildUI } from './SkyBuild'
+import { KartHUD, KartStartModal } from './Kart'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 
@@ -17,6 +19,11 @@ function onArrive(id) {
   if (id === 'garden') return set('garden')
   if (id === 'piano') return set('piano')
   if (id === 'board') return set('roofBoard')
+  if (id === 'skybuild') {
+    useStore.getState().set({ roofMode: 'build', modal: null })
+    return
+  }
+  if (id === 'kart') return set('kartStart')
   if (id === 'slot') return set('slot')
   if (id === 'dart') return set('dart')
   if (id === 'pool') return set('pool')
@@ -44,6 +51,8 @@ const ACTIONS = {
   bbq: { t: '🍖 루프탑 BBQ 파티 존', b: '🍖 고기 굽기' },
   pool: { t: '🎱 미니 당구대', b: '🎱 원샷 포켓볼' },
   slot: { t: '🎰 럭키 과일 슬롯머신', b: '🎰 레버 당기기' },
+  skybuild: { t: '🏗️ 하늘 건축 사무소', b: '🏗️ 하늘 마을 짓기' },
+  kart: { t: '🏎️ 스카이 카트 정류장', b: '🏎️ 카트 타기' },
   dart: { t: '🎯 벽면 다트', b: '🎯 다트 던지기' },
   drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
   plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
@@ -75,16 +84,30 @@ export function RooftopUI() {
     window.addEventListener('office-elevator', officeElev)
     return () => (window.removeEventListener('roof-arrive', arrive), window.removeEventListener('office-elevator', officeElev))
   }, [joined])
+  const roofMode = useStore((s) => s.roofMode)
   useEffect(() => {
     document.body.classList.toggle('zen', !!zen)
     document.body.classList.toggle('on-roof', floor === 'rooftop')
-  }, [zen, floor])
+    document.body.classList.toggle('roof-build', roofMode === 'build')
+    document.body.classList.toggle('roof-kart', roofMode === 'kart')
+  }, [zen, floor, roofMode])
+  // 옥상을 떠나면 특수 모드 정리
+  useEffect(() => {
+    if (floor !== 'rooftop' && roofMode) useStore.getState().set({ roofMode: null, kartHud: null })
+  }, [floor, roofMode])
   if (!joined) return null
   const close = () => useStore.getState().set({ modal: null })
   return (
     <>
       <Transition />
-      {floor === 'rooftop' && !zen && <RoofActions />}
+      {floor === 'rooftop' && !zen && !roofMode && <RoofActions />}
+      {floor === 'rooftop' && <SkyBuildUI />}
+      {floor === 'rooftop' && <KartHUD />}
+      {modal === 'kartStart' && (
+        <Sheet onClose={close} className="kart-sheet">
+          <KartStartModal onClose={close} />
+        </Sheet>
+      )}
       {floor === 'rooftop' && <ZenLayer />}
       {modal === 'elevator' && <ElevatorPanel onClose={close} />}
       {modal === 'elevatorRoof' && <ElevatorPanel roof onClose={close} />}

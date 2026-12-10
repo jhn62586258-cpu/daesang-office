@@ -33,6 +33,7 @@ import { goOffice } from './rooftop/roof'
 import { SupplyTab, BoardTab, openSideTab } from './SidePanels'
 import LeaveCalendar from './LeaveCalendar'
 import LeaveYear from './LeaveYear'
+import { bonk } from './bonk'
 import { visibleSupplies, isMine } from './supplies'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
@@ -41,6 +42,16 @@ const seatIdx = (name) => seats.findIndex((s) => s.name === name)
 const fail = (e) => (console.warn(e), sysMsg('⚠️ 저장하지 못했어요. (Firebase 보안 규칙을 확인해 주세요)'))
 
 /* ───────── 공용: 직원에게 할 수 있는 일 ───────── */
+// 🔨 v19 관리부 전용 뿅망치
+async function doBonk(name) {
+  try {
+    const wait = await bonk(name)
+    if (wait) sysMsg(`🔨 뿅망치 충전 중… ${wait}초 뒤에 다시 쓸 수 있어요.`)
+  } catch (e) {
+    if (String(e.message) === 'admin only') sysMsg(`🔒 ${ADMIN_ONLY_MSG}`)
+    else fail(e)
+  }
+}
 export function goToDesk(name) {
   const idx = seatIdx(name)
   if (idx < 0) return
@@ -84,6 +95,11 @@ function PersonActions({ p, compact }) {
       {p.idx >= 0 && <button onClick={() => goToDesk(p.name)}>🚶 자리로 이동</button>}
       {p.idx >= 0 && <button onClick={() => openNote(p.name)}>💌 쪽지 남기기</button>}
       <button onClick={() => set({ praise: p.name })}>💐 칭찬</button>
+      {isAdminDept(useStore.getState().me) && p.on && (
+        <button className="bonk" onClick={() => doBonk(p.name)} title="관리부 전용 · 상대 캐릭터가 띠용~ 해요 (8초에 한 번)">
+          🔨 뿅망치
+        </button>
+      )}
       {p.bd && (
         <button className="bd" onClick={() => set({ birthday: p.name })}>
           🎂 축하 한마디

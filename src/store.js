@@ -98,6 +98,12 @@ export const useStore = create((set, get) => ({
   // v9
   attendance: {}, // 근태 { 이름: { type, from, to, dest, until } } — 직접 입력 + 오늘의 연차 캘린더 일정을 합친 값
   attendanceRaw: {}, // /attendance 원본 (관리부 근태 탭 편집용)
+  roofMode: null, // v19 옥상 특수 모드: 'build'(🏗️ 건축가) | 'kart'(🏎️ 카트) — 이동·카메라를 그 모드가 맡음
+  skyBlocks: {}, // 🏗️ 하늘 마을 블록 { 'x_y_z': { x, y, z, t, by } }
+  skyTool: { mode: 'place', t: 0, prefab: null },
+  kartHud: null, // 🏎️ 레이스 화면 표시값
+  kartRank: [], // 🏎️ 사람별 최고 기록
+  bonked: {}, // 🔨 v19 뿅망치 맞은 시각 { 이름: ms }
   leaveQuota: {}, // 📊 v17 연도별 부여 연차 { 2027: { 이름: 15 } }
   leaves: [], // 📅 v16 연차 캘린더 [{ id, name, type, from, to, note, by, at }]
   legacyVacations: {}, // v8 휴가 체크 (/vacation_status)
