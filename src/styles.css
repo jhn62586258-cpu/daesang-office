@@ -1921,7 +1921,7 @@ body.roof-build .sidebar, body.roof-build .sb-tab, body.roof-build .jump-btn, bo
 .pb-table .r { text-align: right; font-variant-numeric: tabular-nums; }
 .pb-table .nw { white-space: nowrap; }
 .pb-table tr.del td { color: #a59d90; }
-.pb-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; font-size: 14.5px; color: #1c5fb8; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(28,95,184,.35); }
+.pb-name { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-weight: 800; font-size: 14.5px; color: #1c5fb8; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(28,95,184,.35); }
 .pb-name:hover { text-decoration-color: currentColor; }
 .pb-status { display: inline-block; background: #fff3d6; color: #7a5300; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
 .pb-table td.pb-act button { border: 1px solid #e2dacd; background: #fff; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: #6d655a; cursor: pointer; }
@@ -2012,3 +2012,47 @@ body.roof-build .sidebar, body.roof-build .sb-tab, body.roof-build .jump-btn, bo
 .pb-anote { font-size: 11px; color: #8a8174; margin-top: 2px; }
 .pb-seed { border: 1px dashed #c9b28a; background: #fffaf0; color: #7a5300; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .pd-period { grid-column: span 6 !important; padding-bottom: 0 !important; font-size: 12.5px !important; }
+
+/* ═════════ v21.3 PM 필터 · 정렬 · 다가오는 일정 · 진행상황 자동 ═════════ */
+.pb-pms { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.pb-pms .lbl, .pb-upcoming .lbl { font-size: 12px; font-weight: 800; color: #7b7366; margin-right: 2px; white-space: nowrap; }
+.pb-pms button { border: 1px solid #e2dacd; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; color: #4b4740; cursor: pointer; }
+.pb-pms button em { font-style: normal; font-size: 11px; color: #a59d90; margin-left: 2px; }
+.pb-pms button.on { background: #2b2a28; border-color: #2b2a28; color: #fff; }
+.pb-pms button.on em { color: #d9d2c5; }
+.pb-pms button.reset { margin-left: auto; border-style: dashed; color: #8a8174; font-weight: 600; }
+.pb-upcoming { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: #fff8ec; border: 1px solid #f3dfb8; border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; max-height: 92px; overflow-y: auto; }
+.pb-upcoming.empty { background: #f8f6f2; border-color: #ece6dc; }
+.pb-upcoming .lbl small { font-weight: 600; color: #b08a45; margin-left: 2px; }
+.pb-upcoming .none { font-size: 12px; color: #a59d90; }
+.pb-up { border: 1px solid #f5c48a; background: #fff; border-radius: 9px; padding: 4px 9px; font-size: 12px; color: #4b4740; cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-up b { font-weight: 800; color: #2b2a28; }
+.pb-up strong { color: #d9480f; font-weight: 900; }
+.pb-up span { color: #8a8174; }
+.pb-up:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); transform: translateY(-1px); }
+.pb-up.urgent { background: #fff4e6; border-color: #fd7e14; }
+.pb-up.late { background: #fff5f5; border-color: #fa5252; }
+.pb-up.late strong { color: #e03131; }
+.pb-table th.pb-sort { cursor: pointer; user-select: none; }
+.pb-table th.pb-sort:hover { background: #efe7da; }
+.pb-table th.pb-sort .arr { margin-left: 4px; font-size: 10px; color: #c3bbae; }
+.pb-table th.pb-sort.on { color: #1c5fb8; }
+.pb-table th.pb-sort.on .arr { color: #1c5fb8; }
+.pb-prog { display: inline-block; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 800; margin: 0 6px 3px 0; white-space: nowrap; background: #eef3fb; color: #2b5a99; }
+.pb-prog.soon { background: #fff0e0; color: #d9480f; border: 1px solid #ffc078; }
+.pb-prog.late { background: #fff0f0; color: #e03131; border: 1px solid #ffa8a8; }
+.pb-prog.done { background: #ebfbee; color: #2b8a3e; }
+.pb-prog.none { background: #f4f1ec; color: #a59d90; font-weight: 600; }
+/* 상세 단계 + 완료 체크 */
+.pd-step { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 800; color: #7b7366; min-width: 0; border-radius: 10px; padding: 6px; margin: -6px; }
+.pd-step .t { min-height: 15px; }
+.pd-step input[type=date] { border: 1px solid #e2dacd; border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13.5px; font-weight: 500; color: #2b2a28; background: #fff; min-width: 0; }
+.pd-step.done { background: #ebfbee; }
+.pd-step.late { background: #fff0f0; }
+.pd-step.late input[type=date] { border-color: #ffa8a8; }
+.pd-done { display: flex !important; flex-direction: row !important; align-items: center; gap: 5px !important; font-size: 11.5px; font-weight: 700; color: #5e574c; cursor: pointer; }
+.pd-done input { width: 15px; height: 15px; accent-color: #2f9e44; margin: 0; }
+.pd-done em { font-style: normal; margin-left: auto; color: #e03131; font-weight: 900; }
+.tl-legend i.late { background: #fa5252; }
+.tl-node.late .dot { background: #fff0f0; border-color: #fa5252; }
+.tl-node.late .lab b { color: #e03131; }

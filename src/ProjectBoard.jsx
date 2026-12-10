@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from './store'
 import { Sheet, sysMsg, askConfirm } from './UI'
 import { kstToday } from './notes'
-import { initProjects, saveProject, softDelete, restoreProject, newPhase, periodText, shortDate, money, amountText, downloadCsv, seedState, fillSeeds, SEED_COUNT } from './projects'
+import { initProjects, saveProject, softDelete, restoreProject, newPhase, periodText, shortDate, money, amountText, downloadCsv, seedState, fillSeeds, SEED_COUNT, progressOf, upcomingSteps, ddayText } from './projects'
 
 const fail = (e) => (console.warn(e), sysMsg('⚠️ 저장하지 못했어요. (Firebase 보안 규칙을 확인해 주세요)'))
 const blank = () => ({ name: '', client: '', start: '', end: '', periodNote: '', amount: '', amountNote: '', partners: '', engineer: '', status: '', phases: [newPhase(1), newPhase(2)], amendments: [] })
@@ -21,11 +21,42 @@ export default function ProjectBoard({ onClose }) {
   useEffect(() => initProjects(), [])
   const live = all.filter((p) => !p.isDeleted)
   const hidden = all.filter((p) => p.isDeleted)
+  const [pm, setPm] = useState('') // '' = 전체
+  const [sort, setSort] = useState({ key: null, dir: 1 }) // key: name | period | amount | pm · dir 1 ▲ / -1 ▼
+  const today = kstToday()
+  // 등록된 PM 자동 추출 (용역 많은 순)
+  const pms = useMemo(() => {
+    const c = {}
+    for (const p of all) if (!p.isDeleted && p.engineer.trim()) c[p.engineer.trim()] = (c[p.engineer.trim()] || 0) + 1
+    return Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+  }, [all])
   const shown = useMemo(() => {
-    const base = showHidden ? hidden : live
+    let base = showHidden ? hidden : live
+    if (pm) base = base.filter((p) => p.engineer.trim() === pm)
     const k = q.trim()
-    return k ? base.filter((p) => [p.name, p.client, p.partners, p.engineer, p.status].join(' ').includes(k)) : base
-  }, [all, q, showHidden])
+    if (k) base = base.filter((p) => [p.name, p.client, p.partners, p.engineer, p.status].join(' ').includes(k))
+    if (!sort.key) return base
+    // 빈 값은 정렬 방향과 상관없이 항상 맨 아래
+    const val = (p) =>
+      sort.key === 'name' ? p.name : sort.key === 'pm' ? p.engineer.trim() : sort.key === 'amount' ? p.amount : p.end || null
+    return [...base].sort((a, b) => {
+      const va = val(a)
+      const vb = val(b)
+      const ea = va === null || va === undefined || va === ''
+      const eb = vb === null || vb === undefined || vb === ''
+      if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1
+      const c = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb), 'ko', { numeric: true })
+      return (c || a.name.localeCompare(b.name, 'ko', { numeric: true })) * (c ? sort.dir : 1)
+    })
+  }, [all, q, showHidden, pm, sort])
+  const up = useMemo(() => upcomingSteps(all, today, 30), [all, today])
+  const sortBy = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: 1 }))
+  const Th = ({ k, children, className = '' }) => (
+    <th className={'pb-sort ' + className + (sort.key === k ? ' on' : '')} onClick={() => sortBy(k)} title="클릭할 때마다 오름차순 ▲ / 내림차순 ▼">
+      {children}
+      <span className="arr">{sort.key === k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span>
+    </th>
+  )
   const leave = (fn) => {
     if (!dirty) return fn()
     askConfirm({ title: '저장하지 않은 변경 내용이 있어요. 나갈까요?', okText: '저장 안 하고 나가기', danger: true, onOk: () => (setDirty(false), fn()) })
@@ -80,15 +111,45 @@ export default function ProjectBoard({ onClose }) {
               {showHidden ? '← 목록으로' : `🗂️ 숨긴 용역 ${hidden.length}`}
             </button>
           </div>
+          <div className="pb-pms">
+            <span className="lbl">👤 책임기술자</span>
+            <button className={!pm ? 'on' : ''} onClick={() => setPm('')}>
+              전체 <em>{live.length}</em>
+            </button>
+            {pms.map(([n, c]) => (
+              <button key={n} className={pm === n ? 'on' : ''} onClick={() => setPm(pm === n ? '' : n)}>
+                {n} <em>{c}</em>
+              </button>
+            ))}
+            {sort.key && (
+              <button className="reset" onClick={() => setSort({ key: null, dir: 1 })} title="기본 순서(시작일 최신순)로">
+                정렬 해제
+              </button>
+            )}
+          </div>
+          <div className={'pb-upcoming' + (up.length ? '' : ' empty')}>
+            <span className="lbl">📅 다가오는 일정 <small>D-30 이내</small></span>
+            {up.length === 0 && <span className="none">30일 이내 착수·선금·준공 일정이 없어요</span>}
+            {up.map((x, i) => (
+              <button
+                key={i}
+                className={'pb-up ' + (x.n < 0 ? 'late' : x.n <= 7 ? 'urgent' : 'soon')}
+                onClick={() => setView({ id: x.project.id })}
+                title={`${x.project.name} · ${x.name} · ${x.date}${x.n < 0 ? ' · 날짜가 지났는데 완료 체크가 안 됐어요' : ''}`}
+              >
+                <b>[{x.project.name}]</b> {x.name} <strong>{x.n < 0 ? `확인필요 ${ddayText(x.n)}` : ddayText(x.n)}</strong> <span>({shortDate(x.date)})</span>
+              </button>
+            ))}
+          </div>
           <div className="pb-table-wrap">
             <table className="pb-table">
               <thead>
                 <tr>
-                  <th>용역명</th>
-                  <th>기간</th>
-                  <th className="r">금액(백만원)</th>
+                  <Th k="name">용역명</Th>
+                  <Th k="period">기간 (마감임박순)</Th>
+                  <Th k="amount" className="r">금액(백만원)</Th>
                   <th>분담업체</th>
-                  <th>책임기술자(PM)</th>
+                  <Th k="pm">책임기술자(PM)</Th>
                   <th>진행상황</th>
                   <th />
                 </tr>
@@ -121,7 +182,20 @@ export default function ProjectBoard({ onClose }) {
                     </td>
                     <td>{p.partners}</td>
                     <td className="nw">{p.engineer}</td>
-                    <td>{p.status && <span className="pb-status">{p.status}</span>}</td>
+                    <td>
+                      {(() => {
+                        if (p.isDeleted) return null
+                        const g = progressOf(p, today)
+                        return (
+                          <span className={'pb-prog ' + g.kind} title={g.step ? `${g.step.name} · ${g.step.date}${g.more ? ` (확인필요 ${g.more}건 더)` : ''}` : ''}>
+                            {g.kind === 'late' ? '⚠️ ' : g.kind === 'soon' ? '⏰ ' : g.kind === 'done' ? '✅ ' : ''}
+                            {g.text}
+                            {g.more ? ` 외 ${g.more}` : ''}
+                          </span>
+                        )
+                      })()}
+                      {p.status && <span className="pb-status">{p.status}</span>}
+                    </td>
                     <td className="nw pb-act">
                       {p.isDeleted ? (
                         <button onClick={() => restoreProject(p).then(() => sysMsg(`↩️ '${p.name}' 용역을 다시 목록에 꺼냈어요.`)).catch(fail)}>↩️ 복구</button>
@@ -274,21 +348,18 @@ function ProjectDetail({ project, onBack, onSaved, setDirty }) {
                   </button>
                 </div>
                 <div className="pd-steps">
-                  <label>
-                    착수일
-                    <input type="date" value={p.start} onChange={(e) => updPhase(i, { start: e.target.value })} />
-                  </label>
-                  <label>
-                    <input className="sub-lbl" value={p.payLabel} maxLength={20} onChange={(e) => updPhase(i, { payLabel: e.target.value })} title="단계 이름 (기본: 선금)" />
-                    <input type="date" value={p.payDate} onChange={(e) => updPhase(i, { payDate: e.target.value })} />
-                  </label>
+                  <StepDate title="착수일" date={p.start} done={p.startDone} onDate={(v) => updPhase(i, { start: v })} onDone={(v) => updPhase(i, { startDone: v })} />
+                  <StepDate
+                    title={<input className="sub-lbl" value={p.payLabel} maxLength={20} onChange={(e) => updPhase(i, { payLabel: e.target.value })} title="단계 이름 (기본: 선금)" />}
+                    date={p.payDate}
+                    done={p.payDone}
+                    onDate={(v) => updPhase(i, { payDate: v })}
+                    onDone={(v) => updPhase(i, { payDone: v })}
+                  />
+                  <StepDate title="준공일" date={p.end} done={p.endDone} onDate={(v) => updPhase(i, { end: v })} onDone={(v) => updPhase(i, { endDone: v })} />
                   <label>
                     {p.payLabel || '지급'} 금액 (백만원)
                     <input value={p.payAmount ?? ''} inputMode="decimal" onChange={(e) => updPhase(i, { payAmount: e.target.value.replace(/[^\d.]/g, '') })} />
-                  </label>
-                  <label>
-                    준공일
-                    <input type="date" value={p.end} onChange={(e) => updPhase(i, { end: e.target.value })} />
                   </label>
                   <label>
                     차수 금액 (백만원)
@@ -336,6 +407,22 @@ function ProjectDetail({ project, onBack, onSaved, setDirty }) {
   )
 }
 
+/* 단계 날짜 + [완료(청구/수령)] 체크 */
+function StepDate({ title, date, done, onDate, onDone }) {
+  const today = kstToday()
+  const late = date && !done && date < today
+  return (
+    <div className={'pd-step' + (done ? ' done' : late ? ' late' : '')}>
+      <span className="t">{title}</span>
+      <input type="date" value={date} onChange={(e) => onDate(e.target.value)} />
+      <label className="pd-done">
+        <input type="checkbox" checked={!!done} onChange={(e) => onDone(e.target.checked)} /> 완료(청구/수령)
+        {late && <em>확인필요</em>}
+      </label>
+    </div>
+  )
+}
+
 /* ───────── 가로 타임라인 ───────── */
 function Timeline({ f }) {
   const today = kstToday()
@@ -343,9 +430,9 @@ function Timeline({ f }) {
     // 순서: 계약 → (차수: 착수 → 선금/기성 → 준공) … → 기간 종료
     const seq = [{ k: 'contract', l: '계약', d: f.start, phase: -1 }]
     f.phases.forEach((p, i) => {
-      seq.push({ k: 'start', l: `${p.label} 착수`, short: '착수', d: p.start, phase: i })
-      seq.push({ k: 'pay', l: `${p.payLabel}`, short: p.payLabel, d: p.payDate, phase: i, amt: p.payAmount })
-      seq.push({ k: 'end', l: `${p.label} 준공`, short: '준공', d: p.end, phase: i })
+      seq.push({ k: 'start', l: `${p.label} 착수`, short: '착수', d: p.start, phase: i, chk: !!p.startDone })
+      seq.push({ k: 'pay', l: `${p.payLabel}`, short: p.payLabel, d: p.payDate, phase: i, amt: p.payAmount, chk: !!p.payDone })
+      seq.push({ k: 'end', l: `${p.label} 준공`, short: '준공', d: p.end, phase: i, chk: !!p.endDone })
     })
     if (f.end) seq.push({ k: 'final', l: '기간 종료', d: f.end, phase: -1 })
     const dated = seq.map((n) => n.d).concat(f.amendments.map((a) => a.date)).filter(Boolean).sort()
@@ -373,7 +460,12 @@ function Timeline({ f }) {
         const ib = b < xs.length ? b : xs.length
         xs[i] = xa + ((xb - xa) * (i - ia)) / (ib - ia)
       }
-    const nodes = seq.map((n, i) => ({ ...n, x: xs[i], st: !n.d ? 'none' : n.d <= today ? 'done' : 'todo' }))
+    // 상태: 완료 체크 → 완료 / 날짜 지났는데 미체크 → 확인필요 / 그 외 예정 (계약·기간 종료는 날짜 기준)
+    const nodes = seq.map((n, i) => ({
+      ...n,
+      x: xs[i],
+      st: n.chk ? 'done' : !n.d ? 'none' : n.phase < 0 ? (n.d <= today ? 'done' : 'todo') : n.d < today ? 'late' : 'todo',
+    }))
     // 라벨이 겹치지 않도록 3줄(lane)에 나눠 배치
     const lastX = [-99, -99, -99]
     nodes
@@ -408,7 +500,10 @@ function Timeline({ f }) {
     <div className="tl">
       <div className="tl-legend">
         <span>
-          <i className="done" /> 완료(오늘 이전)
+          <i className="done" /> 완료(청구/수령)
+        </span>
+        <span>
+          <i className="late" /> 확인필요(지났는데 미완료)
         </span>
         <span>
           <i className="todo" /> 예정
@@ -444,7 +539,7 @@ function Timeline({ f }) {
           </div>
         ))}
         {nodes.map((n, i) => (
-          <div key={i} className={`tl-node ${n.k} ${n.st} lane${n.lane}`} style={{ left: n.x + '%' }} title={`${n.l}${n.d ? ' · ' + n.d : ' · 날짜 미입력'}${n.amt ? ` · ${money(n.amt)}백만원` : ''}`}>
+          <div key={i} className={`tl-node ${n.k} ${n.st} lane${n.lane}`} style={{ left: n.x + '%' }} title={`${n.l}${n.d ? ' · ' + n.d : ' · 날짜 미입력'}${n.st === 'late' ? ' · 확인필요' : n.chk ? ' · 완료' : ''}${n.amt ? ` · ${money(n.amt)}백만원` : ''}`}>
             <span className="dot" />
             <span className="lab">
               <b>{n.k === 'contract' || n.k === 'final' ? n.l : n.short}</b>

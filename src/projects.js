@@ -2,7 +2,7 @@
 //   /projects/{id}
 //     { name, client(발주처), start, end, periodNote(기간 비고), amount(백만원), amountNote(금액 비고: '1차수 448'·'총차'),
 //       partners, engineer(책임기술자·담당PM), status(진행상황·비고),
-//       phases: [{ label, start, payLabel, payDate, payAmount, end, amount, memo }],
+//       phases: [{ label, start, payLabel, payDate, payAmount, end, amount, memo, startDone, payDone, endDone(완료·청구/수령 체크) }],
 //       amendments: [{ no, date, memo }],
 //       isDeleted, createdAt, createdBy, updatedAt, updatedBy, deletedAt?, deletedBy? }
 //   /projects_history/{id}/{저장시각}   저장할 때마다 그때 내용을 통째로 남기는 변경 기록 (추가만 가능)
@@ -40,7 +40,7 @@ function clean(id, v) {
     status: str(v.status, 100),
     phases: list(v.phases)
       .filter((p) => p && typeof p === 'object')
-      .map((p, i) => ({ label: str(p.label, 20) || `${i + 1}차수`, start: date(p.start), payLabel: payName(p.payLabel), payDate: date(p.payDate), payAmount: num(p.payAmount), end: date(p.end), amount: num(p.amount), memo: str(p.memo, 100) })),
+      .map((p, i) => ({ label: str(p.label, 20) || `${i + 1}차수`, start: date(p.start), payLabel: payName(p.payLabel), payDate: date(p.payDate), payAmount: num(p.payAmount), end: date(p.end), amount: num(p.amount), memo: str(p.memo, 100), startDone: p.startDone === true, payDone: p.payDone === true, endDone: p.endDone === true })),
     amendments: list(v.amendments)
       .filter((a) => a && typeof a === 'object')
       .map((a, i) => ({ no: Math.max(1, Math.min(99, num(a.no) || i + 1)), date: date(a.date), memo: str(a.memo, 100) })),
@@ -68,7 +68,7 @@ function toDb(p) {
     partners: (p.partners || '').slice(0, 100),
     engineer: (p.engineer || '').slice(0, 30),
     status: (p.status || '').slice(0, 100),
-    phases: (p.phases || []).map((x) => ({ label: x.label || '', start: x.start || '', payLabel: x.payLabel || '', payDate: x.payDate || '', payAmount: n(x.payAmount), end: x.end || '', amount: n(x.amount), memo: (x.memo || '').slice(0, 100) })),
+    phases: (p.phases || []).map((x) => ({ label: x.label || '', start: x.start || '', payLabel: x.payLabel || '', payDate: x.payDate || '', payAmount: n(x.payAmount), end: x.end || '', amount: n(x.amount), memo: (x.memo || '').slice(0, 100), startDone: !!x.startDone, payDone: !!x.payDone, endDone: !!x.endDone })),
     amendments: (p.amendments || []).map((a) => ({ no: Number(a.no) || 1, date: a.date || '', memo: (a.memo || '').slice(0, 100) })),
     isDeleted: !!p.isDeleted,
     createdAt: p.createdAt || Date.now(),
@@ -173,26 +173,75 @@ export const periodText = (p) => (p.start || p.end ? `${shortDate(p.start) || '?
 export const amountText = (p) => (p.amount === null || p.amount === undefined || p.amount === '' ? '' : money(p.amount) + (p.amountNote ? ` (${p.amountNote})` : ''))
 export const money = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('ko-KR'))
 
+/* ───────── ⏰ v21.3 일정 계산 (착수 · 선금 · 준공 + 완료 체크) ───────── */
+const DAY = 864e5
+export const dday = (d, today) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / DAY)
+export const ddayText = (n) => (n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`)
+const shortPhase = (label) => label.replace(/차수$/, '차')
+// 용역 하나의 모든 단계 (순서대로)
+export function projectSteps(p) {
+  const out = []
+  p.phases.forEach((ph, i) => {
+    const s = shortPhase(ph.label)
+    out.push({ phase: i, key: 'start', name: `${s} 착수`, date: ph.start, done: !!ph.startDone })
+    out.push({ phase: i, key: 'pay', name: `${s} ${ph.payLabel || '선금'}`, date: ph.payDate, done: !!ph.payDone })
+    out.push({ phase: i, key: 'end', name: `${s} 준공`, date: ph.end, done: !!ph.endDone })
+  })
+  return out
+}
+// 목록 '진행상황' 자동 표시: 지난 날짜인데 미완료 → 확인필요(빨강) / 다음 예정 단계 D-n (30일 이내 주황)
+export function progressOf(p, today) {
+  const st = projectSteps(p)
+  if (!st.length) return { kind: 'none', text: '단계 없음' }
+  const late = st.filter((x) => x.date && !x.done && x.date < today).sort((a, b) => a.date.localeCompare(b.date))
+  if (late.length) {
+    const x = late[0]
+    return { kind: 'late', text: `확인필요 · ${x.name} ${ddayText(dday(x.date, today))}`, step: x, more: late.length - 1, sortKey: -1e6 + dday(x.date, today) }
+  }
+  const next = st.filter((x) => x.date && !x.done && x.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
+  if (next) {
+    const n = dday(next.date, today)
+    return { kind: n <= 30 ? 'soon' : 'next', text: `${next.name} ${ddayText(n)}`, step: next, sortKey: n }
+  }
+  if (st.every((x) => x.done)) return { kind: 'done', text: '전 단계 완료', sortKey: 1e6 }
+  return { kind: 'none', text: '일정 미입력', sortKey: 1e6 - 1 }
+}
+// 다가오는 일정 (D-limit 이내 · 미완료) + 지났는데 미완료 → 날짜순
+export function upcomingSteps(projects, today, limit = 30) {
+  const out = []
+  for (const p of projects) {
+    if (p.isDeleted) continue
+    for (const x of projectSteps(p)) {
+      if (!x.date || x.done) continue
+      const n = dday(x.date, today)
+      if (n <= limit) out.push({ ...x, n, project: p })
+    }
+  }
+  return out.sort((a, b) => a.n - b.n)
+}
+
 /* ───────── 📥 엑셀(CSV) 백업 ───────── */
 export function downloadCsv(projects) {
+  const d0 = new Date(Date.now() + 9 * 3600e3)
+  const today = d0.toISOString().slice(0, 10) // KST
   const esc = (v) => {
     const s = v === null || v === undefined ? '' : String(v)
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const head = ['구분', '용역명', '발주처', '기간', '시작일', '종료일', '기간 비고', '금액(백만원)', '금액 비고', '분담업체', '책임기술자(담당PM)', '진행상황(비고)', '차수/회차', '단계', '날짜', '단계 금액(백만원)', '메모', '숨김(삭제)', '최종 수정', '수정한 사람']
+  const head = ['구분', '용역명', '발주처', '기간', '시작일', '종료일', '기간 비고', '금액(백만원)', '금액 비고', '분담업체', '책임기술자(담당PM)', '진행상황(비고)', '차수/회차', '단계', '날짜', '단계 금액(백만원)', '메모', '완료(청구/수령)', '다음 일정(자동)', '숨김(삭제)', '최종 수정', '수정한 사람']
   const rows = [head]
   for (const p of projects) {
     const base = [p.name, p.client, periodText(p), p.start, p.end, p.periodNote, p.amount ?? '', p.amountNote, p.partners, p.engineer, p.status]
     const E = ['', '', '', '', '', '', '', '', '', ''] // 용역명 뒤 기본 정보 빈칸 10개
     const tail = [p.isDeleted ? '숨김' : '', p.updatedAt ? new Date(p.updatedAt).toLocaleString('ko-KR') : '', p.updatedBy]
-    rows.push(['용역', ...base, '', '', '', '', '', ...tail])
-    rows.push(['계약', p.name, ...E, '', '계약', p.start, p.amount ?? '', '', ...tail])
+    rows.push(['용역', ...base, '', '', '', '', '', '', progressOf(p, today).text, ...tail])
+    rows.push(['계약', p.name, ...E, '', '계약', p.start, p.amount ?? '', '', '', '', ...tail])
     p.phases.forEach((ph) => {
-      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 착수`, ph.start, ph.amount ?? '', ph.memo, ...tail])
-      rows.push(['차수', p.name, ...E, ph.label, ph.payLabel, ph.payDate, ph.payAmount ?? '', '', ...tail])
-      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 준공`, ph.end, '', '', ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 착수`, ph.start, ph.amount ?? '', ph.memo, ph.startDone ? 'O' : '', '', ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, ph.payLabel, ph.payDate, ph.payAmount ?? '', '', ph.payDone ? 'O' : '', '', ...tail])
+      rows.push(['차수', p.name, ...E, ph.label, `${ph.label} 준공`, ph.end, '', '', ph.endDone ? 'O' : '', '', ...tail])
     })
-    p.amendments.forEach((a) => rows.push(['수정계약', p.name, ...E, `${a.no}차`, '수정계약', a.date, '', a.memo, ...tail]))
+    p.amendments.forEach((a) => rows.push(['수정계약', p.name, ...E, `${a.no}차`, '수정계약', a.date, '', a.memo, '', '', ...tail]))
   }
   // 엑셀에서 한글이 깨지지 않도록 BOM + CRLF
   const csv = '﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n')
