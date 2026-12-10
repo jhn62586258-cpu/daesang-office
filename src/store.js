@@ -98,6 +98,8 @@ export const useStore = create((set, get) => ({
   // v9
   attendance: {}, // 근태 { 이름: { type, from, to, dest, until } } — 직접 입력 + 오늘의 연차 캘린더 일정을 합친 값
   attendanceRaw: {}, // /attendance 원본 (관리부 근태 탭 편집용)
+  projects: [], // 📐 v21 설계용역 현황판 (숨김 포함 전체)
+  projectsLoaded: false,
   roofMode: null, // v19 옥상 특수 모드: 'build'(🏗️ 건축가) | 'kart'(🏎️ 카트) — 이동·카메라를 그 모드가 맡음
   skyBlocks: {}, // 🏗️ 하늘 마을 블록 { 'x_y_z': { x, y, z, t, by } }
   skyTool: { mode: 'place', t: 0, prefab: null },

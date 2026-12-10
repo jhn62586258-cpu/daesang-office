@@ -576,9 +576,9 @@ function Table({ x, z, w, d, h = 0.74, top = C.deskTop, leg = '#4a4f52' }) {
   )
 }
 
-// 📐 공용 회의 테이블 위 건축 매스 모형 3종 — 클릭하면 노션 '설계용역 현황판'이 새 탭으로 열림 (v20)
+// 📐 공용 회의 테이블 위 건축 매스 모형 3종 — 클릭하면 '설계용역 현황판' 모달 (v21)
 function ModelDisplay({ x, z }) {
-  const count = useStore((s) => s.archiModels.length)
+  const count = useStore((s) => s.projects.reduce((n, p) => n + (p.isDeleted ? 0 : 1), 0)) // v21: 현황판 진행 용역 수
   const label = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 640
@@ -603,7 +603,7 @@ function ModelDisplay({ x, z }) {
   useEffect(() => () => label.dispose(), [label])
   const open = (e) => {
     e.stopPropagation()
-    if (useStore.getState().joined) openProjectBoard() // v20: 노션 설계용역 현황판 (새 탭)
+    if (useStore.getState().joined) openProjectBoard() // v21: 설계용역 현황판 모달
   }
   return (
     <group>

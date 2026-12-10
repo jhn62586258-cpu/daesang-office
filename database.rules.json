@@ -622,6 +622,76 @@
           ".validate": "false"
         }
       }
+    },
+    "projects": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "updatedAt"
+      ],
+      "$id": {
+        ".write": "auth != null && newData.exists()",
+        ".validate": "newData.hasChildren(['name','isDeleted','updatedAt']) && $id.matches(/^[A-Za-z0-9_-]{1,40}$/)",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "start": {
+          ".validate": "newData.isString() && (newData.val() == '' || newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/))"
+        },
+        "end": {
+          ".validate": "newData.isString() && (newData.val() == '' || newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/))"
+        },
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "partners": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "engineer": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "status": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "isDeleted": {
+          ".validate": "newData.isBoolean()"
+        },
+        "phases": {
+          ".validate": "newData.hasChildren() || !newData.exists()"
+        },
+        "amendments": {
+          ".validate": "newData.hasChildren() || !newData.exists()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "deletedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "createdBy": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "deletedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "projects_history": {
+      ".read": "auth != null",
+      "$id": {
+        "$v": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['name','updatedAt'])"
+        }
+      }
     }
   }
 }

@@ -19,6 +19,7 @@ import { NOTION_URL } from './config'
 import { initPeople, syncVacations } from './people'
 import { initSupplies } from './supplies'
 import { initBonks } from './bonk'
+import { initProjects } from './projects'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
@@ -143,6 +144,7 @@ export async function initData() {
   initPeople() // v9: 근태 · 프로필(TMI·생일) · 칭찬 · 생일 축하 · 탕비실 재고
   initSupplies() // v14: 📦 비품 요청 · 택배 진행 상황
   initBonks() // v19: 🔨 뿅망치
+  initProjects() // v21: 📐 설계용역 현황판
   dbOn('custom_restaurants', (v) =>
     useStore.getState().set({
       customRestaurants: toList(v, (k, d) => (d && typeof d === 'object' ? { id: k, name: s(d.name, 30), by: s(d.by, 20), at: n0(d.at) } : null)).reverse(),

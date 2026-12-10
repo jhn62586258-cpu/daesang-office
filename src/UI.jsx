@@ -35,6 +35,7 @@ import { COFFEE } from './furniture'
 import { isAdminDept, seatOf, ADMIN_ONLY_MSG } from './roles'
 import { openSideTab } from './SidePanels'
 import LeaveCalendar from './LeaveCalendar'
+import ProjectBoard from './ProjectBoard'
 import { live as liveState } from './store'
 import { canRide, standSpotFor, outingText } from './Player'
 import NiroLog from './NiroLog'
@@ -462,8 +463,8 @@ export function ActionPanel() {
       groups.push(
         <div className="act-group" key="models">
           <div className="act-title">모형 전시대</div>
-          <button className="act b-models" onClick={openProjectBoard} title="노션 설계용역 현황판이 새 탭으로 열려요">
-            📐 진행 중인 프로젝트 보기 ↗
+          <button className="act b-models" onClick={openProjectBoard} title="설계용역 현황판 (목록 · 차수별 타임라인)">
+            📐 진행 중인 프로젝트 보기
           </button>
         </div>
       )
@@ -524,13 +525,10 @@ export function ActionPanel() {
 }
 
 // 📌 노션 열기 (클릭 이벤트 안에서 바로 새 창으로)
-// 📐 v20 · '진행 중인 프로젝트' → 노션 설계용역 현황판 (노션은 iframe 차단 정책이 있어 반드시 새 탭으로 엽니다)
-export const PROJECT_BOARD_URL = 'https://app.notion.com/p/6-432fcf4c2cde80f28a50c54c94a839ae?source=copy_link'
+// 📐 '진행 중인 프로젝트' → 설계용역 현황판
+// v21: 외부 링크 대신 오피스 화면 위 '설계용역 현황판' 모달로 열기 (데이터는 Firebase /projects)
 export function openProjectBoard() {
-  const w = window.open(PROJECT_BOARD_URL, '_blank', 'noopener,noreferrer')
-  // noopener를 쓰면 일부 브라우저는 null을 돌려주므로, 팝업 차단 여부는 안내 문구로만 보조
-  sysMsg('📐 노션 설계용역 현황판을 새 탭으로 열었어요. (안 열리면 브라우저 팝업 차단을 확인해 주세요)')
-  return w
+  useStore.getState().set({ modal: 'projects' })
 }
 
 export function openNotion() {
@@ -582,6 +580,7 @@ export function Modals() {
   if (modal === 'wishes') return <WishesModal onClose={close} />
   if (modal === 'dday') return <DdayModal onClose={close} />
   if (modal === 'models') return <ModelsModal onClose={close} />
+  if (modal === 'projects') return <ProjectBoard onClose={close} />
   if (modal === 'niro') return <NiroModal onClose={close} />
   if (modal === 'notionEdit') return <NotionEditModal onClose={close} />
   if (modal === 'vacation') return <AttendanceModal onClose={close} />
