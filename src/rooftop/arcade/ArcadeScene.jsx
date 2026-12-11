@@ -1,0 +1,545 @@
+// 🕹️ v22 옥상 아케이드 3D 오브젝트
+//   북서쪽 아케이드 코너: 🎵 리듬 스타 게임기 · 🏆 명예의 전당 전광판 · 🥊 펀치 머신 · 🔨 두더지잡기
+//   동쪽 데크: 🎣 옥상 낚시터 (옛 BBQ 그릴 자리)
+//   카메라는 남쪽에서 북쪽을 바라보므로 게임기 앞면은 +z(남쪽)를 향해요.
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { useStore } from '../../store'
+import { ROOF_SPOTS, POND } from '../layout'
+import { useFameSections } from './ArcadeUI'
+import { MEDALS } from './arcade'
+
+const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  draw(c.getContext('2d'), w, h)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+// 클릭 판정용 투명 상자
+const Hit = ({ args, y }) => (
+  <mesh position={[0, y, 0]} visible={false}>
+    <boxGeometry args={args} />
+    <meshBasicMaterial />
+  </mesh>
+)
+const sinceFx = (k) => {
+  const f = useStore.getState().arcadeFx
+  return f && f.k === k ? (performance.now() - f.at) / 1000 : 99
+}
+
+export function ArcadeScene({ approach, ptr }) {
+  return (
+    <group>
+      <RhythmCabinet onClick={approach('rhythm')} ptr={ptr} />
+      <FameBoard onClick={approach('fame')} ptr={ptr} />
+      <PunchMachine onClick={approach('punch')} ptr={ptr} />
+      <MoleCabinet onClick={approach('mole')} ptr={ptr} />
+      <FishingPond onClick={approach('fish')} ptr={ptr} />
+      <ArcadeFloor />
+    </group>
+  )
+}
+
+/* ───────── 아케이드 코너 바닥 매트 (체크무늬) ───────── */
+function ArcadeFloor() {
+  const t = useMemo(
+    () =>
+      canvasTex(512, 128, (g) => {
+        for (let x = 0; x < 16; x++)
+          for (let y = 0; y < 4; y++) {
+            g.fillStyle = (x + y) % 2 ? '#2b2140' : '#3b2d5c'
+            g.fillRect(x * 32, y * 32, 32, 32)
+          }
+      }),
+    []
+  )
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[4.95, 0.055, 1.85]} receiveShadow>
+      <planeGeometry args={[8.2, 2.05]} />
+      <meshStandardMaterial map={t} roughness={0.9} transparent opacity={0.92} />
+    </mesh>
+  )
+}
+
+/* ───────── 🎵 리듬 스타 게임기 ───────── */
+function RhythmCabinet({ onClick, ptr }) {
+  const s = ROOF_SPOTS.rhythm
+  const leds = useRef([])
+  const screen = useMemo(
+    () =>
+      canvasTex(256, 200, (g, w, h) => {
+        g.fillStyle = '#0b0820'
+        g.fillRect(0, 0, w, h)
+        const cols = ['#ff4d8d', '#4dd2ff', '#4dd2ff', '#ff4d8d']
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = 'rgba(255,255,255,0.06)'
+          g.fillRect(40 + i * 45, 0, 40, h)
+          ;[30, 80, 125].forEach((y, k) => {
+            if ((i + k) % 2) return
+            g.fillStyle = cols[i]
+            g.fillRect(42 + i * 45, y + i * 7, 36, 10)
+          })
+        }
+        g.fillStyle = '#ffd43b'
+        g.fillRect(36, 160, 184, 4)
+        g.font = `900 22px ${FONT}`
+        g.textAlign = 'center'
+        g.fillStyle = '#fff'
+        g.fillText('RHYTHM STAR', w / 2, 190)
+      }),
+    []
+  )
+  const marquee = useMemo(
+    () =>
+      canvasTex(256, 64, (g, w, h) => {
+        const grd = g.createLinearGradient(0, 0, w, 0)
+        grd.addColorStop(0, '#7b2ff7')
+        grd.addColorStop(1, '#f107a3')
+        g.fillStyle = grd
+        g.fillRect(0, 0, w, h)
+        g.font = `900 34px ${FONT}`
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.fillStyle = '#fff'
+        g.fillText('♪ 리듬 스타', w / 2, h / 2 + 2)
+      }),
+    []
+  )
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    leds.current.forEach((m, i) => m && m.color.setHSL((t * 0.15 + i * 0.12) % 1, 0.9, 0.6))
+  })
+  const btn = ['#ff4d8d', '#4dd2ff', '#4dd2ff', '#ff4d8d']
+  return (
+    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+      <mesh position={[0, 0.85, 0]} castShadow>
+        <boxGeometry args={[0.95, 1.7, 0.72]} />
+        <meshStandardMaterial color="#251a45" roughness={0.5} />
+      </mesh>
+      {/* 화면 */}
+      <mesh position={[0, 1.3, 0.37]} rotation={[-0.12, 0, 0]}>
+        <planeGeometry args={[0.74, 0.58]} />
+        <meshBasicMaterial map={screen} toneMapped={false} />
+      </mesh>
+      {/* 조작 패널 + 4버튼 */}
+      <mesh position={[0, 0.94, 0.48]} rotation={[0.35, 0, 0]} castShadow>
+        <boxGeometry args={[0.95, 0.07, 0.36]} />
+        <meshStandardMaterial color="#120c26" />
+      </mesh>
+      {btn.map((c, i) => (
+        <mesh key={i} position={[-0.3 + i * 0.2, 0.99, 0.5]} rotation={[0.35, 0, 0]}>
+          <cylinderGeometry args={[0.055, 0.055, 0.04, 16]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.6} />
+        </mesh>
+      ))}
+      {/* 상단 간판 */}
+      <mesh position={[0, 1.86, 0.2]}>
+        <boxGeometry args={[0.98, 0.26, 0.3]} />
+        <meshStandardMaterial color="#120c26" />
+      </mesh>
+      <mesh position={[0, 1.86, 0.355]}>
+        <planeGeometry args={[0.92, 0.22]} />
+        <meshBasicMaterial map={marquee} toneMapped={false} />
+      </mesh>
+      {/* 양옆 LED 줄 (무지개로 흐름) */}
+      {[-0.485, 0.485].map((x) =>
+        [0.3, 0.6, 0.9, 1.2, 1.5].map((y, i) => (
+          <mesh key={x + '-' + y} position={[x, y, 0.36]}>
+            <boxGeometry args={[0.03, 0.22, 0.03]} />
+            <meshBasicMaterial ref={(m) => (leds.current[(x < 0 ? 0 : 5) + i] = m)} toneMapped={false} />
+          </mesh>
+        ))
+      )}
+      <Hit args={[1.1, 2.1, 0.9]} y={1.05} />
+    </group>
+  )
+}
+
+/* ───────── 🏆 명예의 전당 전광판 ───────── */
+function FameBoard({ onClick, ptr }) {
+  const s = ROOF_SPOTS.fame
+  const secs = useFameSections()
+  const bulbs = useRef([])
+  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|')
+  const t = useMemo(() => {
+    // 전광판에는 5칸: 카트 · 리듬(첫 곡) · 두더지 · 펀치(타이밍) · 낚시
+    const pick = ['kart', secs.find((x) => x.spot === 'rhythm').key, 'mole', 'punch', 'fish'].map((k) => secs.find((x) => x.key === k))
+    return canvasTex(1280, 720, (g, w, h) => {
+      g.fillStyle = '#07061a'
+      g.fillRect(0, 0, w, h)
+      // LED 점 무늬
+      g.fillStyle = 'rgba(255,255,255,0.035)'
+      for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) g.fillRect(x, y, 3, 3)
+      g.textAlign = 'center'
+      g.font = `900 64px ${FONT}`
+      const grd = g.createLinearGradient(300, 0, 980, 0)
+      grd.addColorStop(0, '#ffd43b')
+      grd.addColorStop(1, '#ff922b')
+      g.fillStyle = grd
+      g.fillText('🏆 옥상 명예의 전당', w / 2, 86)
+      const cw = (w - 60) / 5
+      pick.forEach((sec, i) => {
+        const x = 30 + i * cw
+        g.fillStyle = 'rgba(255,255,255,0.06)'
+        g.fillRect(x + 6, 120, cw - 12, 570)
+        g.fillStyle = '#fff'
+        g.font = `64px ${FONT}`
+        g.fillText(sec.e, x + cw / 2, 200)
+        g.font = `900 30px ${FONT}`
+        g.fillText(sec.l, x + cw / 2, 250)
+        g.fillStyle = '#9aa4ff'
+        g.font = `700 22px ${FONT}`
+        g.fillText(sec.sub, x + cw / 2, 282)
+        if (sec.soon) {
+          g.fillStyle = '#ff6bcb'
+          g.font = `900 30px ${FONT}`
+          g.fillText('COMING', x + cw / 2, 430)
+          g.fillText('SOON', x + cw / 2, 472)
+          return
+        }
+        for (let k = 0; k < 3; k++) {
+          const r = sec.rows[k]
+          const y = 350 + k * 112
+          g.font = `44px ${FONT}`
+          g.fillText(MEDALS[k], x + cw / 2, y)
+          g.fillStyle = r ? '#ffffff' : 'rgba(255,255,255,0.3)'
+          g.font = `800 26px ${FONT}`
+          g.fillText(r ? r.by.split(' ')[0] : '—', x + cw / 2, y + 38)
+          g.fillStyle = ['#ffd43b', '#dee2e6', '#ffa94d'][k]
+          g.font = `900 28px ${FONT}`
+          if (r) g.fillText(r.v, x + cw / 2, y + 72)
+          g.fillStyle = '#fff'
+        }
+      })
+    })
+  }, [key])
+  useFrame(({ clock }) => {
+    const tt = clock.elapsedTime
+    bulbs.current.forEach((m, i) => m && (m.color.setRGB(1, 0.85, 0.35).multiplyScalar(0.55 + 0.45 * (Math.sin(tt * 4 + i * 0.9) > 0 ? 1 : 0.2))))
+  })
+  const W = 2.5
+  const H = 1.42
+  const bulbPos = useMemo(() => {
+    const out = []
+    for (let i = 0; i <= 14; i++) out.push([-W / 2 + (W * i) / 14, H / 2 + 0.06], [-W / 2 + (W * i) / 14, -H / 2 - 0.06])
+    for (let i = 1; i < 8; i++) out.push([-W / 2 - 0.06, -H / 2 + (H * i) / 8], [W / 2 + 0.06, -H / 2 + (H * i) / 8])
+    return out
+  }, [])
+  return (
+    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+      {[-1.3, 1.3].map((x) => (
+        <mesh key={x} position={[x, 1.25, -0.05]} castShadow>
+          <boxGeometry args={[0.1, 2.5, 0.1]} />
+          <meshStandardMaterial color="#343a40" metalness={0.5} roughness={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.85, -0.08]} castShadow>
+        <boxGeometry args={[W + 0.3, H + 0.3, 0.12]} />
+        <meshStandardMaterial color="#1c1a2e" metalness={0.3} />
+      </mesh>
+      <mesh position={[0, 1.85, -0.015]}>
+        <planeGeometry args={[W, H]} />
+        <meshBasicMaterial map={t} toneMapped={false} />
+      </mesh>
+      {bulbPos.map(([x, y], i) => (
+        <mesh key={i} position={[x, 1.85 + y, 0]}>
+          <sphereGeometry args={[0.025, 8, 6]} />
+          <meshBasicMaterial ref={(m) => (bulbs.current[i] = m)} toneMapped={false} />
+        </mesh>
+      ))}
+      {/* 왕관 장식 */}
+      <mesh position={[0, 2.78, -0.08]}>
+        <coneGeometry args={[0.16, 0.24, 5]} />
+        <meshStandardMaterial color="#fcc419" metalness={0.6} roughness={0.3} emissive="#fab005" emissiveIntensity={0.3} />
+      </mesh>
+      <Hit args={[2.9, 2.0, 0.5]} y={1.85} />
+    </group>
+  )
+}
+
+/* ───────── 🥊 펀치 머신 ───────── */
+function PunchMachine({ onClick, ptr }) {
+  const s = ROOF_SPOTS.punch
+  const pad = useRef()
+  const best = useStore((st) => (st.arcadeBest.punch || [])[0])
+  const disp = useMemo(
+    () =>
+      canvasTex(256, 96, (g, w, h) => {
+        g.fillStyle = '#100'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#ff3b3b'
+        g.font = `900 22px ${FONT}`
+        g.textAlign = 'left'
+        g.fillText('BEST', 14, 34)
+        g.font = `900 64px "Courier New", monospace`
+        g.textAlign = 'right'
+        g.fillText(String(best ? Math.round(best.score) : 0).padStart(3, '0'), w - 14, 76)
+      }),
+    [best && best.score]
+  )
+  useFrame(() => {
+    if (!pad.current) return
+    const k = Math.max(sinceFx('punch'), sinceFx('mash') * 3)
+    // 맞으면 뒤로 젖혀졌다가 스프링처럼 돌아옴
+    pad.current.rotation.x = k < 1.5 ? -1.1 * Math.exp(-k * 3.5) * Math.cos(k * 14) : 0
+  })
+  return (
+    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+      <mesh position={[0, 0.12, 0]} castShadow>
+        <boxGeometry args={[0.8, 0.24, 0.72]} />
+        <meshStandardMaterial color="#212529" />
+      </mesh>
+      <mesh position={[0, 1.05, -0.18]} castShadow>
+        <boxGeometry args={[0.56, 1.9, 0.36]} />
+        <meshStandardMaterial color="#c92a2a" roughness={0.5} />
+      </mesh>
+      {/* 노란 줄무늬 */}
+      {[0.5, 0.9].map((y) => (
+        <mesh key={y} position={[0, y, 0.005]}>
+          <boxGeometry args={[0.57, 0.06, 0.02]} />
+          <meshStandardMaterial color="#ffd43b" />
+        </mesh>
+      ))}
+      {/* 점수판 */}
+      <mesh position={[0, 1.88, -0.12]}>
+        <boxGeometry args={[0.62, 0.3, 0.3]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      <mesh position={[0, 1.88, 0.032]}>
+        <planeGeometry args={[0.54, 0.2]} />
+        <meshBasicMaterial map={disp} toneMapped={false} />
+      </mesh>
+      {/* 펀치 패드 (위쪽 경첩) */}
+      <group ref={pad} position={[0, 1.55, 0.02]}>
+        <mesh position={[0, -0.05, 0.05]}>
+          <boxGeometry args={[0.06, 0.12, 0.1]} />
+          <meshStandardMaterial color="#868e96" metalness={0.7} />
+        </mesh>
+        <mesh position={[0, -0.32, 0.14]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.19, 0.19, 0.13, 24]} />
+          <meshStandardMaterial color="#e03131" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.32, 0.21]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.13, 0.13, 0.01, 24]} />
+          <meshStandardMaterial color="#fff5f5" />
+        </mesh>
+      </group>
+      {/* 옆에 걸린 글러브 */}
+      <mesh position={[0.32, 1.1, -0.05]} castShadow>
+        <sphereGeometry args={[0.1, 12, 10]} />
+        <meshStandardMaterial color="#e03131" roughness={0.4} />
+      </mesh>
+      <Hit args={[0.9, 2.1, 0.9]} y={1.05} />
+    </group>
+  )
+}
+
+/* ───────── 🔨 두더지잡기 ───────── */
+function MoleCabinet({ onClick, ptr }) {
+  const s = ROOF_SPOTS.mole
+  const moles = useRef([])
+  const sign = useMemo(
+    () =>
+      canvasTex(256, 128, (g, w, h) => {
+        g.fillStyle = '#ffd43b'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#e8590c'
+        g.fillRect(0, h - 18, w, 18)
+        g.fillStyle = '#5c3d0c'
+        g.font = `900 40px ${FONT}`
+        g.textAlign = 'center'
+        g.fillText('두더지 잡기', w / 2, 62)
+        g.font = `44px ${FONT}`
+        g.fillText('🔨🐹', w / 2, 104)
+      }),
+    []
+  )
+  // 구멍 3×3 (상판 위)
+  const holes = useMemo(() => Array.from({ length: 9 }, (_, i) => [(i % 3) - 1, Math.floor(i / 3) - 1]).map(([c, r]) => [c * 0.3, r * 0.24]), [])
+  const seeds = useMemo(() => holes.map(() => Math.random() * 10), [holes])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    const f = useStore.getState().arcadeFx
+    const playing = useStore.getState().modal === 'arcadeMole'
+    moles.current.forEach((m, i) => {
+      if (!m) return
+      // 평소: 가끔 고개 내밀기 · 게임 중: 바쁘게 · 방금 맞은 구멍: 쏙 들어감
+      const hitK = f && f.k === 'mole' && f.v === i ? (performance.now() - f.at) / 1000 : 9
+      const speed = playing ? 2.6 : 0.8
+      const w = Math.sin(t * speed + seeds[i] * 3)
+      let up = Math.max(0, w - 0.55) / 0.45
+      if (hitK < 0.4) up = 0
+      m.position.y = 0.78 + up * 0.13
+      m.scale.y = hitK < 0.4 ? 0.5 : 1
+    })
+  })
+  return (
+    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+      <mesh position={[0, 0.4, 0]} castShadow>
+        <boxGeometry args={[1.05, 0.8, 0.85]} />
+        <meshStandardMaterial color="#2f9e44" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.81, 0]}>
+        <boxGeometry args={[1.08, 0.04, 0.88]} />
+        <meshStandardMaterial color="#ffd43b" />
+      </mesh>
+      {holes.map(([x, z], i) => (
+        <group key={i} position={[x, 0, z]}>
+          <mesh position={[0, 0.834, 0]}>
+            <cylinderGeometry args={[0.1, 0.1, 0.01, 18]} />
+            <meshStandardMaterial color="#1b1b1b" />
+          </mesh>
+          <mesh ref={(m) => (moles.current[i] = m)} position={[0, 0.78, 0]}>
+            <capsuleGeometry args={[0.075, 0.08, 4, 10]} />
+            <meshStandardMaterial color="#8b5a2b" />
+          </mesh>
+        </group>
+      ))}
+      {/* 뒤 간판 */}
+      <mesh position={[0, 1.2, -0.42]} castShadow>
+        <boxGeometry args={[1.05, 0.62, 0.05]} />
+        <meshStandardMaterial color="#e8590c" />
+      </mesh>
+      <mesh position={[0, 1.2, -0.39]}>
+        <planeGeometry args={[0.96, 0.5]} />
+        <meshBasicMaterial map={sign} toneMapped={false} />
+      </mesh>
+      {/* 뿅망치 */}
+      <group position={[0.5, 0.86, 0.32]} rotation={[0, 0.4, 0.2]}>
+        <mesh position={[0, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.32]} />
+          <meshStandardMaterial color="#f8f9fa" />
+        </mesh>
+        <mesh position={[0.17, 0.02, 0]}>
+          <cylinderGeometry args={[0.05, 0.05, 0.13, 12]} />
+          <meshStandardMaterial color="#ff6b6b" />
+        </mesh>
+      </group>
+      <Hit args={[1.2, 1.6, 1.0]} y={0.8} />
+    </group>
+  )
+}
+
+/* ───────── 🎣 옥상 낚시터 ───────── */
+function FishingPond({ onClick, ptr }) {
+  const P = POND
+  const fish = useRef([])
+  const water = useMemo(() => {
+    const t = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#2f8fb8'
+      g.fillRect(0, 0, w, h)
+      for (let i = 0; i < 60; i++) {
+        g.strokeStyle = `rgba(255,255,255,${0.06 + Math.random() * 0.1})`
+        g.lineWidth = 2
+        g.beginPath()
+        const x = Math.random() * w
+        const y = Math.random() * h
+        g.ellipse(x, y, 14 + Math.random() * 22, 4 + Math.random() * 5, 0, 0, Math.PI * 2)
+        g.stroke()
+      }
+    })
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(2, 2)
+    return t
+  }, [])
+  const sign = useMemo(
+    () =>
+      canvasTex(256, 200, (g, w, h) => {
+        g.fillStyle = '#2e3b33'
+        g.fillRect(0, 0, w, h)
+        g.strokeStyle = '#a66f3f'
+        g.lineWidth = 12
+        g.strokeRect(6, 6, w - 12, h - 12)
+        g.textAlign = 'center'
+        g.fillStyle = '#fff'
+        g.font = `900 40px ${FONT}`
+        g.fillText('옥상 낚시터', w / 2, 70)
+        g.font = `56px ${FONT}`
+        g.fillText('🎣', w / 2, 140)
+        g.fillStyle = '#ffd43b'
+        g.font = `800 22px ${FONT}`
+        g.fillText('대물을 노려라!', w / 2, 180)
+      }),
+    []
+  )
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    water.offset.set(t * 0.012, t * 0.008)
+    fish.current.forEach((m, i) => {
+      if (!m) return
+      const a = t * (0.35 + i * 0.12) + i * 2
+      const r = 0.45 + i * 0.22
+      m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r * 0.85)
+      m.rotation.y = -a
+    })
+  })
+  const rimH = 0.38
+  return (
+    <group position={[P.x, 0, P.z]} onClick={onClick} {...ptr}>
+      {/* 돌 테두리 */}
+      {[
+        [0, -P.d / 2, P.w + 0.2, 0.2],
+        [0, P.d / 2, P.w + 0.2, 0.2],
+        [-P.w / 2, 0, 0.2, P.d],
+        [P.w / 2, 0, 0.2, P.d],
+      ].map(([x, z, w, d], i) => (
+        <mesh key={i} position={[x, rimH / 2, z]} castShadow receiveShadow>
+          <boxGeometry args={[w, rimH, d]} />
+          <meshStandardMaterial color="#adb5bd" roughness={0.9} />
+        </mesh>
+      ))}
+      {/* 물 */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]}>
+        <planeGeometry args={[P.w - 0.2, P.d - 0.2]} />
+        <meshStandardMaterial map={water} color="#7fd0f0" transparent opacity={0.92} roughness={0.15} metalness={0.1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]}>
+        <planeGeometry args={[P.w - 0.2, P.d - 0.2]} />
+        <meshStandardMaterial color="#14506b" />
+      </mesh>
+      {/* 물고기 그림자 */}
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} ref={(m) => (fish.current[i] = m)} scale={[1, 1, 0.45]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[i === 3 ? 0.16 : 0.1, 12]} />
+          <meshBasicMaterial color={i === 3 ? '#e8b13a' : '#0b3a4f'} transparent opacity={i === 3 ? 0.75 : 0.5} />
+        </mesh>
+      ))}
+      {/* 연잎 */}
+      {[[0.7, -0.8, 0.22], [-0.85, 0.65, 0.18], [0.95, 0.75, 0.15]].map(([x, z, r], i) => (
+        <mesh key={i} position={[x, 0.31, z]} rotation={[-Math.PI / 2, 0, i]}>
+          <circleGeometry args={[r, 16, 0.3, Math.PI * 1.8]} />
+          <meshStandardMaterial color="#51cf66" side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {/* 낚싯대 거치대 + 접이식 의자 (서쪽 · 다가설 자리 쪽) */}
+      <group position={[-P.w / 2 - 0.05, 0, -0.55]}>
+        <mesh position={[0, 0.5, 0]}>
+          <cylinderGeometry args={[0.02, 0.02, 1.0]} />
+          <meshStandardMaterial color="#495057" />
+        </mesh>
+        <mesh position={[0.6, 1.0, 0]} rotation={[0, 0, -1.05]}>
+          <cylinderGeometry args={[0.012, 0.02, 1.5]} />
+          <meshStandardMaterial color="#f08c00" />
+        </mesh>
+      </group>
+      {/* 안내판 */}
+      <group position={[-P.w / 2 + 0.25, 0, P.d / 2 - 0.05]} rotation={[0, 0.5, 0]}>
+        <mesh position={[0, 0.5, 0]}>
+          <boxGeometry args={[0.05, 1.0, 0.05]} />
+          <meshStandardMaterial color="#8a5a32" />
+        </mesh>
+        <mesh position={[0, 1.05, 0.03]}>
+          <planeGeometry args={[0.6, 0.47]} />
+          <meshStandardMaterial map={sign} />
+        </mesh>
+      </group>
+      <Hit args={[P.w + 0.3, 0.8, P.d + 0.3]} y={0.3} />
+    </group>
+  )
+}

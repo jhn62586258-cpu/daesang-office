@@ -1,11 +1,12 @@
-// 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 피아노 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 미니게임)
+// 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 🕹️ 아케이드)
 // ※ 기본 UI·가이드 맵에는 옥상 안내를 넣지 않습니다. 1층 엘리베이터 문을 직접 눌러야만 열려요.
 import { useEffect, useRef, useState } from 'react'
 import { useStore, live } from '../store'
 import { Sheet, sysMsg } from '../UI'
 import { OFFICE_ELEVATOR, ROOF_SPOTS } from './layout'
-import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, playPiano, startZenMusic, stopZenMusic, sfx } from './roof'
-import { SlotModal, DartModal, PoolModal, EyeTestModal, BBQModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
+import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, startZenMusic, stopZenMusic, sfx } from './roof'
+import { EyeTestModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
+import { ArcadeModals, arcadeArrive, ARCADE_ACTIONS } from './arcade/ArcadeUI'
 import { SkyBuildUI } from './SkyBuild'
 import { KartHUD, KartStartModal } from './Kart'
 
@@ -17,24 +18,19 @@ function onArrive(id) {
   const act = (kind) => window.dispatchEvent(new CustomEvent('roof-activity', { detail: { kind, spot: id } }))
   if (id === 'elevator') return set('elevatorRoof')
   if (id === 'garden') return set('garden')
-  if (id === 'piano') return set('piano')
   if (id === 'board') return set('roofBoard')
   if (id === 'skybuild') {
     useStore.getState().set({ roofMode: 'build', modal: null })
     return
   }
   if (id === 'kart') return set('kartStart')
-  if (id === 'slot') return set('slot')
-  if (id === 'dart') return set('dart')
-  if (id === 'pool') return set('pool')
+  if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
   if (id === 'drafting') return set('eye')
-  if (id === 'bbq') return set('bbq')
   if (id === 'plane') return set('planeWrite')
   if (id === 'slide') return goOffice('slide')
   if (id === 'hammock') return act('hammock')
   if (id === 'pyeong') return act('pyeong')
   if (id === 'footbath') return (sfx.splash(), act('footbath'))
-  if (id.startsWith('beanbag')) return act('beanbag')
   if (id === 'swing') return act('swing')
   if (id === 'balloon') return act('balloon')
 }
@@ -43,23 +39,16 @@ const ACTIONS = {
   slide: { t: '🛝 초고속 미끄럼틀', b: '🛝 타고 내 자리로 슈웅~!' },
   garden: { t: '🌱 우리 회사 반려 식물', b: '🌱 돌보러 가기' },
   hammock: { t: '🪢 해먹', b: '🪢 해먹에 눕기' },
-  beanbagA: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
-  beanbagB: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
-  beanbagC: { t: '🛋️ 빈백', b: '🛋️ 털썩 앉기' },
   pyeong: { t: '🛏️ 평상 낮잠 존', b: '🛏️ 평상에 눕기' },
   footbath: { t: '♨️ 따뜻한 족욕탕', b: '♨️ 발 담그기' },
-  bbq: { t: '🍖 루프탑 BBQ 파티 존', b: '🍖 고기 굽기' },
-  pool: { t: '🎱 미니 당구대', b: '🎱 원샷 포켓볼' },
-  slot: { t: '🎰 럭키 과일 슬롯머신', b: '🎰 레버 당기기' },
   skybuild: { t: '🏗️ 하늘 건축 사무소', b: '🏗️ 하늘 마을 짓기' },
   kart: { t: '🏎️ 스카이 카트 정류장', b: '🏎️ 카트 타기' },
-  dart: { t: '🎯 벽면 다트', b: '🎯 다트 던지기' },
   drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
   plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
   swing: { t: '🪁 하늘 그네', b: '🪁 그네 타기' },
-  piano: { t: '🎹 미니 피아노', b: '🎹 연주하기' },
   board: { t: '🖍️ 낙서 칠판', b: '🖍️ 낙서하기' },
   balloon: { t: '🎈 풍선 다발', b: '🎈 풍선 들고 날아오르기' },
+  ...ARCADE_ACTIONS,
 }
 
 /* ───────── 전체 묶음 (App에서 한 번 렌더) ───────── */
@@ -112,15 +101,11 @@ export function RooftopUI() {
       {modal === 'elevator' && <ElevatorPanel onClose={close} />}
       {modal === 'elevatorRoof' && <ElevatorPanel roof onClose={close} />}
       {modal === 'garden' && <GardenModal onClose={close} />}
-      {modal === 'piano' && <PianoModal onClose={close} />}
       {modal === 'roofBoard' && <BoardModal onClose={close} />}
-      {modal === 'slot' && <SlotModal onClose={close} />}
-      {modal === 'dart' && <DartModal onClose={close} />}
-      {modal === 'pool' && <PoolModal onClose={close} />}
       {modal === 'eye' && <EyeTestModal onClose={close} />}
-      {modal === 'bbq' && <BBQModal onClose={close} />}
       {modal === 'planeWrite' && <PlaneWriteModal onClose={close} />}
       {modal === 'planeRead' && <PlaneReadModal onClose={close} />}
+      <ArcadeModals modal={modal} onClose={close} />
     </>
   )
 }
@@ -404,92 +389,6 @@ function GardenModal({ onClose }) {
           <div key={r.id}>
             {GARDEN_KINDS[r.k].e} <b>{r.by}</b>님 {r.k === 'cheer' ? `“${r.text}”` : GARDEN_KINDS[r.k].done} <span>{hhmm(r.at)}</span>
           </div>
-        ))}
-      </div>
-    </Sheet>
-  )
-}
-
-/* ───────── 🎹 미니 피아노 (A~K 흰 건반 · W E T Y U 검은 건반) ───────── */
-const WHITE = [
-  { k: 'KeyA', l: 'A', n: '도', m: 0 },
-  { k: 'KeyS', l: 'S', n: '레', m: 2 },
-  { k: 'KeyD', l: 'D', n: '미', m: 4 },
-  { k: 'KeyF', l: 'F', n: '파', m: 5 },
-  { k: 'KeyG', l: 'G', n: '솔', m: 7 },
-  { k: 'KeyH', l: 'H', n: '라', m: 9 },
-  { k: 'KeyJ', l: 'J', n: '시', m: 11 },
-  { k: 'KeyK', l: 'K', n: '도', m: 12 },
-]
-const BLACK = [
-  { k: 'KeyW', l: 'W', m: 1, after: 0 },
-  { k: 'KeyE', l: 'E', m: 3, after: 1 },
-  { k: 'KeyT', l: 'T', m: 6, after: 3 },
-  { k: 'KeyY', l: 'Y', m: 8, after: 4 },
-  { k: 'KeyU', l: 'U', m: 10, after: 5 },
-]
-const SONGS = [
-  { t: '학교종', keys: 'G G H H G G D G G D D S' },
-  { t: '반짝반짝 작은별', keys: 'A A G G H H G F F D D S S A' },
-  { t: '생일 축하', keys: 'G G H G K J G G H G S K' },
-]
-function PianoModal({ onClose }) {
-  const [oct, setOct] = useState(0)
-  const [down, setDown] = useState({})
-  const octRef = useRef(0)
-  octRef.current = oct
-  const hit = (m) => playPiano(60 + octRef.current * 12 + m)
-  useEffect(() => {
-    const all = [...WHITE, ...BLACK]
-    const kd = (e) => {
-      if (e.repeat) return
-      if (e.code === 'KeyZ') return setOct((o) => Math.max(-1, o - 1))
-      if (e.code === 'KeyX') return setOct((o) => Math.min(1, o + 1))
-      const key = all.find((x) => x.k === e.code)
-      if (!key) return
-      e.preventDefault()
-      hit(key.m)
-      setDown((d) => ({ ...d, [key.k]: true }))
-    }
-    const ku = (e) => setDown((d) => ({ ...d, [e.code]: false }))
-    window.addEventListener('keydown', kd)
-    window.addEventListener('keyup', ku)
-    return () => (window.removeEventListener('keydown', kd), window.removeEventListener('keyup', ku))
-  }, [])
-  const tap = (key) => {
-    hit(key.m)
-    setDown((d) => ({ ...d, [key.k]: true }))
-    setTimeout(() => setDown((d) => ({ ...d, [key.k]: false })), 160)
-  }
-  return (
-    <Sheet onClose={onClose} wide className="piano-sheet">
-      <h2>🎹 옥상 미니 피아노</h2>
-      <p className="sub">
-        키보드 <kbd>A</kbd>~<kbd>K</kbd> 흰 건반 · <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> 검은 건반 · <kbd>Z</kbd>/<kbd>X</kbd> 옥타브 내리기/올리기
-      </p>
-      <div className="pn-oct">
-        <button onClick={() => setOct((o) => Math.max(-1, o - 1))}>◀</button>
-        <span>옥타브 {oct > 0 ? `+${oct}` : oct}</span>
-        <button onClick={() => setOct((o) => Math.min(1, o + 1))}>▶</button>
-      </div>
-      <div className="pn-keys">
-        {WHITE.map((w) => (
-          <button key={w.k} className={'pn-w' + (down[w.k] ? ' down' : '')} onPointerDown={() => tap(w)}>
-            <span className="n">{w.n}</span>
-            <kbd>{w.l}</kbd>
-          </button>
-        ))}
-        {BLACK.map((b) => (
-          <button key={b.k} className={'pn-b' + (down[b.k] ? ' down' : '')} style={{ left: `calc(${(b.after + 1) * 12.5}% - 3.4%)` }} onPointerDown={() => tap(b)}>
-            <kbd>{b.l}</kbd>
-          </button>
-        ))}
-      </div>
-      <div className="pn-songs">
-        {SONGS.map((s) => (
-          <span key={s.t}>
-            🎵 <b>{s.t}</b> {s.keys}
-          </span>
         ))}
       </div>
     </Sheet>

@@ -2,18 +2,20 @@
 //
 // Firebase Realtime Database
 //   /presence/{id}.fl                      'rooftop' 이면 옥상에 있는 직원 (같은 층끼리만 보임)
-//   /presence/{id}.ra                      옥상 활동 { k: hammock|beanbag|swing|balloon }
+//   /presence/{id}.ra                      옥상 활동 { k: hammock|swing|balloon|pyeong|footbath|kart }
 //   /rooftop_garden/log/{id}                🌱 공용 텃밭 돌보기 기록 { k: water|sun|cheer, by, text?, at }
 //   /rooftop_board                          🖍️ 공용 낙서 칠판 { img: 'data:image/jpeg;base64,…', by, at }
 //   /rooftop_planes/{id}                    ✈️ 소원 종이비행기 { by, text(≤40), c(색 0~5), at }
 //   /rooftop_eye/{id}                       📐 도면 눈대중 테스트 기록 { by, score(0~100), r1, r2, r3, at }
-//   /rooftop_darts/{id}                     🎯 다트 기록 { by, score(0~180), at }
+//   (v22: 🎯 다트 · 🎰 슬롯 · 🎱 당구 · 🎹 피아노 · 🛋️ 빈백 · 🍖 BBQ 제거 — /rooftop_darts 옛 기록은 DB에 그대로 둠)
+//   🕹️ 아케이드 기록은 ./arcade/arcade.js 의 /arcade_best 참고
 import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
 import { sendGlobal } from '../chat'
 import { getSessionKey } from '../net'
 import { initSky } from './sky'
 import { initKart } from './Kart'
+import { initArcade } from './arcade/arcade'
 import { setNavFloor } from '../nav'
 import { seats } from '../layout'
 import { standSpotFor } from '../Player'
@@ -113,16 +115,13 @@ export async function launchPlane(text, c = 0) {
   return id
 }
 
-/* ───────── 🏆 기록 (📐 눈대중 · 🎯 다트) ───────── */
+/* ───────── 🏆 기록 (📐 눈대중) ───────── */
 const meName = () => {
   const me = useStore.getState().me
   return me ? `${me.name} ${me.title || ''}`.trim().slice(0, 20) : ''
 }
 export async function saveEyeScore(score, r) {
   await dbSet(`rooftop_eye/${newKey()}`, { by: meName(), score: Math.round(score * 10) / 10, r1: r[0], r2: r[1], r3: r[2], at: Date.now() })
-}
-export async function saveDartScore(score) {
-  await dbSet(`rooftop_darts/${newKey()}`, { by: meName(), score: score | 0, at: Date.now() })
 }
 // 사람별 최고 기록만 남겨 TOP N
 function ranking(v, max) {
@@ -137,17 +136,11 @@ function ranking(v, max) {
   return [...best.values()].sort((a, b) => b.score - a.score || a.at - b.at)
 }
 
-/* ───────── 🎰 잭팟 알림 (전체 채팅) ───────── */
-export async function announceJackpot() {
-  const me = useStore.getState().me
-  if (!me) return
-  await sendGlobal(`[🎰 ${me.name}님이 비밀 옥상에서 잭팟을 터뜨렸습니다!]`, getSessionKey())
-}
-
 let started = false
 export function initRooftop() {
   if (started) return
   started = true
+  initArcade() // 🕹️ v22 아케이드 기록
   initSky() // 🏗️ v19 하늘 마을
   initKart() // 🏎️ v19 스카이 카트 기록
   dbOn(
@@ -176,7 +169,6 @@ export function initRooftop() {
     { last: 40 }
   )
   dbOn('rooftop_eye', (v) => useStore.getState().set({ eyeRank: ranking(v, 100) }), { last: 300 })
-  dbOn('rooftop_darts', (v) => useStore.getState().set({ dartRank: ranking(v, 180) }), { last: 300 })
   dbOn('rooftop_board', (v) => {
     const ok = v && typeof v.img === 'string' && v.img.startsWith('data:image/')
     useStore.getState().set({ roofBoard: ok ? { img: v.img, by: s(v.by, 30), at: n0(v.at) } : null })
@@ -416,38 +408,4 @@ export const sfx = {
   click: () => tone(900, 0.05, 'sine', 0.08),
   whooshSoft: () => noise(0.7, 900, 0.6, 0.15),
   splash: () => (noise(0.5, 700, 0.5, 0.25), noise(0.3, 2500, 1, 0.08, 0.1)),
-}
-// 🍖 지글지글 (고기가 그릴에 있는 동안 계속)
-let sizzle = null
-export function setSizzle(level) {
-  try {
-    const c = ctx()
-    if (!sizzle) {
-      const len = 2
-      const buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate)
-      const d = buf.getChannelData(0)
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() < 0.02 ? (Math.random() * 2 - 1) : (Math.random() * 2 - 1) * 0.25
-      const src = c.createBufferSource()
-      src.buffer = buf
-      src.loop = true
-      const hp = c.createBiquadFilter()
-      hp.type = 'highpass'
-      hp.frequency.value = 2500
-      const g = c.createGain()
-      g.gain.value = 0
-      src.connect(hp).connect(g).connect(c.destination)
-      src.start()
-      sizzle = { src, g }
-    }
-    sizzle.g.gain.setTargetAtTime(Math.min(0.5, level * 0.12), c.currentTime, 0.15)
-    if (level <= 0) {
-      const z = sizzle
-      sizzle = null
-      setTimeout(() => {
-        try {
-          z.src.stop()
-        } catch {}
-      }, 600)
-    }
-  } catch {}
 }

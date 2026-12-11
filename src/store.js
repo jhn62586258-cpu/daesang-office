@@ -129,7 +129,7 @@ export const useStore = create((set, get) => ({
   reaction: null,
   // v12 · 🌿 비밀 옥상 정원
   floor: 'office', // 'office' | 'rooftop'
-  roofAct: null, // 옥상 활동 중: hammock | beanbag | swing | balloon
+  roofAct: null, // 옥상 활동 중: hammock | swing | balloon | pyeong | footbath | kart
   nearRoof: null, // 가까운 옥상 오브젝트
   zen: false, // 🌙 멍때리기 모드 (UI 숨김 + 하늘 카메라)
   transition: null, // 엘리베이터·미끄럼틀 화면 전환 { kind, label, key }
@@ -138,7 +138,8 @@ export const useStore = create((set, get) => ({
   planes: [], // ✈️ 소원 종이비행기 [{ id, by, text, c, at }]
   planeRead: null, // 읽고 있는 종이비행기 id
   eyeRank: [], // 📐 도면 눈대중 명예의 전당 [{ by, score, at }]
-  dartRank: [], // 🎯 다트 최고 기록
+  arcadeBest: {}, // 🕹️ v22 아케이드 기록 { board: [{ who, by, score, note, at }] (좋은 순) }
+  arcadeFx: null, // 🕹️ 3D 게임기 연출 { k, v, at }
   react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업
   sidebarOpen: (() => {
     try {

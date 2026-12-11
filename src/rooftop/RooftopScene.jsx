@@ -1,16 +1,17 @@
 // 🌿 비밀 옥상 정원 3D 장면 — '어른들의 루프탑 놀이터' (1층 Office.jsx와 분리)
 //
 //   밝은 오크 우드 데크 + 중앙 초록 잔디 · 디딤돌 · 스트링 라이트 · 난간 꽃화분
-//   힐링: 공용 반려 텃밭 · 해먹 · 평상 · 빈백 · 족욕탕 · BBQ 파티 존
-//   놀이: 하늘 그네 · 피아노 · 낙서 칠판 · 풍선 · 미끄럼틀 · 슬롯머신 · 다트 · 당구대 · 제도 테이블 · 종이비행기
+//   힐링: 공용 반려 텃밭 · 해먹 · 평상 · 족욕탕 · 피크닉 테이블
+//   놀이: 하늘 그네 · 낙서 칠판 · 풍선 · 미끄럼틀 · 제도 테이블 · 종이비행기
+//   🕹️ v22 아케이드(arcade/): 리듬 스타 · 두더지잡기 · 펀치 머신 · 옥상 낚시터 · 명예의 전당
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { W, D } from '../layout'
-import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, BBQ_DECK, PYEONG, FOOTBATH, PICNIC } from './layout'
+import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, PICNIC } from './layout'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
-import { drawDartboard } from './draw'
+import { ArcadeScene } from './arcade/ArcadeScene'
 import { SkyIsland, BuildCamera } from './SkyBuild'
 import { SkyTrack, KartStation, KartDriver } from './Kart'
 
@@ -405,7 +406,7 @@ function Ground() {
       {/* 🌿 잔디밭 (살짝 도톰한 화단 테두리) */}
       <Area r={GRASS} y={0.035} map={maps.grass} rough={1} edge="#a97c50" />
       <Area r={SPA_DECK} y={0.045} map={maps.spa} edge="#b9875a" />
-      <Area r={BBQ_DECK} y={0.04} map={maps.bbq} edge="#b9875a" />
+      <Area r={FISH_DECK} y={0.04} map={maps.bbq} edge="#b9875a" />
       <StepStones />
       <Lanterns />
     </group>
@@ -549,7 +550,7 @@ function Planters() {
     </group>
   )
 }
-// 난간 둘레 + BBQ 존 위로 늘어진 전구 줄 (낮에도 은은하게, 밤엔 환하게)
+// 난간 둘레 + 낚시터 데크 위로 늘어진 전구 줄 (낮에도 은은하게, 밤엔 환하게)
 function StringLights() {
   const timeMode = useStore((s) => s.timeMode)
   const zen = useStore((s) => s.zen)
@@ -572,7 +573,7 @@ function StringLights() {
     })
     line([0.35, H, 0.35], [0.35, H, D - 0.35], 0.35, 18)
     line([W - 0.35, H, 0.35], [W - 0.35, H, D - 0.35], 0.35, 18)
-    // BBQ 존 · 족욕 존 위 지그재그
+    // 낚시터 · 족욕 존 위 지그재그
     poles.push([20.3, 5.25])
     line([20.3, H, 5.25], [W - 0.35, H, D - 0.35], 0.45, 16)
     line([20.3, H, 5.25], [W - 0.35, H, 0.35 + 4.9], 0.35, 14)
@@ -892,7 +893,7 @@ function Garden() {
   )
 }
 
-/* ───────────────────── 🌳 나무 · 🪢 해먹 · 🛏️ 평상 · 빈백 ───────────────────── */
+/* ───────────────────── 🌳 나무 · 🪢 해먹 · 🛏️ 평상 ───────────────────── */
 function Tree({ x, z }) {
   return (
     <group position={[x, 0, z]}>
@@ -1017,21 +1018,6 @@ function Pyeongsang() {
       <mesh position={[0, 0.4, 0]} visible={false}>
         <boxGeometry args={[p.w, 0.8, p.d]} />
         <meshBasicMaterial />
-      </mesh>
-    </group>
-  )
-}
-function Beanbag({ id, color }) {
-  const s = ROOF_SPOTS[id]
-  return (
-    <group position={[s.x, 0.03, s.z]} onClick={approach(id)} {...ptr}>
-      <mesh position={[0, 0.26, 0]} scale={[1, 0.62, 1]} castShadow receiveShadow>
-        <sphereGeometry args={[0.44, 20, 14]} />
-        <meshStandardMaterial color={color} roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 0.45, -0.22]} scale={[0.9, 0.7, 0.5]} castShadow>
-        <sphereGeometry args={[0.4, 16, 12]} />
-        <meshStandardMaterial color={color} roughness={0.95} />
       </mesh>
     </group>
   )
@@ -1232,183 +1218,6 @@ function FootBath() {
   )
 }
 
-/* ───────────────────── 🍖 루프탑 BBQ 파티 존 ───────────────────── */
-function BBQZone() {
-  const g = ROOF_SPOTS.bbq
-  const grilling = useStore((s) => s.modal === 'bbq')
-  const meat = useRef()
-  const sign = useMemo(
-    () =>
-      tex(256, 320, (c) => {
-        c.fillStyle = '#2e3b33'
-        c.fillRect(0, 0, 256, 320)
-        c.strokeStyle = '#a66f3f'
-        c.lineWidth = 16
-        c.strokeRect(8, 8, 240, 304)
-        c.fillStyle = '#fff'
-        c.textAlign = 'center'
-        c.font = `900 44px ${FONT}`
-        c.fillText('루프탑', 128, 90)
-        c.fillStyle = '#ffd43b'
-        c.font = `900 60px ${FONT}`
-        c.fillText('BBQ', 128, 160)
-        c.fillStyle = '#fff'
-        c.font = `900 44px ${FONT}`
-        c.fillText('파티존', 128, 220)
-        c.font = `48px ${FONT}`
-        c.fillText('🍖', 128, 285)
-      }),
-    []
-  )
-  const parasol = useMemo(() => {
-    const geo = new THREE.ConeGeometry(1.25, 0.5, 8, 1, true)
-    return geo
-  }, [])
-  useFrame(({ clock }) => {
-    if (meat.current) meat.current.children.forEach((m, i) => (m.position.y = 0.92 + (grilling ? Math.abs(Math.sin(clock.elapsedTime * 7 + i)) * 0.015 : 0)))
-  })
-  const P = PICNIC
-  return (
-    <group>
-      {/* 피크닉 테이블 + 벤치 */}
-      <group position={[P.x, 0.04, P.z]} onClick={approach('bbq')} {...ptr}>
-        <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.4, 0.07, 1.0]} />
-          <meshStandardMaterial color="#c58b54" />
-        </mesh>
-        {[[-1.0, -0.35], [1.0, -0.35], [-1.0, 0.35], [1.0, 0.35]].map(([x, z]) => (
-          <mesh key={x + ',' + z} position={[x, 0.36, z]} castShadow>
-            <boxGeometry args={[0.08, 0.72, 0.08]} />
-            <meshStandardMaterial color="#8a5a32" />
-          </mesh>
-        ))}
-        {[-0.85, 0.85].map((z) => (
-          <group key={z}>
-            <mesh position={[0, 0.42, z]} castShadow receiveShadow>
-              <boxGeometry args={[2.4, 0.06, 0.34]} />
-              <meshStandardMaterial color="#b97e48" />
-            </mesh>
-            {[-1.0, 1.0].map((x) => (
-              <mesh key={x} position={[x, 0.2, z]}>
-                <boxGeometry args={[0.07, 0.4, 0.28]} />
-                <meshStandardMaterial color="#8a5a32" />
-              </mesh>
-            ))}
-          </group>
-        ))}
-        {/* 테이블 위 불판 + 음식 */}
-        <mesh position={[0, 0.79, 0]} castShadow>
-          <boxGeometry args={[0.8, 0.05, 0.5]} />
-          <meshStandardMaterial color="#343a40" metalness={0.6} roughness={0.4} />
-        </mesh>
-        <group ref={meat}>
-          {[[-0.25, -0.1], [0, 0.08], [0.22, -0.08], [-0.12, 0.12], [0.28, 0.12]].map(([x, z], i) => (
-            <mesh key={i} position={[x, 0.82, z]} rotation={[0, i, 0]} castShadow>
-              <boxGeometry args={[0.16, 0.025, 0.1]} />
-              <meshStandardMaterial color={i % 2 ? '#a5522c' : '#c4683b'} roughness={0.7} />
-            </mesh>
-          ))}
-        </group>
-        {[[-0.85, -0.25], [-0.75, 0.25], [0.8, 0.22], [0.9, -0.2]].map(([x, z], i) => (
-          <group key={i} position={[x, 0.76, z]}>
-            <mesh>
-              <cylinderGeometry args={[0.14, 0.12, 0.03, 16]} />
-              <meshStandardMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0, 0.04, 0]}>
-              <icosahedronGeometry args={[0.07, 0]} />
-              <meshStandardMaterial color={['#8ce99a', '#ffa94d', '#ff8787', '#ffe066'][i]} flatShading />
-            </mesh>
-          </group>
-        ))}
-        {[[-0.45, 0.35], [0.45, -0.38], [0.55, 0.38]].map(([x, z], i) => (
-          <mesh key={'b' + i} position={[x, 0.85, z]}>
-            <cylinderGeometry args={[0.05, 0.05, 0.16, 10]} />
-            <meshStandardMaterial color="#fcc419" transparent opacity={0.85} roughness={0.1} />
-          </mesh>
-        ))}
-        {/* 파라솔 */}
-        <mesh position={[0, 1.4, 0]}>
-          <cylinderGeometry args={[0.03, 0.03, 1.4]} />
-          <meshStandardMaterial color="#ced4da" metalness={0.5} />
-        </mesh>
-        <mesh geometry={parasol} position={[0, 2.25, 0]} castShadow>
-          <meshStandardMaterial color="#fff9f0" side={THREE.DoubleSide} roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 2.55, 0]}>
-          <sphereGeometry args={[0.05, 8, 6]} />
-          <meshStandardMaterial color="#ced4da" />
-        </mesh>
-      </group>
-      <Steam x={P.x} z={P.z} y={0.9} w={0.6} d={0.3} n={6} rise={0.9} size={0.35} color="#f1f3f5" strength={() => (useStore.getState().modal === 'bbq' ? 1 : 0.45)} />
-      {/* 케틀 그릴 */}
-      <group position={[g.x, 0.04, g.z]} onClick={approach('bbq')} {...ptr}>
-        <mesh position={[0, 0.78, 0]} castShadow>
-          <sphereGeometry args={[0.34, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-          <meshStandardMaterial color="#212529" metalness={0.4} roughness={0.35} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0, 0.78, 0]}>
-          <cylinderGeometry args={[0.33, 0.33, 0.01, 20]} />
-          <meshStandardMaterial color="#868e96" metalness={0.8} wireframe />
-        </mesh>
-        <mesh position={[0, 0.75, 0]}>
-          <cylinderGeometry args={[0.3, 0.3, 0.02, 20]} />
-          <meshStandardMaterial color="#ff6b2c" emissive="#ff4d00" emissiveIntensity={grilling ? 1.6 : 0.6} />
-        </mesh>
-        {/* 뚜껑 (뒤로 열림) */}
-        <mesh position={[0, 0.95, -0.34]} rotation={[-1.2, 0, 0]} castShadow>
-          <sphereGeometry args={[0.34, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#212529" metalness={0.4} roughness={0.35} side={THREE.DoubleSide} />
-        </mesh>
-        {[0, 2.1, 4.2].map((a) => (
-          <mesh key={a} position={[Math.cos(a) * 0.22, 0.32, Math.sin(a) * 0.22]} rotation={[Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15]}>
-            <cylinderGeometry args={[0.02, 0.02, 0.7]} />
-            <meshStandardMaterial color="#343a40" />
-          </mesh>
-        ))}
-        {[-0.18, 0.18].map((x) => (
-          <mesh key={'w' + x} position={[x * 1.3, 0.06, 0.2]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.06, 0.06, 0.04, 12]} />
-            <meshStandardMaterial color="#343a40" />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.6, 0]} visible={false}>
-          <boxGeometry args={[0.9, 1.2, 0.9]} />
-          <meshBasicMaterial />
-        </mesh>
-      </group>
-      <Steam x={g.x} z={g.z} y={0.85} w={0.3} d={0.3} n={8} rise={1.6} size={0.45} color="#dee2e6" strength={() => (useStore.getState().modal === 'bbq' ? 1.2 : 0.35)} />
-      {/* A형 입간판 */}
-      <group position={[27.2, 0.04, 8.3]} rotation={[0, -0.5, 0]}>
-        <mesh position={[0, 0.55, 0.1]} rotation={[-0.18, 0, 0]} castShadow>
-          <boxGeometry args={[0.6, 0.95, 0.04]} />
-          <meshStandardMaterial color="#8a5a32" />
-        </mesh>
-        <mesh position={[0, 0.56, 0.125]} rotation={[-0.18, 0, 0]}>
-          <planeGeometry args={[0.5, 0.82]} />
-          <meshStandardMaterial map={sign} />
-        </mesh>
-        <mesh position={[0, 0.55, -0.1]} rotation={[0.18, 0, 0]}>
-          <boxGeometry args={[0.6, 0.95, 0.04]} />
-          <meshStandardMaterial color="#8a5a32" />
-        </mesh>
-      </group>
-      {/* 꽃 화단 (BBQ 존 북쪽 경계) */}
-      <group position={[23.4, 0.04, 5.35]}>
-        <mesh position={[0, 0.18, 0]} castShadow>
-          <boxGeometry args={[3.6, 0.36, 0.3]} />
-          <meshStandardMaterial color="#c58b54" />
-        </mesh>
-        {Array.from({ length: 14 }, (_, i) => (
-          <mesh key={i} position={[-1.65 + i * 0.25, 0.42 + (i % 2) * 0.05, 0]}>
-            <icosahedronGeometry args={[0.12, 0]} />
-            <meshStandardMaterial color={i % 3 === 0 ? '#ff8fab' : i % 3 === 1 ? '#69a84f' : '#ffd8a8'} flatShading />
-          </mesh>
-        ))}
-      </group>
-    </group>
-  )
-}
 
 // v: 0 새싹 → 1 줄기 → 2 꽃봉오리 → 3 활짝 핀 꽃/열매 (소수점이면 자라는 중)
 function Plant({ v }) {
@@ -1472,6 +1281,76 @@ function Plant({ v }) {
   )
 }
 
+/* ───────────────────── 🧺 피크닉 테이블 (v22: 옛 BBQ 존 → 낚시터 옆 쉼터) ───────────────────── */
+function PicnicTable() {
+  const parasol = useMemo(() => new THREE.ConeGeometry(1.25, 0.5, 8, 1, true), [])
+  const P = PICNIC
+  return (
+    <group>
+      <group position={[P.x, 0.04, P.z]}>
+        <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.4, 0.07, 1.0]} />
+          <meshStandardMaterial color="#c58b54" />
+        </mesh>
+        {[[-1.0, -0.35], [1.0, -0.35], [-1.0, 0.35], [1.0, 0.35]].map(([x, z]) => (
+          <mesh key={x + ',' + z} position={[x, 0.36, z]} castShadow>
+            <boxGeometry args={[0.08, 0.72, 0.08]} />
+            <meshStandardMaterial color="#8a5a32" />
+          </mesh>
+        ))}
+        {[-0.85, 0.85].map((z) => (
+          <group key={z}>
+            <mesh position={[0, 0.42, z]} castShadow receiveShadow>
+              <boxGeometry args={[2.4, 0.06, 0.34]} />
+              <meshStandardMaterial color="#b97e48" />
+            </mesh>
+            {[-1.0, 1.0].map((x) => (
+              <mesh key={x} position={[x, 0.2, z]}>
+                <boxGeometry args={[0.07, 0.4, 0.28]} />
+                <meshStandardMaterial color="#8a5a32" />
+              </mesh>
+            ))}
+          </group>
+        ))}
+        {[[-0.45, 0.2], [0.45, -0.22], [0.6, 0.25]].map(([x, z], i) => (
+          <mesh key={'b' + i} position={[x, 0.84, z]}>
+            <cylinderGeometry args={[0.05, 0.05, 0.16, 10]} />
+            <meshStandardMaterial color={['#74c0fc', '#ffd43b', '#ff8787'][i]} transparent opacity={0.85} roughness={0.1} />
+          </mesh>
+        ))}
+        <mesh position={[-0.1, 0.78, -0.05]}>
+          <cylinderGeometry args={[0.18, 0.14, 0.06, 16]} />
+          <meshStandardMaterial color="#fff4e6" />
+        </mesh>
+        <mesh position={[0, 1.4, 0]}>
+          <cylinderGeometry args={[0.03, 0.03, 1.4]} />
+          <meshStandardMaterial color="#ced4da" metalness={0.5} />
+        </mesh>
+        <mesh geometry={parasol} position={[0, 2.25, 0]} castShadow>
+          <meshStandardMaterial color="#e7f5ff" side={THREE.DoubleSide} roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 2.55, 0]}>
+          <sphereGeometry args={[0.05, 8, 6]} />
+          <meshStandardMaterial color="#ced4da" />
+        </mesh>
+      </group>
+      {/* 꽃 화단 (낚시터 데크 북쪽 경계) */}
+      <group position={[23.4, 0.04, 5.35]}>
+        <mesh position={[0, 0.18, 0]} castShadow>
+          <boxGeometry args={[3.6, 0.36, 0.3]} />
+          <meshStandardMaterial color="#c58b54" />
+        </mesh>
+        {Array.from({ length: 14 }, (_, i) => (
+          <mesh key={i} position={[-1.65 + i * 0.25, 0.42 + (i % 2) * 0.05, 0]}>
+            <icosahedronGeometry args={[0.12, 0]} />
+            <meshStandardMaterial color={i % 3 === 0 ? '#ff8fab' : i % 3 === 1 ? '#69a84f' : '#ffd8a8'} flatShading />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
 /* ───────────────────── 🪁 하늘 그네 ───────────────────── */
 function Swing() {
   const seat = useRef()
@@ -1522,56 +1401,6 @@ function Swing() {
   )
 }
 
-/* ───────────────────── 🎹 업라이트 피아노 ───────────────────── */
-function Piano() {
-  const s = ROOF_SPOTS.piano
-  return (
-    <group position={[s.x, 0, s.z]} onClick={approach('piano')} {...ptr}>
-      <mesh position={[0, 0.65, -0.05]} castShadow receiveShadow>
-        <boxGeometry args={[1.4, 1.3, 0.48]} />
-        <meshStandardMaterial color="#6b4228" roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.76, 0.3]} castShadow>
-        <boxGeometry args={[1.36, 0.08, 0.32]} />
-        <meshStandardMaterial color="#6b4228" roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 0.81, 0.33]}>
-        <boxGeometry args={[1.22, 0.02, 0.2]} />
-        <meshStandardMaterial color="#f8f9fa" />
-      </mesh>
-      {[0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map((i) => (
-        <mesh key={i} position={[-0.56 + i * 0.086, 0.83, 0.28]}>
-          <boxGeometry args={[0.045, 0.025, 0.11]} />
-          <meshStandardMaterial color="#111" />
-        </mesh>
-      ))}
-      {/* 악보 */}
-      <mesh position={[0, 1.05, 0.2]} rotation={[-0.25, 0, 0]}>
-        <planeGeometry args={[0.42, 0.28]} />
-        <meshStandardMaterial color="#fffdf5" />
-      </mesh>
-      <mesh position={[0, 0.25, 0.85]} castShadow>
-        <boxGeometry args={[0.8, 0.08, 0.34]} />
-        <meshStandardMaterial color="#5a3720" />
-      </mesh>
-      {[[-0.34, 0.75], [0.34, 0.75], [-0.34, 0.95], [0.34, 0.95]].map(([x, z]) => (
-        <mesh key={x + ',' + z} position={[x, 0.11, z]}>
-          <boxGeometry args={[0.05, 0.22, 0.05]} />
-          <meshStandardMaterial color="#5a3720" />
-        </mesh>
-      ))}
-      {/* 위 화분 · 랜턴 */}
-      <mesh position={[-0.45, 1.42, -0.05]}>
-        <icosahedronGeometry args={[0.14, 0]} />
-        <meshStandardMaterial color="#69a84f" flatShading />
-      </mesh>
-      <mesh position={[0.45, 1.4, -0.05]}>
-        <boxGeometry args={[0.12, 0.16, 0.12]} />
-        <meshStandardMaterial color="#fff3c4" emissive="#ffb84d" emissiveIntensity={0.9} />
-      </mesh>
-    </group>
-  )
-}
 
 /* ───────────────────── 🖍️ 공용 낙서 칠판 ───────────────────── */
 function Chalkboard() {
@@ -1655,204 +1484,8 @@ function Chalkboard() {
   )
 }
 
-/* ───────────────────── 🎰 럭키 과일 슬롯머신 ───────────────────── */
-function SlotMachine() {
-  const s = ROOF_SPOTS.slot
-  const spinning = useStore((st) => st.modal === 'slot')
-  const lever = useRef()
-  const lights = useRef()
-  const face = useMemo(
-    () =>
-      tex(256, 128, (g) => {
-        g.fillStyle = '#fff'
-        g.fillRect(0, 0, 256, 128)
-        g.font = `64px ${FONT}`
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        ;['🍒', '💎', '🍋'].forEach((e, i) => {
-          g.fillStyle = i % 2 ? '#f1f3f5' : '#fff'
-          g.fillRect(i * 85 + 3, 4, 80, 120)
-          g.fillText(e, i * 85 + 43, 66)
-        })
-      }),
-    []
-  )
-  const top = useMemo(
-    () =>
-      tex(256, 96, (g) => {
-        g.fillStyle = '#e03131'
-        g.fillRect(0, 0, 256, 96)
-        g.fillStyle = '#ffe066'
-        g.font = `900 64px ${FONT}`
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText('SLOT', 128, 52)
-      }),
-    []
-  )
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    if (lever.current) lever.current.rotation.x = spinning ? Math.max(0, Math.sin(t * 5)) * 0.9 : 0
-    if (lights.current) lights.current.children.forEach((m, i) => (m.material.emissiveIntensity = 0.6 + (Math.sin(t * 6 + i * 1.3) > 0 ? 1.4 : 0)))
-  })
-  return (
-    <group position={[s.x, 0, s.z]} onClick={approach('slot')} {...ptr}>
-      <mesh position={[0, 0.45, 0]} castShadow>
-        <boxGeometry args={[0.85, 0.9, 0.6]} />
-        <meshStandardMaterial color="#7048e8" roughness={0.45} />
-      </mesh>
-      <mesh position={[0, 1.15, -0.04]} castShadow>
-        <boxGeometry args={[0.85, 0.55, 0.5]} />
-        <meshStandardMaterial color="#9775fa" roughness={0.45} />
-      </mesh>
-      <mesh position={[0, 1.15, 0.215]}>
-        <planeGeometry args={[0.66, 0.33]} />
-        <meshStandardMaterial map={face} emissive="#ffffff" emissiveMap={face} emissiveIntensity={0.25} />
-      </mesh>
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <boxGeometry args={[0.9, 0.32, 0.45]} />
-        <meshStandardMaterial color="#e03131" />
-      </mesh>
-      <mesh position={[0, 1.6, 0.23]}>
-        <planeGeometry args={[0.8, 0.28]} />
-        <meshStandardMaterial map={top} emissive="#ffffff" emissiveMap={top} emissiveIntensity={0.35} />
-      </mesh>
-      {/* 반짝이 전구 */}
-      <group ref={lights}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <mesh key={i} position={[-0.36 + i * 0.144, 1.8, 0.2]}>
-            <sphereGeometry args={[0.035, 8, 6]} />
-            <meshStandardMaterial color="#fff3bf" emissive="#ffd43b" emissiveIntensity={1} />
-          </mesh>
-        ))}
-      </group>
-      <mesh position={[0, 0.82, 0.35]} castShadow>
-        <boxGeometry args={[0.7, 0.06, 0.2]} />
-        <meshStandardMaterial color="#5f3dc4" />
-      </mesh>
-      {/* 레버 */}
-      <group ref={lever} position={[0.47, 1.0, 0]}>
-        <mesh position={[0.04, 0.25, 0]}>
-          <cylinderGeometry args={[0.02, 0.02, 0.5]} />
-          <meshStandardMaterial color="#ced4da" metalness={0.8} roughness={0.2} />
-        </mesh>
-        <mesh position={[0.04, 0.52, 0]}>
-          <sphereGeometry args={[0.07, 12, 10]} />
-          <meshStandardMaterial color="#fa5252" />
-        </mesh>
-      </group>
-    </group>
-  )
-}
 
-/* ───────────────────── 🎯 벽면 다트판 ───────────────────── */
-function DartWall() {
-  const s = ROOF_SPOTS.dart
-  const face = useMemo(
-    () =>
-      tex(512, 512, (g) => {
-        g.fillStyle = '#c58b54'
-        g.fillRect(0, 0, 512, 512)
-        drawDartboard(g, 256, 256, 200)
-      }),
-    []
-  )
-  return (
-    <group position={[s.x, 0, s.z + 0.08]} onClick={approach('dart')} {...ptr}>
-      {/* 나무 판자 벽 */}
-      {Array.from({ length: 6 }, (_, i) => (
-        <mesh key={i} position={[-0.75 + i * 0.3, 1.0, 0]} castShadow>
-          <boxGeometry args={[0.28, 2.0, 0.1]} />
-          <meshStandardMaterial color={i % 2 ? '#c58b54' : '#b97e48'} />
-        </mesh>
-      ))}
-      <mesh position={[-0.25, 1.35, 0.07]}>
-        <circleGeometry args={[0.36, 40]} />
-        <meshStandardMaterial map={face} />
-      </mesh>
-      {/* 꽂힌 다트 3개 */}
-      {[[-0.22, 1.37], [-0.32, 1.28], [-0.14, 1.45]].map(([x, y], i) => (
-        <group key={i} position={[x, y, 0.13]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.008, 0.012, 0.12]} />
-            <meshStandardMaterial color="#adb5bd" metalness={0.8} />
-          </mesh>
-          <mesh position={[0, -0.08, 0]}>
-            <coneGeometry args={[0.025, 0.05, 3]} />
-            <meshStandardMaterial color={['#fa5252', '#4dabf7', '#ffd43b'][i]} />
-          </mesh>
-        </group>
-      ))}
-      {/* 점수판 + 다트 꽂이 */}
-      <mesh position={[0.5, 1.4, 0.07]}>
-        <planeGeometry args={[0.38, 0.5]} />
-        <meshStandardMaterial color="#2f4f3e" />
-      </mesh>
-      <mesh position={[0.5, 0.95, 0.12]}>
-        <boxGeometry args={[0.35, 0.06, 0.12]} />
-        <meshStandardMaterial color="#8a5a32" />
-      </mesh>
-      {/* 던지는 선 */}
-      <mesh position={[0, 0.012, 1.55]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.0, 0.05]} />
-        <meshStandardMaterial color="#fa5252" />
-      </mesh>
-    </group>
-  )
-}
 
-/* ───────────────────── 🎱 미니 당구대 ───────────────────── */
-function PoolTable() {
-  const s = ROOF_SPOTS.pool
-  const balls = useMemo(() => {
-    const out = []
-    const cols = ['#ffd43b', '#4263eb', '#fa5252', '#7048e8', '#fd7e14', '#2f9e44', '#862e9c', '#212529', '#fcc419', '#1c7ed6']
-    let k = 0
-    for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) out.push({ x: 0.45 + r * 0.075, z: (c - r / 2) * 0.085, c: cols[k++ % cols.length] })
-    return out
-  }, [])
-  return (
-    <group position={[s.x, 0, s.z]} onClick={approach('pool')} {...ptr}>
-      <mesh position={[0, 0.66, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.2, 0.12, 1.2]} />
-        <meshStandardMaterial color="#8a4b25" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.725, 0]} receiveShadow>
-        <boxGeometry args={[1.95, 0.02, 0.95]} />
-        <meshStandardMaterial color="#2b8a3e" roughness={1} />
-      </mesh>
-      {[[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]].map(([a, b]) => (
-        <mesh key={a + ',' + b} position={[a * 0.97, 0.73, b * 0.47]}>
-          <cylinderGeometry args={[0.055, 0.055, 0.02, 12]} />
-          <meshStandardMaterial color="#111" />
-        </mesh>
-      ))}
-      {[[-0.9, -0.45], [0.9, -0.45], [-0.9, 0.45], [0.9, 0.45]].map(([x, z]) => (
-        <mesh key={x + ',' + z} position={[x, 0.3, z]} castShadow>
-          <boxGeometry args={[0.14, 0.6, 0.14]} />
-          <meshStandardMaterial color="#6b3a1c" />
-        </mesh>
-      ))}
-      {balls.map((b, i) => (
-        <mesh key={i} position={[b.x, 0.765, b.z]} castShadow>
-          <sphereGeometry args={[0.038, 12, 10]} />
-          <meshStandardMaterial color={b.c} roughness={0.2} />
-        </mesh>
-      ))}
-      <mesh position={[-0.5, 0.765, 0]} castShadow>
-        <sphereGeometry args={[0.038, 12, 10]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.2} />
-      </mesh>
-      {/* 큐대 2개 */}
-      {[[-0.2, 0.08, 0.05], [0.1, -0.1, -0.06]].map(([x, z, r], i) => (
-        <mesh key={i} position={[x, 0.79, z]} rotation={[0, 0.15 + r, Math.PI / 2]}>
-          <cylinderGeometry args={[0.008, 0.014, 1.4]} />
-          <meshStandardMaterial color={i ? '#e9c46a' : '#d4a373'} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
 
 /* ───────────────────── 📐 야외 제도 테이블 ───────────────────── */
 function DraftingTable() {
@@ -2129,7 +1762,7 @@ function BalloonPost() {
 function Decor() {
   return (
     <group>
-      {[[5.7, 1.05, 1.1, '#ffffff', '#5c9e46'], [6.9, 5.2, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
+      {[[8.85, 3.5, 1.0, '#ffffff', '#5c9e46'], [6.9, 5.2, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
         <group key={i} position={[x, 0, z]}>
           <mesh position={[0, 0.3, 0]} castShadow>
             <cylinderGeometry args={[0.38 * s, 0.3 * s, 0.6, 16]} />
@@ -2253,17 +1886,12 @@ export default function RooftopScene() {
       ))}
       <Hammock />
       <Pyeongsang />
-      <Beanbag id="beanbagA" color="#ffd43b" />
-      <Beanbag id="beanbagB" color="#74a9ff" />
-      <Beanbag id="beanbagC" color="#ff8fab" />
       <FootBath />
-      <BBQZone />
+      <PicnicTable />
       <Swing />
-      <Piano />
       <Chalkboard />
-      <SlotMachine />
-      <DartWall />
-      <PoolTable />
+      {/* 🕹️ v22 아케이드: 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터 */}
+      <ArcadeScene approach={approach} ptr={ptr} />
       <DraftingTable />
       <PlaneBox />
       <PaperPlanes />
