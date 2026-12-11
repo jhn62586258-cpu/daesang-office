@@ -22,9 +22,11 @@ const BOARDS = {
   mole: { e: '🔨', l: '두더지잡기', sub: '30초', unit: '점', spot: 'mole' },
   fish: { e: '🎣', l: '옥상 낚시터', sub: '대물', unit: 'cm', spot: 'fish', fmt: (v) => v.toFixed(1) },
 }
+// 🎵 리듬 스타 곡 이름 (rhythm.js의 SONGS와 같은 id)
+export const RHYTHM_TITLES = { rooftop: '옥상 위의 산책', deadline: '마감 5분 전', booster: '스카이 부스터' }
 export function boardInfo(board) {
   if (BOARDS[board]) return BOARDS[board]
-  if (board.startsWith('rhythm_')) return { e: '🎵', l: '리듬 스타', sub: board.slice(7), unit: '점', spot: 'rhythm' }
+  if (board.startsWith('rhythm_')) return { e: '🎵', l: '리듬 스타', sub: RHYTHM_TITLES[board.slice(7)] || board.slice(7), unit: '점', spot: 'rhythm' }
   return { e: '🏆', l: board, unit: '점' }
 }
 export const fmtScore = (board, v) => {
@@ -64,7 +66,7 @@ export function myBest(board) {
 
 /* ───────── 기록 저장 + TOP 3 진입 시 채팅 공유 ─────────
    반환 { isBest, prev, rank(전체 중 내 순위), first(새 1위인지) } */
-export async function submitScore(board, score, note = '') {
+export async function submitScore(board, score, note = '', { silent = false } = {}) {
   const m = meInfo()
   if (!m || !(score >= 0)) return { isBest: false, rank: 0 }
   const list = useStore.getState().arcadeBest[board] || []
@@ -77,10 +79,10 @@ export async function submitScore(board, score, note = '') {
   const rank = rankOf(score)
   const oldFirst = list[0]
   const first = rank === 1 && (!oldFirst || oldFirst.who !== m.who)
-  if (rank <= 3) {
+  if (rank <= 3 && !silent) {
     const b = boardInfo(board)
-    const name = `${b.e} ${b.l}${b.sub && !board.startsWith('rhythm_') ? `(${b.sub})` : ''}`
-    const tail = first ? `${MEDALS[0]} 새로운 1위 등극!` : `${MEDALS[rank - 1]} ${rank}위`
+    const name = `${b.e} ${b.l}${b.sub ? `(${b.sub})` : ''}`
+    const tail = first ? `${MEDALS[0]} 새로운 1위 등극!` : rank === 1 ? `${MEDALS[0]} 1위 기록 경신!` : `${MEDALS[rank - 1]} ${rank}위`
     sendGlobal(`[🕹️ ${name}] ${m.by} ${fmtScore(board, score)} — ${tail}`, getSessionKey()).catch(() => {})
   }
   return { isBest: true, prev, rank, first }

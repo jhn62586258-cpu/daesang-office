@@ -1335,13 +1335,13 @@ function PicnicTable() {
         </mesh>
       </group>
       {/* 꽃 화단 (낚시터 데크 북쪽 경계) */}
-      <group position={[23.4, 0.04, 5.35]}>
+      <group position={[21.6, 0.04, 5.35]}>
         <mesh position={[0, 0.18, 0]} castShadow>
-          <boxGeometry args={[3.6, 0.36, 0.3]} />
+          <boxGeometry args={[2.4, 0.36, 0.3]} />
           <meshStandardMaterial color="#c58b54" />
         </mesh>
-        {Array.from({ length: 14 }, (_, i) => (
-          <mesh key={i} position={[-1.65 + i * 0.25, 0.42 + (i % 2) * 0.05, 0]}>
+        {Array.from({ length: 9 }, (_, i) => (
+          <mesh key={i} position={[-1.0 + i * 0.25, 0.42 + (i % 2) * 0.05, 0]}>
             <icosahedronGeometry args={[0.12, 0]} />
             <meshStandardMaterial color={i % 3 === 0 ? '#ff8fab' : i % 3 === 1 ? '#69a84f' : '#ffd8a8'} flatShading />
           </mesh>

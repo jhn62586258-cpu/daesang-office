@@ -726,6 +726,49 @@
           }
         }
       }
+    },
+    "fish_dex": {
+      ".read": "auth != null",
+      "$who": {
+        "$fish": {
+          ".write": "auth != null && newData.exists()",
+          ".validate": "$who.length <= 20 && $fish.matches(/^[a-z]{1,20}$/) && newData.hasChildren(['n','best','at'])",
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() < 1000000"
+          },
+          "best": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "fish_bottles": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['by','text','at'])",
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

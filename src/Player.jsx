@@ -501,6 +501,24 @@ export function Player() {
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
       group.current.rotation.set(p.riding && p.y > 0.02 ? -0.18 * Math.sign(p.vy || 1) : lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
+    // 🕹️ v23 아케이드 포즈: 🎵 리듬 게임 중엔 게임기를 보고 박자에 맞춰 들썩 · 🎣 낚시 중엔 연못 쪽을 바라봄
+    const ap = live.arcade
+    if (ap && group.current && !ak && !p.sitting) {
+      if (performance.now() > ap.until) live.arcade = null
+      else {
+        idle.current = 0
+        p.rot = dampAngle(p.rot, ap.rot, 8, dt)
+        if (ap.kind === 'dance') {
+          const beats = Math.max(0, ((performance.now() - ap.t0) / 60000) * ap.bpm)
+          const ph = beats % 1
+          const pw = ap.power || 0
+          group.current.position.y = p.y + Math.exp(-ph * 7) * (0.05 + pw * 0.09)
+          group.current.rotation.z = Math.sin(beats * Math.PI) * (0.05 + pw * 0.12)
+        } else if (ap.kind === 'fish') {
+          group.current.rotation.x = ap.lean || 0
+        }
+      }
+    }
     strollerAnim.current.moving = p.moving
 
     // 주변 상호작용 판정

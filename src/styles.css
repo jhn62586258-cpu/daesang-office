@@ -2143,11 +2143,12 @@ body.roof-build .sidebar, body.roof-build .sb-tab, body.roof-build .jump-btn, bo
 .mg-over.result .msg { font-weight: 800; color: #e8590c; }
 
 /* 🏆 명예의 전당 */
-.sheet.fame-sheet { max-width: 980px; width: calc(100vw - 32px); background: linear-gradient(180deg, #181530, #0d0b1f); color: #fff; }
+.sheet.fame-sheet { max-width: 1080px; width: calc(100vw - 32px); background: linear-gradient(180deg, #181530, #0d0b1f); color: #fff; }
 .fame-sheet h2 { color: #ffd43b; }
 .fame-sheet .dim { color: #a9a3c9; }
-.fame-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
-@media (max-width: 760px) { .fame-grid { grid-template-columns: 1fr 1fr; } }
+.fame-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 900px) { .fame-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 680px) { .fame-grid { grid-template-columns: 1fr 1fr; } }
 .fame-card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
 .fame-card.soon { opacity: .75; }
 .fame-h { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
@@ -2164,3 +2165,103 @@ body.roof-build .sidebar, body.roof-build .sb-tab, body.roof-build .jump-btn, bo
 .sheet.ag-soon { text-align: center; }
 .ag-soon .big { font-size: 56px; }
 .ag-soon ul { text-align: left; display: inline-block; margin: 6px auto 0; font-size: 13.5px; line-height: 1.7; }
+
+/* ═════════ 🎵 v23 리듬 스타 ═════════ */
+.sheet.rg-sheet { max-width: 760px; }
+.rg-songs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 640px) { .rg-songs { grid-template-columns: 1fr; } }
+.rg-song { text-align: left; border: 2px solid #ece5d9; background: #fff; border-radius: 14px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; }
+.rg-song b { font-size: 15.5px; }
+.rg-song .dim { font-size: 12px; color: #8a8174; }
+.rg-song .rec { font-size: 11.5px; color: #6d655a; font-weight: 700; }
+.rg-song.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); background: color-mix(in srgb, var(--c) 7%, #fff); }
+.rg-opts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
+.rg-opts > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rg-opts .lbl { width: 52px; font-size: 12.5px; font-weight: 800; color: #7b7366; }
+.rg-opts button { border: 1px solid #e2dacd; background: #fff; border-radius: 10px; padding: 7px 14px; font-weight: 800; font-size: 13.5px; cursor: pointer; color: #4b4740; }
+.rg-opts button em { font-style: normal; font-weight: 600; font-size: 11px; color: #a59d90; margin-left: 4px; }
+.rg-opts button.on { background: var(--c, #2b2a28); border-color: var(--c, #2b2a28); color: #fff; }
+.rg-opts button.on em { color: rgba(255,255,255,.8); }
+.rg-help { font-size: 12.5px; color: #8a8174; line-height: 1.6; }
+.rg-play { display: flex; gap: 16px; align-items: flex-start; justify-content: center; }
+.rg-cv { width: 400px; max-width: 100%; height: auto; border-radius: 14px; touch-action: none; box-shadow: 0 10px 30px rgba(43,29,80,.35); }
+.rg-side { display: flex; flex-direction: column; gap: 8px; min-width: 150px; }
+.rg-side .t { font-weight: 900; font-size: 17px; }
+.rg-side .keys { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.rg-side .keys b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #2b2a28; color: #fff; }
+.rg-side .keys span { font-size: 11.5px; color: #8a8174; width: 100%; }
+@media (max-width: 640px) { .rg-play { flex-direction: column; align-items: center; } }
+.rg-result { position: relative; text-align: center; padding: 8px 0 0; overflow: hidden; }
+.rg-result .rk { font: 900 88px/1 Impact, sans-serif; background: linear-gradient(180deg, #ffd43b, #f76707); -webkit-background-clip: text; color: transparent; }
+.rg-result .rk.r-Sp, .rg-result .rk.r-S { background: linear-gradient(180deg, #fff3bf, #fab005, #e64980); -webkit-background-clip: text; }
+.rg-result .rk.r-C, .rg-result .rk.r-D { background: linear-gradient(180deg, #ced4da, #868e96); -webkit-background-clip: text; }
+.rg-result .sc { font-size: 32px; font-weight: 900; margin-top: 4px; }
+.rg-result .sub { color: #6d655a; font-weight: 700; }
+.rg-result .fc { color: #e8590c; margin-left: 6px; }
+.rg-result .cnts { display: flex; justify-content: center; gap: 14px; margin: 10px 0 4px; font-weight: 900; font-size: 13px; background: #1d1240; border-radius: 12px; padding: 10px; flex-wrap: wrap; }
+.rg-result .cnts b { color: #fff; margin-left: 3px; }
+.rg-result .dim { color: #8a8174; font-size: 13px; }
+.rg-result .msg { font-weight: 800; color: #e8590c; margin: 8px 0; }
+
+/* ═════════ 🎣 v23 옥상 낚시터 ═════════ */
+.sheet.fg-sheet { max-width: 720px; }
+.fg-stage { position: relative; border-radius: 14px; overflow: hidden; cursor: pointer; user-select: none; touch-action: none; }
+.fg-cv { display: block; width: 100%; height: auto; }
+.fg-stage.ph-bite { box-shadow: 0 0 0 4px #f03e3e; animation: fgBite .25s infinite alternate; }
+@keyframes fgBite { to { box-shadow: 0 0 0 4px #ffd43b; } }
+.fg-power { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 22px; border-radius: 11px; background: rgba(0,0,0,.25); border: 2px solid #fff; overflow: hidden; display: flex; align-items: flex-end; }
+.fg-power i { display: block; width: 100%; background: linear-gradient(0deg, #51cf66, #fcc419, #f03e3e); }
+.fg-power span { position: absolute; left: 30px; bottom: 0; color: #fff; font-weight: 900; text-shadow: 0 1px 3px #000; }
+.fg-reel { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: 70%; background: rgba(0,0,0,.45); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.fg-reel .row { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 12px; font-weight: 800; }
+.fg-reel .bar { flex: 1; height: 12px; border-radius: 6px; background: rgba(255,255,255,.2); overflow: hidden; position: relative; }
+.fg-reel .bar.tension::after { content: ''; position: absolute; left: 80%; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(240,62,62,.45) 0 4px, transparent 4px 8px); }
+.fg-reel .bar i { display: block; height: 100%; transition: width .05s; }
+.fg-reel .bar.prog i { background: linear-gradient(90deg, #4dabf7, #74c0fc); }
+.fg-msg { text-align: center; font-weight: 800; font-size: 13.5px; color: #4b4740; margin: 8px 0 0; min-height: 20px; }
+.fg-card { position: absolute; inset: 14px 90px; background: rgba(255,255,255,.95); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; cursor: default; overflow: hidden; padding: 10px; }
+.fg-card .big { font-size: 56px; line-height: 1; }
+.fg-card b { font-size: 18px; }
+.fg-card .stars { color: #fab005; font-size: 13px; margin-left: 6px; letter-spacing: -1px; }
+.fg-card .size { font: 900 38px/1 Impact, sans-serif; color: #1c7ed6; }
+.fg-card .msg { font-weight: 800; color: #e8590c; font-size: 13px; }
+.fg-card .dim { color: #8a8174; font-size: 12.5px; }
+.fg-card.gold { background: radial-gradient(circle, #fff9db, #ffe066); box-shadow: inset 0 0 40px #fab005; }
+.fg-card.gold .size { color: #e67700; }
+.fg-card.bottle { inset: 10px 40px; }
+.fg-card .paper { background: #fff9e6; border: 1px dashed #d9b36c; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #5c3d0c; max-width: 90%; }
+.fg-card .paper em { display: block; font-style: normal; font-size: 11.5px; color: #a07a3c; margin-top: 4px; }
+.fg-card .write { display: flex; gap: 6px; width: 90%; }
+.fg-card .write input { flex: 1; border: 1px solid #e2dacd; border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13px; }
+.fg-legend { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #6d655a; background: #f1f8fc; border: 1px solid #d6ebf5; border-radius: 12px; padding: 8px 12px; }
+.fg-legend b { font-size: 12px; color: #1c6e8c; }
+.fg-dex { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+@media (max-width: 640px) { .fg-dex { grid-template-columns: repeat(3, 1fr); } }
+.fg-dex .cell { border: 1px dashed #d6ccbc; border-radius: 12px; padding: 10px 6px; text-align: center; background: #faf8f4; display: flex; flex-direction: column; gap: 3px; }
+.fg-dex .cell .e { font-size: 34px; filter: grayscale(1) opacity(.4); }
+.fg-dex .cell b { font-size: 13px; }
+.fg-dex .cell span { font-size: 11px; color: #8a8174; }
+.fg-dex .cell.got { border-style: solid; background: #fff; }
+.fg-dex .cell.got .e { filter: none; }
+.fg-dex .cell.gold.got { background: radial-gradient(circle, #fff9db, #ffec99); border-color: #fab005; }
+/* 🎵🎣 플레이 중엔 3D 옥상(게임기 조명 · 들썩이는 아바타 · 연못 찌)이 보이도록 배경을 흐리게 하지 않고 창을 오른쪽에 */
+.modal-bg.soft:has(> .sheet.rg-sheet), .modal-bg.soft:has(> .sheet.fg-sheet) { background: rgba(30,28,25,.12); backdrop-filter: none; place-items: center end; padding-right: 28px; }
+/* 낚시터는 연못이 캐릭터 오른쪽(동쪽)이라 창을 왼쪽에 */
+.modal-bg.soft:has(> .sheet.fg-sheet) { place-items: center start; padding-left: 28px; padding-right: 16px; }
+@media (max-width: 900px) { .modal-bg.soft:has(> .sheet.rg-sheet), .modal-bg.soft:has(> .sheet.fg-sheet) { place-items: center; padding-right: 16px; } }
+/* 플레이 중엔 창을 좁혀서 가운데 아바타 · 게임기가 보이게 */
+.sheet.rg-sheet:has(.rg-play) { max-width: 460px; padding: 16px 18px 14px; }
+.rg-sheet:has(.rg-play) h2 { display: none; }
+.rg-play { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+.rg-play .rg-cv { width: 100%; max-height: calc(100vh - 170px); object-fit: contain; }
+.rg-side { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; padding-right: 36px; }
+.rg-side .t { font-size: 15px; }
+.rg-side .keys span { display: none; }
+.rg-side .keys b { width: 24px; height: 24px; font-size: 12px; }
+.rg-side .ghost { margin-left: auto; padding: 6px 10px; font-size: 12px; }
+.sheet.fg-sheet { max-width: 560px; }
+.fg-card { inset: 10px 40px; }
+.fg-card.bottle { inset: 6px 14px; }
+.fg-card.bottle { gap: 4px; padding: 6px 10px; }
+.fg-card.bottle .big { font-size: 38px; }
+.fg-card.bottle b { font-size: 16px; }

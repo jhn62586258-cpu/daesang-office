@@ -1,12 +1,15 @@
 // 🕹️ v22 옥상 아케이드 — 화면(UI)
 //   도착 처리 · 하단 버튼 문구 · 게임 팝업 · 🏆 명예의 전당 · 공용 작은 부품(TOP3 · 팡파르 · 타격 이펙트)
 import { useEffect, useMemo } from 'react'
-import { useStore } from '../../store'
+import { useStore, live } from '../../store'
+import { ROOF_SPOTS } from '../layout'
 import { Sheet } from '../../UI'
 import { fmtMs } from '../Kart'
-import { initArcade, boardInfo, fmtScore, MEDALS } from './arcade'
+import { initArcade, fmtScore, MEDALS, RHYTHM_TITLES } from './arcade'
 import PunchGame from './PunchGame'
 import MoleGame from './MoleGame'
+import RhythmGame from './RhythmGame'
+import FishingGame from './FishingGame'
 
 /* ───────── 오브젝트에 도착 → 팝업 ───────── */
 export function arcadeArrive(id) {
@@ -29,8 +32,17 @@ const goTo = (id) => {
 }
 
 /* ───────── 팝업 묶음 ───────── */
+const MODAL_SPOT = { arcadeRhythm: 'rhythm', arcadePunch: 'punch', arcadeMole: 'mole', arcadeFish: 'fish' }
 export function ArcadeModals({ modal, onClose }) {
   useEffect(() => initArcade(), [])
+  // 게임기 앞 '서는 자리'까지 마저 걸어가기 (멀리서 바로 열었거나 길찾기가 조금 앞에서 멈춘 경우)
+  useEffect(() => {
+    const sp = ROOF_SPOTS[MODAL_SPOT[modal]]
+    if (!sp) return
+    const p = live.player
+    const d = Math.hypot(p.x - sp.stand.x, p.z - sp.stand.z)
+    if (d > 0.35 && d < 6) window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: sp.stand.x, z: sp.stand.z } }))
+  }, [modal])
   if (modal === 'arcadeFame') return <FameModal onClose={onClose} />
   if (modal === 'arcadePunch')
     return (
@@ -46,11 +58,24 @@ export function ArcadeModals({ modal, onClose }) {
         <MoleGame />
       </Sheet>
     )
-  if (modal === 'arcadeRhythm') return <ComingSoon onClose={onClose} e="🎵" t="리듬 스타" lines={['D · F · J · K 4키 낙하 노트', '곡 선택 · Easy / Normal / Crazy · 배속 1x~3x', 'Perfect · Great · Good · Miss 판정 + 콤보', '콤보가 쌓이면 게임기 조명이 번쩍!']} />
-  if (modal === 'arcadeFish') return <ComingSoon onClose={onClose} e="🎣" t="옥상 낚시터" lines={['찌를 던지고 ❗ 입질 신호에 챔질', '물고기 크기(cm)로 대물 랭킹', '황금 잉어 · 장화 · 비밀 쪽지 병이 낮은 확률로…']} />
+  if (modal === 'arcadeRhythm')
+    return (
+      <Sheet onClose={onClose} wide className="ag-sheet rg-sheet">
+        <h2>🎵 리듬 스타</h2>
+        <RhythmGame />
+      </Sheet>
+    )
+  if (modal === 'arcadeFish')
+    return (
+      <Sheet onClose={onClose} wide className="ag-sheet fg-sheet">
+        <h2>🎣 옥상 낚시터</h2>
+        <FishingGame />
+      </Sheet>
+    )
   return null
 }
-function ComingSoon({ onClose, e, t, lines }) {
+// (예비) 준비 중 안내 — 새 게임기를 먼저 설치할 때 사용
+export function ComingSoon({ onClose, e, t, lines }) {
   return (
     <Sheet onClose={onClose} className="ag-soon">
       <div className="big">{e}</div>
@@ -77,16 +102,13 @@ export function useFameSections() {
   const kart = useStore((s) => s.kartRank)
   return useMemo(() => {
     const rows = (b) => (best[b] || []).slice(0, 3).map((r) => ({ by: r.by, who: r.who, v: fmtScore(b, r.score), note: r.note }))
-    const rhythmBoards = Object.keys(best).filter((k) => k.startsWith('rhythm_') && best[k].length)
     const out = [
       { key: 'kart', e: '🏎️', l: '스카이 카트', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), note: r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : '' })) },
-      ...(rhythmBoards.length
-        ? rhythmBoards.map((b) => ({ key: b, e: '🎵', l: '리듬 스타', sub: boardInfo(b).sub, spot: 'rhythm', rows: rows(b) }))
-        : [{ key: 'rhythm', e: '🎵', l: '리듬 스타', sub: '곡별', spot: 'rhythm', rows: [], soon: true }]),
+      ...Object.entries(RHYTHM_TITLES).map(([id, t]) => ({ key: `rhythm_${id}`, e: '🎵', l: '리듬 스타', sub: t, spot: 'rhythm', rows: rows(`rhythm_${id}`) })),
       { key: 'mole', e: '🔨', l: '두더지잡기', sub: '30초', spot: 'mole', rows: rows('mole') },
       { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
       { key: 'punchMash', e: '👊', l: '펀치 머신', sub: '연타', spot: 'punch', rows: rows('punchMash') },
-      { key: 'fish', e: '🎣', l: '옥상 낚시터', sub: '대물', spot: 'fish', rows: rows('fish'), soon: !(best.fish || []).length },
+      { key: 'fish', e: '🎣', l: '옥상 낚시터', sub: '대물', spot: 'fish', rows: rows('fish') },
     ]
     return out
   }, [best, kart])

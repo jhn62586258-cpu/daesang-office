@@ -2,13 +2,14 @@
 //   북서쪽 아케이드 코너: 🎵 리듬 스타 게임기 · 🏆 명예의 전당 전광판 · 🥊 펀치 머신 · 🔨 두더지잡기
 //   동쪽 데크: 🎣 옥상 낚시터 (옛 BBQ 그릴 자리)
 //   카메라는 남쪽에서 북쪽을 바라보므로 게임기 앞면은 +z(남쪽)를 향해요.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useStore } from '../../store'
+import { useStore, live } from '../../store'
 import { ROOF_SPOTS, POND } from '../layout'
 import { useFameSections } from './ArcadeUI'
 import { MEDALS } from './arcade'
+import { fishLive } from './fishing'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
 function canvasTex(w, h, draw) {
@@ -111,9 +112,26 @@ function RhythmCabinet({ onClick, ptr }) {
       }),
     []
   )
+  const glow = useRef()
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
+    const ap = live.arcade
+    const f = useStore.getState().arcadeFx
+    const combo = f && f.k === 'rhythm' && performance.now() - f.at < 1500 ? f.v : 0
+    if (ap && ap.kind === 'dance') {
+      // 🎵 플레이 중: 박자마다 번쩍 · 콤보가 쌓일수록 더 밝고 빠르게 무지개
+      const beats = Math.max(0, ((performance.now() - ap.t0) / 60000) * ap.bpm)
+      const flash = Math.exp(-(beats % 1) * 5)
+      const tier = combo >= 100 ? 3 : combo >= 50 ? 2 : combo >= 20 ? 1 : 0
+      leds.current.forEach((m, i) => m && m.color.setHSL((beats * (0.1 + tier * 0.08) + i * 0.1) % 1, 1, 0.35 + flash * (0.3 + tier * 0.08)))
+      if (glow.current) {
+        glow.current.intensity = 0.4 + flash * (1.2 + tier * 1.2)
+        glow.current.color.setHSL((beats * 0.12) % 1, 1, 0.6)
+      }
+      return
+    }
     leds.current.forEach((m, i) => m && m.color.setHSL((t * 0.15 + i * 0.12) % 1, 0.9, 0.6))
+    if (glow.current) glow.current.intensity = 0.25
   })
   const btn = ['#ff4d8d', '#4dd2ff', '#4dd2ff', '#ff4d8d']
   return (
@@ -156,6 +174,7 @@ function RhythmCabinet({ onClick, ptr }) {
           </mesh>
         ))
       )}
+      <pointLight ref={glow} position={[0, 1.6, 0.9]} distance={3.2} intensity={0.25} color="#b197fc" />
       <Hit args={[1.1, 2.1, 0.9]} y={1.05} />
     </group>
   )
@@ -166,10 +185,18 @@ function FameBoard({ onClick, ptr }) {
   const s = ROOF_SPOTS.fame
   const secs = useFameSections()
   const bulbs = useRef([])
-  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|')
+  // 리듬 스타 칸은 곡마다 6초씩 돌아가며 보여줘요
+  const songs = secs.filter((x) => x.spot === 'rhythm')
+  const [si, setSi] = useState(0)
+  useEffect(() => {
+    const iv = setInterval(() => setSi((i) => i + 1), 6000)
+    return () => clearInterval(iv)
+  }, [])
+  const song = songs[si % songs.length]
+  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|') + '#' + song.key
   const t = useMemo(() => {
-    // 전광판에는 5칸: 카트 · 리듬(첫 곡) · 두더지 · 펀치(타이밍) · 낚시
-    const pick = ['kart', secs.find((x) => x.spot === 'rhythm').key, 'mole', 'punch', 'fish'].map((k) => secs.find((x) => x.key === k))
+    // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
+    const pick = ['kart', song.key, 'mole', 'punch', 'fish'].map((k) => secs.find((x) => x.key === k))
     return canvasTex(1280, 720, (g, w, h) => {
       g.fillStyle = '#07061a'
       g.fillRect(0, 0, w, h)
@@ -195,7 +222,7 @@ function FameBoard({ onClick, ptr }) {
         g.fillText(sec.l, x + cw / 2, 250)
         g.fillStyle = '#9aa4ff'
         g.font = `700 22px ${FONT}`
-        g.fillText(sec.sub, x + cw / 2, 282)
+        g.fillText(sec.spot === 'rhythm' ? `♪ ${sec.sub}` : sec.sub, x + cw / 2, 282)
         if (sec.soon) {
           g.fillStyle = '#ff6bcb'
           g.font = `900 30px ${FONT}`
@@ -539,7 +566,59 @@ function FishingPond({ onClick, ptr }) {
           <meshStandardMaterial map={sign} />
         </mesh>
       </group>
+      <Bobber />
       <Hit args={[P.w + 0.3, 0.8, P.d + 0.3]} y={0.3} />
+    </group>
+  )
+}
+// 🎣 낚시 중일 때만 보이는 찌 + 낚싯줄 (거치대 낚싯대 끝 → 찌)
+const ROD_TIP = new THREE.Vector3(-POND.w / 2 - 0.05 + 1.25, 1.37, -0.55)
+function Bobber() {
+  const bob = useRef()
+  const line = useRef()
+  const v = useMemo(() => ({ a: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), d: new THREE.Vector3() }), [])
+  useFrame(({ clock }) => {
+    const ph = fishLive.phase
+    const on = ph !== 'idle' && ph !== 'charge' && useStore.getState().modal === 'arcadeFish'
+    if (bob.current) bob.current.visible = on
+    if (line.current) line.current.visible = on
+    if (!on) return
+    const t = clock.elapsedTime
+    const k = ph === 'cast' ? Math.min(1, (performance.now() - fishLive.at) / 700) : 1
+    const x = -0.75 + fishLive.power * 1.55
+    let y = 0.32 + Math.sin(t * 2.2) * 0.01
+    if (ph === 'nibble') y += Math.sin(t * 50) * 0.015
+    if (ph === 'bite') y -= 0.05 + Math.sin(t * 30) * 0.02
+    if (ph === 'reel') y += Math.sin(t * 25) * 0.03 * (1 + fishLive.tension)
+    v.a.set(ROD_TIP.x + (x - ROD_TIP.x) * k, ROD_TIP.y + (y - ROD_TIP.y) * k + Math.sin(k * Math.PI) * 0.4, ROD_TIP.z + (-0.2 - ROD_TIP.z) * k)
+    bob.current.position.copy(v.a)
+    // 줄 = 두 점을 잇는 가는 원기둥
+    v.d.subVectors(v.a, ROD_TIP)
+    const len = v.d.length()
+    line.current.position.copy(ROD_TIP).addScaledVector(v.d, 0.5)
+    line.current.scale.set(1, len, 1)
+    line.current.quaternion.setFromUnitVectors(v.up, v.d.normalize())
+  })
+  return (
+    <group>
+      <group ref={bob} visible={false}>
+        <mesh position={[0, 0.02, 0]}>
+          <sphereGeometry args={[0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color="#f03e3e" />
+        </mesh>
+        <mesh>
+          <sphereGeometry args={[0.045, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[0, 0.09, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.1]} />
+          <meshStandardMaterial color="#f03e3e" />
+        </mesh>
+      </group>
+      <mesh ref={line} visible={false}>
+        <cylinderGeometry args={[0.004, 0.004, 1, 4]} />
+        <meshBasicMaterial color="#f8f9fa" />
+      </mesh>
     </group>
   )
 }
