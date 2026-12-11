@@ -2056,3 +2056,7 @@ body.roof-build .sidebar, body.roof-build .sb-tab, body.roof-build .jump-btn, bo
 .tl-legend i.late { background: #fa5252; }
 .tl-node.late .dot { background: #fff0f0; border-color: #fa5252; }
 .tl-node.late .lab b { color: #e03131; }
+
+/* v21.4 연차 캘린더: 여러 명이어도 전원 표시 */
+.lc-day.dense { gap: 2px; }
+.lc-day.dense .lc-ev { padding: 1px 5px; font-size: 11px; border-radius: 5px; }

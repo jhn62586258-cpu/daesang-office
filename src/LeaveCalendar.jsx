@@ -155,17 +155,17 @@ export default function LeaveCalendar({ pick, readOnly = false }) {
           const list = byDay[d] || []
           const dd = Number(d.slice(8))
           return (
-            <div key={d} className={'lc-day' + (out ? ' out' : '') + (wk === 0 || wk === 6 ? ' wkend' : '') + (d === today ? ' today' : '') + (hol ? ' hol' : '')} onClick={() => openNew(d)} title={readOnly ? '' : '눌러서 이 날짜에 일정 등록'} data-ro={readOnly ? '1' : undefined}>
+            <div key={d} className={'lc-day' + (list.length > 4 ? ' dense' : '') + (out ? ' out' : '') + (wk === 0 || wk === 6 ? ' wkend' : '') + (d === today ? ' today' : '') + (hol ? ' hol' : '')} onClick={() => openNew(d)} title={readOnly ? '' : '눌러서 이 날짜에 일정 등록'} data-ro={readOnly ? '1' : undefined}>
               <div className="lc-num">
                 <span>{dd === 1 ? `${Number(d.slice(5, 7))}월 1일` : dd}</span>
               </div>
               {hol && <div className="lc-hol">{hol}</div>}
-              {list.slice(0, 4).map((e) => (
+              {/* v21.4: '+N명 더'로 접지 않고 전원 표시 (5명 이상이면 칸 높이가 늘어나고 글씨를 조금 촘촘하게) */}
+              {list.map((e) => (
                 <button key={e.id} className={'lc-ev t-' + e.type} style={{ '--c': LEAVE_TYPES[e.type].color }} onClick={(ev) => openEdit(e, ev)} title={`${e.type === 'off' ? '' : `${e.name} ${titleOf(e.name)} · `}${LEAVE_TYPES[e.type].l}${e.note ? ` · ${e.note}` : ''}\n${e.from}${e.to !== e.from ? ` ~ ${e.to}` : ''} · 등록 ${e.by}`}>
                   {e.type === 'off' ? `🏢 ${e.note || '회사 휴무'}` : `${e.name} (${short[e.type]})`}
                 </button>
               ))}
-              {list.length > 4 && <div className="lc-more">+{list.length - 4}명 더</div>}
             </div>
           )
         })}
