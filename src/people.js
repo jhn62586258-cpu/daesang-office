@@ -345,9 +345,10 @@ function cleanLeave(id, v) {
   const to = DATE.test(v.to || '') && v.to >= v.from ? v.to : v.from
   const name = s(v.name, 10)
   if (v.type !== 'off' && !name) return null
-  return { id, name, type: v.type, from: v.from, to, note: s(v.note, 30), by: s(v.by, 20), at: n0(v.at) }
+  const part = v.type === 'quarter' && (v.part === 'am' || v.part === 'pm') ? v.part : '' // v24: 반반차 오전/오후
+  return { id, name, type: v.type, part, from: v.from, to, note: s(v.note, 30), by: s(v.by, 20), at: n0(v.at) }
 }
-export async function saveLeave({ id, name, type, from, to, note }) {
+export async function saveLeave({ id, name, type, part, from, to, note }) {
   const me = useStore.getState().me
   if (!LEAVE_TYPES[type] || !DATE.test(from || '')) throw new Error('bad leave')
   const end = DATE.test(to || '') && to >= from ? to : from
@@ -355,6 +356,7 @@ export async function saveLeave({ id, name, type, from, to, note }) {
   if (type !== 'off') v.name = String(name || '').slice(0, 10)
   const n = String(note || '').trim().slice(0, 30)
   if (n) v.note = n
+  if (type === 'quarter' && (part === 'am' || part === 'pm')) v.part = part
   await dbSet(`leave_calendar/${id || newKey()}`, v)
 }
 export const removeLeave = (id) => dbRemove(`leave_calendar/${id}`)

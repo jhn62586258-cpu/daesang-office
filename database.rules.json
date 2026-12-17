@@ -547,6 +547,9 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "part": {
+          ".validate": "newData.isString() && newData.val().matches(/^(am|pm)$/)"
         }
       }
     },
