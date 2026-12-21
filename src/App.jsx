@@ -17,6 +17,8 @@ import { useStore } from './store'
 import { START } from './layout'
 import RooftopScene from './rooftop/RooftopScene'
 import { RooftopUI } from './rooftop/RoofUI'
+import ShooterScene from './shooter/ShooterScene'
+import { ShooterOverlay } from './shooter/ShooterHUD'
 
 function Remotes() {
   const remotes = useStore((s) => s.remotes)
@@ -31,6 +33,7 @@ let started = false
 export default function App() {
   const joined = useStore((s) => s.joined)
   const floor = useStore((s) => s.floor)
+  const shooter = useStore((s) => s.shooter)
   useEffect(() => {
     if (started) return
     started = true
@@ -57,6 +60,7 @@ export default function App() {
         {joined && <Player />}
         <Remotes />
         <CameraRig />
+        {shooter && floor !== 'rooftop' && <ShooterScene />}
       </Canvas>
       <HUD />
       <Chat />
@@ -71,6 +75,7 @@ export default function App() {
       <GuideModalHost />
       <ActionPanel />
       <RooftopUI />
+      <ShooterOverlay />
       <JumpButton />
       <Modals />
       <EntryModal />

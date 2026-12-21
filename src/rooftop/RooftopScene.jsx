@@ -1762,7 +1762,7 @@ function BalloonPost() {
 function Decor() {
   return (
     <group>
-      {[[8.85, 3.5, 1.0, '#ffffff', '#5c9e46'], [6.9, 5.2, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
+      {[[8.85, 3.5, 1.0, '#ffffff', '#5c9e46'], [9.35, 5.35, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
         <group key={i} position={[x, 0, z]}>
           <mesh position={[0, 0.3, 0]} castShadow>
             <cylinderGeometry args={[0.38 * s, 0.3 * s, 0.6, 16]} />

@@ -10,10 +10,13 @@ import PunchGame from './PunchGame'
 import MoleGame from './MoleGame'
 import RhythmGame from './RhythmGame'
 import FishingGame from './FishingGame'
+import VolleyGame from './VolleyGame'
+import DerbyGame from './DerbyGame'
+import SpaceGame from './SpaceGame'
 
 /* ───────── 오브젝트에 도착 → 팝업 ───────── */
 export function arcadeArrive(id) {
-  const MAP = { rhythm: 'arcadeRhythm', fame: 'arcadeFame', punch: 'arcadePunch', mole: 'arcadeMole', fish: 'arcadeFish' }
+  const MAP = { rhythm: 'arcadeRhythm', fame: 'arcadeFame', punch: 'arcadePunch', mole: 'arcadeMole', fish: 'arcadeFish', volley: 'arcadeVolley', derby: 'arcadeDerby', space: 'arcadeSpace' }
   if (!MAP[id]) return false
   useStore.getState().set({ modal: MAP[id] })
   return true
@@ -24,6 +27,9 @@ export const ARCADE_ACTIONS = {
   punch: { t: '🥊 펀치 머신', b: '🥊 한 방 날리기' },
   mole: { t: '🔨 두더지잡기', b: '🔨 두더지 잡기' },
   fish: { t: '🎣 옥상 낚시터', b: '🎣 낚싯대 드리우기' },
+  volley: { t: '🏐 점프 배구 게임기', b: '🏐 배구 한 판' },
+  derby: { t: '⚾ 홈런 더비 게임기', b: '⚾ 타석에 서기' },
+  space: { t: '🚀 스페이스 편대전 게임기', b: '🚀 출격하기' },
 }
 // 명예의 전당에서 [도전] → 해당 게임기로 걸어가기
 const goTo = (id) => {
@@ -32,7 +38,7 @@ const goTo = (id) => {
 }
 
 /* ───────── 팝업 묶음 ───────── */
-const MODAL_SPOT = { arcadeRhythm: 'rhythm', arcadePunch: 'punch', arcadeMole: 'mole', arcadeFish: 'fish' }
+const MODAL_SPOT = { arcadeRhythm: 'rhythm', arcadePunch: 'punch', arcadeMole: 'mole', arcadeFish: 'fish', arcadeVolley: 'volley', arcadeDerby: 'derby', arcadeSpace: 'space' }
 export function ArcadeModals({ modal, onClose }) {
   useEffect(() => initArcade(), [])
   // 게임기 앞 '서는 자리'까지 마저 걸어가기 (멀리서 바로 열었거나 길찾기가 조금 앞에서 멈춘 경우)
@@ -63,6 +69,27 @@ export function ArcadeModals({ modal, onClose }) {
       <Sheet onClose={onClose} wide className="ag-sheet rg-sheet">
         <h2>🎵 리듬 스타</h2>
         <RhythmGame />
+      </Sheet>
+    )
+  if (modal === 'arcadeVolley')
+    return (
+      <Sheet onClose={onClose} wide className="ag-sheet vg-sheet">
+        <h2>🏐 점프 배구</h2>
+        <VolleyGame />
+      </Sheet>
+    )
+  if (modal === 'arcadeDerby')
+    return (
+      <Sheet onClose={onClose} wide className="ag-sheet vg-sheet">
+        <h2>⚾ 홈런 더비</h2>
+        <DerbyGame />
+      </Sheet>
+    )
+  if (modal === 'arcadeSpace')
+    return (
+      <Sheet onClose={onClose} wide className="ag-sheet sg-sheet">
+        <h2>🚀 스페이스 편대전</h2>
+        <SpaceGame />
       </Sheet>
     )
   if (modal === 'arcadeFish')
@@ -109,6 +136,10 @@ export function useFameSections() {
       { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
       { key: 'punchMash', e: '👊', l: '펀치 머신', sub: '연타', spot: 'punch', rows: rows('punchMash') },
       { key: 'fish', e: '🎣', l: '옥상 낚시터', sub: '대물', spot: 'fish', rows: rows('fish') },
+      { key: 'volley', e: '🏐', l: '점프 배구', sub: 'AI 대전', spot: 'volley', rows: rows('volley') },
+      { key: 'derby', e: '⚾', l: '홈런 더비', sub: '10아웃', spot: 'derby', rows: rows('derby') },
+      { key: 'space', e: '🚀', l: '스페이스 편대전', sub: '하이스코어', spot: 'space', rows: rows('space') },
+      { key: 'survival', e: '🔫', l: '오피스 서바이벌', sub: '1층 슈팅', spot: null, rows: rows('survival') },
     ]
     return out
   }, [best, kart])
@@ -143,9 +174,10 @@ function FameModal({ onClose }) {
                 )
               })
             )}
-            <button className="fame-go" onClick={() => goTo(s.spot)}>
+            {s.spot && <button className="fame-go" onClick={() => goTo(s.spot)}>
               {s.soon ? '구경 가기' : '도전하러 가기 →'}
-            </button>
+            </button>}
+            {!s.spot && <div className="fame-note">1층 상단 [🔫 오피스 서바이벌]에서 도전</div>}
           </div>
         ))}
       </div>

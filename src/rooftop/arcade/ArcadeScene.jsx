@@ -43,6 +43,14 @@ export function ArcadeScene({ approach, ptr }) {
       <MoleCabinet onClick={approach('mole')} ptr={ptr} />
       <FishingPond onClick={approach('fish')} ptr={ptr} />
       <ArcadeFloor />
+      {/* v25 아케이드 2열 */}
+      <RetroCabinet id="volley" onClick={approach('volley')} ptr={ptr} body="#1971c2" accent="#ffd43b" title="🏐 점프 배구" screen={drawVolleyScreen} />
+      <RetroCabinet id="derby" onClick={approach('derby')} ptr={ptr} body="#2b8a3e" accent="#ffffff" title="⚾ 홈런 더비" screen={drawDerbyScreen} />
+      <RetroCabinet id="space" onClick={approach('space')} ptr={ptr} body="#212529" accent="#ff6b6b" title="🚀 편대전" screen={drawSpaceScreen} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.15, 0.055, 4.55]} receiveShadow>
+        <planeGeometry args={[4.9, 1.9]} />
+        <meshStandardMaterial color="#3b2d5c" roughness={0.9} transparent opacity={0.85} />
+      </mesh>
     </group>
   )
 }
@@ -192,11 +200,13 @@ function FameBoard({ onClick, ptr }) {
     const iv = setInterval(() => setSi((i) => i + 1), 6000)
     return () => clearInterval(iv)
   }, [])
-  const song = songs[si % songs.length]
-  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|') + '#' + song.key
+  // 6초마다 페이지 전환: ① 카트·리듬·두더지·펀치·낚시 ② 배구·홈런 더비·편대전·연타·서바이벌 · 리듬 곡도 돌아가며
+  const page = si % 2
+  const song = songs[Math.floor(si / 2) % songs.length]
+  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|') + '#' + song.key + '#' + page
   const t = useMemo(() => {
     // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
-    const pick = ['kart', song.key, 'mole', 'punch', 'fish'].map((k) => secs.find((x) => x.key === k))
+    const pick = (page ? ['volley', 'derby', 'space', 'punchMash', 'survival'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
     return canvasTex(1280, 720, (g, w, h) => {
       g.fillStyle = '#07061a'
       g.fillRect(0, 0, w, h)
@@ -621,4 +631,159 @@ function Bobber() {
       </mesh>
     </group>
   )
+}
+
+/* ───────── 🕹️ v25 범용 오락실 게임기 (배구 · 홈런 더비 · 편대전) ───────── */
+function RetroCabinet({ id, onClick, ptr, body, accent, title, screen }) {
+  const s = ROOF_SPOTS[id]
+  const glow = useRef()
+  const scr = useMemo(() => canvasTex(256, 200, screen), [])
+  const marquee = useMemo(
+    () =>
+      canvasTex(256, 64, (g, w, h) => {
+        g.fillStyle = body
+        g.fillRect(0, 0, w, h)
+        g.strokeStyle = accent
+        g.lineWidth = 4
+        g.strokeRect(3, 3, w - 6, h - 6)
+        g.font = `900 30px ${FONT}`
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.fillStyle = '#fff'
+        g.fillText(title, w / 2, h / 2 + 2)
+      }),
+    []
+  )
+  useFrame(({ clock }) => {
+    const playing = useStore.getState().modal === 'arcade' + id[0].toUpperCase() + id.slice(1)
+    if (glow.current) glow.current.intensity = playing ? 0.8 + Math.sin(clock.elapsedTime * 8) * 0.4 : 0.2
+  })
+  return (
+    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+      <mesh position={[0, 0.85, 0]} castShadow>
+        <boxGeometry args={[0.95, 1.7, 0.72]} />
+        <meshStandardMaterial color={body} roughness={0.5} />
+      </mesh>
+      {/* 옆판 줄무늬 */}
+      {[-0.48, 0.48].map((x) => (
+        <mesh key={x} position={[x, 0.85, 0]}>
+          <boxGeometry args={[0.015, 1.6, 0.6]} />
+          <meshStandardMaterial color={accent} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.3, 0.37]} rotation={[-0.12, 0, 0]}>
+        <planeGeometry args={[0.74, 0.58]} />
+        <meshBasicMaterial map={scr} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0.94, 0.48]} rotation={[0.35, 0, 0]} castShadow>
+        <boxGeometry args={[0.95, 0.07, 0.36]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      {/* 조이스틱 + 버튼 2개 */}
+      <mesh position={[-0.22, 1.02, 0.5]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.12]} />
+        <meshStandardMaterial color="#adb5bd" />
+      </mesh>
+      <mesh position={[-0.22, 1.09, 0.5]}>
+        <sphereGeometry args={[0.035, 12, 10]} />
+        <meshStandardMaterial color="#e03131" />
+      </mesh>
+      {[0.12, 0.26].map((x, i) => (
+        <mesh key={x} position={[x, 0.99, 0.5]} rotation={[0.35, 0, 0]}>
+          <cylinderGeometry args={[0.045, 0.045, 0.04, 16]} />
+          <meshStandardMaterial color={i ? accent : '#4dabf7'} emissive={i ? accent : '#4dabf7'} emissiveIntensity={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.86, 0.2]}>
+        <boxGeometry args={[0.98, 0.26, 0.3]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      <mesh position={[0, 1.86, 0.355]}>
+        <planeGeometry args={[0.92, 0.22]} />
+        <meshBasicMaterial map={marquee} toneMapped={false} />
+      </mesh>
+      <pointLight ref={glow} position={[0, 1.5, 0.8]} distance={2.6} intensity={0.2} color={accent} />
+      <Hit args={[1.1, 2.1, 0.9]} y={1.05} />
+    </group>
+  )
+}
+function drawVolleyScreen(g, w, h) {
+  const sky = g.createLinearGradient(0, 0, 0, h)
+  sky.addColorStop(0, '#74c0fc')
+  sky.addColorStop(1, '#e7f5ff')
+  g.fillStyle = sky
+  g.fillRect(0, 0, w, h)
+  g.fillStyle = '#f2d59b'
+  g.fillRect(0, 160, w, 40)
+  g.fillStyle = '#495057'
+  g.fillRect(w / 2 - 3, 100, 6, 60)
+  ;[[60, '#4dabf7'], [196, '#ff8787']].forEach(([x, c]) => {
+    g.fillStyle = c
+    g.beginPath()
+    g.ellipse(x, 148, 16, 13, 0, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#ffe0bd'
+    g.beginPath()
+    g.arc(x, 128, 13, 0, Math.PI * 2)
+    g.fill()
+  })
+  g.fillStyle = '#fff'
+  g.beginPath()
+  g.arc(110, 60, 11, 0, Math.PI * 2)
+  g.fill()
+  g.font = `900 22px ${FONT}`
+  g.textAlign = 'center'
+  g.fillStyle = '#1c7ed6'
+  g.fillText('7', 64, 30)
+  g.fillStyle = '#e03131'
+  g.fillText('5', 192, 30)
+}
+function drawDerbyScreen(g, w, h) {
+  g.fillStyle = '#1b2a4a'
+  g.fillRect(0, 0, w, h)
+  g.fillStyle = '#3f9b4a'
+  g.beginPath()
+  g.moveTo(w / 2, h - 10)
+  g.arc(w / 2, h - 10, 160, -Math.PI * 0.75, -Math.PI * 0.25)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = '#ffd43b'
+  g.lineWidth = 4
+  g.beginPath()
+  g.arc(w / 2, h - 10, 160, -Math.PI * 0.75, -Math.PI * 0.25)
+  g.stroke()
+  g.fillStyle = '#c98e57'
+  g.beginPath()
+  g.moveTo(w / 2, h - 10)
+  g.lineTo(w / 2 + 34, h - 44)
+  g.lineTo(w / 2, h - 78)
+  g.lineTo(w / 2 - 34, h - 44)
+  g.fill()
+  g.font = `900 26px ${FONT}`
+  g.textAlign = 'center'
+  g.fillStyle = '#fff'
+  g.fillText('HOME RUN!', w / 2, 38)
+}
+function drawSpaceScreen(g, w, h) {
+  g.fillStyle = '#05050f'
+  g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = 'rgba(255,255,255,0.6)'
+    g.fillRect((i * 53) % w, (i * 37) % h, 2, 2)
+  }
+  const cols = ['#b197fc', '#ff6b6b', '#ffd43b']
+  for (let r = 0; r < 3; r++)
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = cols[r]
+      const x = 40 + i * 36
+      const y = 30 + r * 26
+      g.fillRect(x - 8, y - 5, 16, 10)
+      g.fillRect(x - 12, y + 3, 4, 6)
+      g.fillRect(x + 8, y + 3, 4, 6)
+    }
+  g.fillStyle = '#f8f9fa'
+  g.fillRect(w / 2 - 9, 168, 18, 10)
+  g.fillRect(w / 2 - 3, 158, 6, 10)
+  g.fillStyle = '#ffec99'
+  g.fillRect(w / 2 - 1, 120, 3, 12)
 }

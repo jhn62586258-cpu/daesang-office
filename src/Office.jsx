@@ -191,7 +191,7 @@ function Wall({ wl }) {
     if (!horiz) return
     const p = live.player
     let target = 1
-    if (!live.overview && cz > p.z + 0.05 && cz - p.z < 4.2) {
+    if (!live.overview && !useStore.getState().shooter && cz > p.z + 0.05 && cz - p.z < 4.2) { // v25 슈팅 모드는 벽을 그대로 (엄폐물)
       const minX = Math.min(wl.a[0], wl.b[0]) - 1.2
       const maxX = Math.max(wl.a[0], wl.b[0]) + 1.2
       if (p.x > minX && p.x < maxX) target = wl.type === 'low' ? 0.35 : 0.12
@@ -364,6 +364,7 @@ function FloatingTag({ x, z, y = 2.05, name, title }) {
   const phase = useMemo(() => Math.random() * 6, [])
   useFrame(({ clock }) => {
     if (ref.current) ref.current.position.y = y + Math.sin(clock.elapsedTime * 1.6 + phase) * 0.04
+    if (ref.current) ref.current.visible = !useStore.getState().shooter // v25 슈팅 모드에선 눈높이를 가리는 이름표 숨김
   })
   return (
     <sprite ref={ref} position={[x, y, z]} scale={mine ? [1.55, 0.53, 1] : [1.3, 0.45, 1]} renderOrder={20}>

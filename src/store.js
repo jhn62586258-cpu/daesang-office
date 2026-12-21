@@ -138,6 +138,12 @@ export const useStore = create((set, get) => ({
   planes: [], // ✈️ 소원 종이비행기 [{ id, by, text, c, at }]
   planeRead: null, // 읽고 있는 종이비행기 id
   eyeRank: [], // 📐 도면 눈대중 명예의 전당 [{ by, score, at }]
+  shooter: false, // 🔫 v25 오피스 서바이벌 (슈팅 모드)
+  shHud: null,
+  shPlayers: {}, // 함께 하는 접속자 { 세션: { n, hp, k, d, s } }
+  shLocked: false,
+  shBoard: false,
+  shResult: null,
   arcadeBest: {}, // 🕹️ v22 아케이드 기록 { board: [{ who, by, score, note, at }] (좋은 순) }
   arcadeFx: null, // 🕹️ 3D 게임기 연출 { k, v, at }
   react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업

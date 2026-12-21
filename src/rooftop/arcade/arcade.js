@@ -3,6 +3,7 @@
 // Firebase Realtime Database
 //   /arcade_best/{board}/{who}   사람별 최고 기록 1개 { by, score, note?, at }
 //     board  punch(🥊 펀치 · 타이밍) · punchMash(👊 펀치 · 연타) · mole(🔨 두더지) · fish(🎣 대물 cm)
+//            volley(🏐 점프 배구) · derby(⚾ 홈런 더비: 홈런×1000+최장m) · space(🚀 스페이스 편대전) · survival(🔫 오피스 서바이벌)
 //            rhythm_{곡id}(🎵 리듬 · 곡별 — 2단계)
 //     who    직원 이름 (예: 박재경) · by = '이름 직급' 표시용
 //   · 보안 규칙: 기존 기록보다 '높을 때만' 덮어쓰기 가능 · 삭제 불가 → 실수로 기록이 줄어들지 않아요
@@ -21,6 +22,11 @@ const BOARDS = {
   punchMash: { e: '👊', l: '펀치 머신', sub: '연타', unit: '점', spot: 'punch' },
   mole: { e: '🔨', l: '두더지잡기', sub: '30초', unit: '점', spot: 'mole' },
   fish: { e: '🎣', l: '옥상 낚시터', sub: '대물', unit: 'cm', spot: 'fish', fmt: (v) => v.toFixed(1) },
+  // v25 새 게임기
+  volley: { e: '🏐', l: '점프 배구', sub: 'AI 대전', unit: '점', spot: 'volley' },
+  derby: { e: '⚾', l: '홈런 더비', sub: '10아웃', unit: '', spot: 'derby', fmt: (v) => `${Math.floor(v / 1000)}홈런 · ${Math.round(v % 1000)}m` },
+  space: { e: '🚀', l: '스페이스 편대전', sub: '하이스코어', unit: '점', spot: 'space' },
+  survival: { e: '🔫', l: '오피스 서바이벌', sub: '1판 점수', unit: '점', spot: null },
 }
 // 🎵 리듬 스타 곡 이름 (rhythm.js의 SONGS와 같은 id)
 export const RHYTHM_TITLES = { rooftop: '옥상 위의 산책', deadline: '마감 5분 전', booster: '스카이 부스터' }
@@ -68,7 +74,7 @@ export function myBest(board) {
    반환 { isBest, prev, rank(전체 중 내 순위), first(새 1위인지) } */
 export async function submitScore(board, score, note = '', { silent = false } = {}) {
   const m = meInfo()
-  if (!m || !(score >= 0)) return { isBest: false, rank: 0 }
+  if (!m || !(score > 0)) return { isBest: false, rank: 0 } // 0점은 기록하지 않음 (v25)
   const list = useStore.getState().arcadeBest[board] || []
   const prev = list.find((e) => e.who === m.who) || null
   const rankOf = (sc) => list.filter((e) => e.who !== m.who && e.score > sc).length + 1
