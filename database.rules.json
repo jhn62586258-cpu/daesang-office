@@ -831,6 +831,23 @@
           ".validate": false
         }
       }
+    },
+    "roof_snowman": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".validate": "newData.hasChildren(['stage','at'])",
+      "stage": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6"
+      },
+      "by": {
+        ".validate": "newData.isString() && newData.val().length <= 12"
+      },
+      "at": {
+        ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }

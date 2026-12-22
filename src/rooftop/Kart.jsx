@@ -63,9 +63,18 @@ export const fmtMs = (ms) => {
 }
 
 /* ───────── 레이스 상태 (프레임마다 바뀌는 값) ───────── */
+// 🛷 v28 탈것 선택 — 외형 + 소소한 주행 개성
+export const SLEDS = {
+  rudolph: { e: '🦌', name: '루돌프 썰매', desc: '최고 속도 ↑ · 빨간 코가 반짝', vmax: 22.5, accel: 1.0, grip: 1.0, gauge: 1.0, boost: 1.0 },
+  santa: { e: '🎅', name: '산타 썰매', desc: '부스터가 더 오래 · 밸런스형', vmax: 21, accel: 1.0, grip: 1.0, gauge: 1.0, boost: 1.4 },
+  classic: { e: '🛷', name: '클래식 나무 눈썰매', desc: '가벼워서 출발 빠름 · 접지력 좋음', vmax: 20.2, accel: 1.35, grip: 1.3, gauge: 0.9, boost: 1.0 },
+  penguin: { e: '🐧', name: '펭귄 보드', desc: '잘 미끄러짐 · 드리프트 게이지 빨리 참', vmax: 20.6, accel: 1.1, grip: 0.7, gauge: 1.55, boost: 1.0 },
+}
+const cfgOf = (k) => SLEDS[k] || SLEDS.santa
 export const race = { on: false, phase: 'idle', s: 0, v: 0, l: 0, lv: 0, steer: 0, lap: 1, t0: 0, lapT0: 0, laps: [], boostT: 0, drift: false, gauge: 0, bumpT: 0, keys: new Set(), yaw: 0 }
 export function startRace() {
   race.lv = 0
+  race.kind = useStore.getState().sledKind || 'santa'
   Object.assign(race, { on: true, phase: 'count', s: 0, v: 0, l: 0, steer: 0, lap: 1, t0: performance.now() + 3000, lapT0: performance.now() + 3000, laps: [], boostT: 0, drift: false, gauge: 0, padHit: -1 })
   race.keys.clear()
   const p = live.player
@@ -149,7 +158,198 @@ function engine(speed) {
 }
 
 /* ───────── 🛷 산타 눈썰매 모델 (이름은 호환을 위해 KartModel 유지) ───────── */
-export function KartModel({ color = '#fa5252', boosting = false }) {
+function StationSled() {
+  const kind = useStore((s) => s.sledKind)
+  return <KartModel kind={kind} color="#fa5252" />
+}
+export function KartModel({ color = '#fa5252', boosting = false, kind = 'santa' }) {
+  if (kind === 'classic') return <ClassicSled color={color} boosting={boosting} />
+  if (kind === 'penguin') return <PenguinBoard color={color} boosting={boosting} />
+  if (kind === 'rudolph')
+    return (
+      <group>
+        <SantaSled color={color} boosting={boosting} />
+        <Reindeer />
+      </group>
+    )
+  return <SantaSled color={color} boosting={boosting} />
+}
+function SnowPlume({ boosting, z = -1.05, y = 0.3 }) {
+  const plume = useRef()
+  useFrame(({ clock }) => {
+    if (plume.current) {
+      plume.current.visible = typeof boosting === 'function' ? boosting() : boosting
+      const k = 0.85 + Math.sin(clock.elapsedTime * 30) * 0.2
+      plume.current.scale.set(k, k, 1 + Math.sin(clock.elapsedTime * 22) * 0.25)
+    }
+  })
+  return (
+    <mesh ref={plume} position={[0, y, z]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <coneGeometry args={[0.32, 0.9, 10]} />
+      <meshBasicMaterial color="#e7f5ff" transparent opacity={0.75} />
+    </mesh>
+  )
+}
+// 🛷 클래식 나무 눈썰매 (낮은 나무판 + 빨간 러너 + 끈)
+function ClassicSled({ color, boosting }) {
+  return (
+    <group>
+      {[-0.36, 0.36].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.05, -0.05]}>
+            <boxGeometry args={[0.07, 0.05, 1.45]} />
+            <meshStandardMaterial color="#c92a2a" />
+          </mesh>
+          <mesh position={[0, 0.17, 0.66]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.13, 0.03, 6, 12, Math.PI]} />
+            <meshStandardMaterial color="#c92a2a" />
+          </mesh>
+          {[-0.5, 0.1].map((z) => (
+            <mesh key={z} position={[0, 0.13, z]}>
+              <boxGeometry args={[0.05, 0.14, 0.05]} />
+              <meshStandardMaterial color="#8a5a32" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {[-0.45, -0.25, -0.05, 0.15, 0.35].map((z) => (
+        <mesh key={z} position={[0, 0.22, z]} castShadow>
+          <boxGeometry args={[0.86, 0.045, 0.17]} />
+          <meshStandardMaterial color="#c08850" roughness={0.75} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.25, -0.05]}>
+        <boxGeometry args={[0.7, 0.03, 0.55]} />
+        <meshStandardMaterial color={color} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.32, 0.72]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.28, 0.012, 6, 16, Math.PI]} />
+        <meshStandardMaterial color="#e9ecef" />
+      </mesh>
+      <SnowPlume boosting={boosting} z={-0.95} y={0.2} />
+    </group>
+  )
+}
+// 🐧 펭귄 보드 (스노보드 + 앞에 앉은 펭귄)
+function PenguinBoard({ color, boosting }) {
+  return (
+    <group>
+      <mesh position={[0, 0.08, 0]} scale={[1, 1, 1]} castShadow>
+        <boxGeometry args={[0.62, 0.06, 1.55]} />
+        <meshStandardMaterial color="#1c7ed6" roughness={0.3} metalness={0.2} />
+      </mesh>
+      {[-0.78, 0.78].map((z) => (
+        <mesh key={z} position={[0, z > 0 ? 0.12 : 0.08, z]} scale={[0.31, 0.03, 0.2]} rotation={[z > 0 ? -0.35 : 0, 0, 0]}>
+          <sphereGeometry args={[1, 18, 8]} />
+          <meshStandardMaterial color="#1c7ed6" roughness={0.3} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.115, -0.1]}>
+        <boxGeometry args={[0.5, 0.012, 0.7]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      {/* 펭귄 */}
+      <group position={[0, 0.11, 0.62]}>
+        <mesh position={[0, 0.22, 0]} scale={[0.2, 0.26, 0.18]} castShadow>
+          <sphereGeometry args={[1, 14, 12]} />
+          <meshStandardMaterial color="#212529" />
+        </mesh>
+        <mesh position={[0, 0.2, 0.08]} scale={[0.15, 0.2, 0.12]}>
+          <sphereGeometry args={[1, 12, 10]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[0, 0.5, 0.02]} scale={0.13} castShadow>
+          <sphereGeometry args={[1, 12, 10]} />
+          <meshStandardMaterial color="#212529" />
+        </mesh>
+        <mesh position={[0, 0.48, 0.15]} rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.035, 0.09, 8]} />
+          <meshStandardMaterial color="#f59f00" />
+        </mesh>
+        {[-0.05, 0.05].map((x) => (
+          <mesh key={x} position={[x, 0.53, 0.11]} scale={0.018}>
+            <sphereGeometry args={[1, 6, 5]} />
+            <meshStandardMaterial color="#ffffff" />
+          </mesh>
+        ))}
+        {[-0.07, 0.07].map((x) => (
+          <mesh key={'f' + x} position={[x, 0.01, 0.1]} scale={[0.05, 0.015, 0.07]}>
+            <sphereGeometry args={[1, 8, 6]} />
+            <meshStandardMaterial color="#f59f00" />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.62, 0]}>
+          <coneGeometry args={[0.09, 0.18, 10]} />
+          <meshStandardMaterial color="#d6332f" />
+        </mesh>
+      </group>
+      <SnowPlume boosting={boosting} z={-0.95} y={0.12} />
+    </group>
+  )
+}
+// 🦌 썰매를 끄는 루돌프 (빨간 코가 반짝)
+function Reindeer() {
+  const nose = useRef()
+  const legs = useRef([])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (nose.current) nose.current.material.emissiveIntensity = 1.2 + Math.sin(t * 6) * 0.8
+    legs.current.forEach((l, i) => l && (l.rotation.x = Math.sin(t * 12 + i * 1.6) * 0.6))
+  })
+  const fur = '#8a5a32'
+  return (
+    <group position={[0, 0, 1.85]}>
+      {/* 고삐 */}
+      {[-0.3, 0.3].map((x) => (
+        <mesh key={x} position={[x * 0.6, 0.6, -0.7]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
+          <cylinderGeometry args={[0.01, 0.01, 1.1, 4]} />
+          <meshStandardMaterial color="#c92a2a" />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.62, 0]} scale={[0.18, 0.2, 0.38]} castShadow>
+        <sphereGeometry args={[1, 14, 10]} />
+        <meshStandardMaterial color={fur} />
+      </mesh>
+      <mesh position={[0, 0.85, 0.32]} rotation={[0.6, 0, 0]}>
+        <cylinderGeometry args={[0.06, 0.08, 0.3, 8]} />
+        <meshStandardMaterial color={fur} />
+      </mesh>
+      <mesh position={[0, 1.0, 0.45]} scale={[0.1, 0.1, 0.15]} castShadow>
+        <sphereGeometry args={[1, 12, 10]} />
+        <meshStandardMaterial color={fur} />
+      </mesh>
+      <mesh ref={nose} position={[0, 0.98, 0.6]}>
+        <sphereGeometry args={[0.04, 10, 8]} />
+        <meshStandardMaterial color="#ff2b2b" emissive="#ff0000" emissiveIntensity={1.4} toneMapped={false} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <group key={sx} position={[sx * 0.05, 1.1, 0.42]}>
+          <mesh position={[sx * 0.04, 0.1, 0]} rotation={[0, 0, -sx * 0.4]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.22, 5]} />
+            <meshStandardMaterial color="#d9c7a3" />
+          </mesh>
+          <mesh position={[sx * 0.1, 0.16, 0.03]} rotation={[0, 0, -sx * 1.1]}>
+            <cylinderGeometry args={[0.01, 0.01, 0.12, 5]} />
+            <meshStandardMaterial color="#d9c7a3" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.78, 0.22]} rotation={[0, 0, 0]}>
+        <torusGeometry args={[0.13, 0.025, 6, 14]} />
+        <meshStandardMaterial color="#f2c14e" metalness={0.6} />
+      </mesh>
+      {[[-0.09, 0.25], [0.09, 0.25], [-0.09, -0.25], [0.09, -0.25]].map(([x, z], i) => (
+        <group key={i} ref={(el) => (legs.current[i] = el)} position={[x, 0.5, z]}>
+          <mesh position={[0, -0.22, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.45, 6]} />
+            <meshStandardMaterial color={fur} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+function SantaSled({ color = '#fa5252', boosting = false }) {
   const plume = useRef()
   useFrame(({ clock }) => {
     if (plume.current) {
@@ -416,7 +616,7 @@ export function KartStation({ onClick, ptr }) {
         <meshStandardMaterial color="#495057" />
       </mesh>
       <group position={[0, 0.12, 0]} rotation={[0, -Math.PI / 2, 0]} scale={0.85}>
-        <KartModel color="#fa5252" />
+        <StationSled />
       </group>
       {/* 체크무늬 깃발 */}
       <mesh position={[0.62, 0.9, -0.45]}>
@@ -495,8 +695,9 @@ export function KartDriver() {
     const racing = race.phase === 'race'
     // 🚀 가속 · 감속
     const boosting = race.boostT > now
-    const vmax = boosting ? VBOOST : VMAX
-    if (racing && k.has('up')) race.v += (boosting ? 22 : 11) * dt
+    const cfg = cfgOf(race.kind)
+    const vmax = boosting ? VBOOST : cfg.vmax
+    if (racing && k.has('up')) race.v += (boosting ? 22 : 11 * cfg.accel) * dt
     else if (racing && k.has('dn')) race.v -= 18 * dt
     race.v -= race.v * (k.has('up') ? 0.12 : 0.6) * dt
     if (boosting) race.v = Math.max(race.v, VBOOST * 0.9)
@@ -510,11 +711,11 @@ export function KartDriver() {
     const steerIn = (k.has('l') ? 1 : 0) - (k.has('r') ? 1 : 0)
     race.steer = THREE.MathUtils.damp(race.steer, steerIn, 10, dt)
     race.drift = racing && k.has('drift') && Math.abs(race.steer) > 0.3 && race.v > 10
-    if (race.drift) race.gauge = Math.min(1, race.gauge + dt * 0.55)
+    if (race.drift) race.gauge = Math.min(1, race.gauge + dt * 0.55 * cfg.gauge)
     const push = -turn * race.v * race.v * 0.045 * (race.drift ? 0.35 : 1)
     // ❄️ 빙판: 옆으로 미끄러지는 관성 (드리프트일수록 더 미끄러짐)
     const wantLv = race.steer * (3.2 + race.v * 0.12) + push
-    race.lv = THREE.MathUtils.damp(race.lv || 0, wantLv, race.drift ? 1.7 : 3.4, dt)
+    race.lv = THREE.MathUtils.damp(race.lv || 0, wantLv, (race.drift ? 1.7 : 3.4) * cfg.grip, dt)
     race.l += race.lv * dt
     if (Math.abs(race.l) > HALF - 0.55) {
       race.l = Math.sign(race.l) * (HALF - 0.55)
@@ -537,7 +738,7 @@ export function KartDriver() {
       const lapS = ((race.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN
       const prevLapS = ((prevS % TRACK_LEN) + TRACK_LEN) % TRACK_LEN
       if (racing && prevLapS < ps && lapS >= ps && Math.abs(race.l) < 1.4) {
-        race.boostT = now + 1300
+        race.boostT = now + 1300 * cfg.boost
         beep(1200, 0.2, 'triangle', 0.1)
       }
     })
@@ -607,7 +808,7 @@ export function KartDriver() {
   return (
     <>
       <group ref={mine}>
-        <KartModel color={(me && me.shirt) || '#fa5252'} boosting={() => race.boostT > performance.now()} />
+        <KartModel kind={race.kind} color={(me && me.shirt) || '#fa5252'} boosting={() => race.boostT > performance.now()} />
       </group>
       <points ref={snowPts} geometry={SNOW.geo} frustumCulled={false}>
         <pointsMaterial map={flakeTex()} size={0.22} sizeAttenuation transparent depthWrite={false} color="#ffffff" />
@@ -678,7 +879,7 @@ function stepSnow(dt, pts) {
 
 function releaseDrift() {
   if (race.gauge >= 0.5 && race.phase === 'race') {
-    race.boostT = performance.now() + 500 + race.gauge * 900
+    race.boostT = performance.now() + (500 + race.gauge * 900) * cfgOf(race.kind).boost
     beep(1000, 0.18, 'triangle', 0.1)
   }
   race.gauge = 0
@@ -765,6 +966,30 @@ export function KartRanking({ rank }) {
     </div>
   )
 }
+function SledPicker() {
+  const cur = useStore((s) => s.sledKind) || 'santa'
+  const pick = (k) => {
+    useStore.getState().set({ sledKind: k })
+    try {
+      localStorage.setItem('archi-office-3d-sled', k)
+    } catch {}
+    beep(660 + Object.keys(SLEDS).indexOf(k) * 110, 0.08, 'triangle', 0.08)
+  }
+  return (
+    <div className="sled-pick">
+      <div className="sp-t">🎁 탈것 고르기</div>
+      <div className="sp-grid">
+        {Object.entries(SLEDS).map(([k, v]) => (
+          <button key={k} className={'sp-item' + (cur === k ? ' on' : '')} onClick={() => pick(k)}>
+            <span className="e">{v.e}</span>
+            <b>{v.name}</b>
+            <small>{v.desc}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 export function KartStartModal({ onClose }) {
   const rank = useStore((s) => s.kartRank)
   const others = useStore((s) => Object.values(s.remotes).filter((r) => r.floor === 'rooftop' && r.act === 'kart').length)
@@ -784,6 +1009,7 @@ export function KartStartModal({ onClose }) {
         </li>
         <li>노란 ⚡ 발판을 밟아도 부스터 · 눈벽에 부딪히면 감속 (눈보라 펑!)</li>
       </ul>
+      <SledPicker />
       <KartRanking rank={rank} />
       <div className="sheet-foot">
         <button className="ghost" onClick={onClose}>

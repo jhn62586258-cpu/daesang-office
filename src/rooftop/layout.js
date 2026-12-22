@@ -38,7 +38,13 @@ export const ROOF_SPOTS = {
   slide: { x: 25.6, z: 1.85, stand: { x: 24.0, z: 2.9 }, r: 1.7 }, // 🛝 초고속 미끄럼틀
   drafting: { x: 21.7, z: 3.65, stand: { x: 21.7, z: 4.7 }, r: 1.4 }, // 📐 야외 제도 테이블
   hammock: { x: 13.6, z: 5.6, stand: { x: 13.6, z: 6.6 }, r: 1.4 }, // 🪢 해먹 (나무 사이)
-  pyeong: { x: 10.6, z: 7.75, stand: { x: 10.6, z: 6.7 }, r: 1.5 }, // 🛏️ 평상 낮잠 존
+  // ❄️ v28 (옛 평상 자리) 이글루 아지트 + 🏮 겨울 간식 포장마차
+  igloo: { x: 10.0, z: 7.75, stand: { x: 10.0, z: 6.35 }, r: 1.35 },
+  snack: { x: 12.45, z: 8.15, stand: { x: 12.45, z: 7.1 }, r: 1.3 },
+  // ⛄ v28 협동 눈사람 만들기 · 📸 2026 연말 포토존 · 🔥 벽난로 & 핫초코
+  snowbuild: { x: 17.8, z: 4.4, stand: { x: 17.8, z: 5.55 }, r: 1.3 },
+  photo: { x: 19.5, z: 4.0, stand: { x: 19.45, z: 5.2 }, r: 1.3 },
+  fire: { x: 22.95, z: 1.05, stand: { x: 22.95, z: 2.45 }, r: 1.5 },
   footbath: { x: 3.6, z: 7.75, stand: { x: 3.6, z: 6.55 }, r: 1.6 }, // ♨️ 족욕탕
   fish: { x: 26.0, z: 7.05, stand: { x: 23.95, z: 7.05 }, r: 2.0 }, // 🎣 옥상 낚시터 (옛 BBQ 그릴 자리)
   plane: { x: 19.6, z: 8.4, stand: { x: 19.6, z: 7.45 }, r: 1.25 }, // ✈️ 도면 이면지함 (남쪽 난간 옆)
@@ -50,8 +56,7 @@ export const ROOF_SPAWN = { x: 3.0, z: 4.5, rot: Math.PI / 2 } // 엘리베이�
 export const SNOWMEN = [
   { x: 7.5, z: 8.0 },
   { x: 16.6, z: 8.0 },
-  { x: 19.3, z: 4.2 },
-  { x: 22.8, z: 1.5 },
+  { x: 6.2, z: 7.2 },
 ]
 export const TREES = [
   { x: 11.5, z: 5.6 },
@@ -62,7 +67,12 @@ export const SWING = { x: 16.6, z: 1.55, top: 2.45, len: 1.8, half: 0.85 }
 // 해먹
 export const HAMMOCK = { x: 13.6, z: 5.6, y: 0.62, len: 3.0 }
 // 평상 (높이 = 누웠을 때 몸 높이 기준)
-export const PYEONG = { x: 10.6, z: 7.75, w: 2.3, d: 1.35, top: 0.42 }
+export const PYEONG = { x: 10.6, z: 7.75, w: 2.3, d: 1.35, top: 0.42 } // (v28 철거 · 호환용 값)
+// ❄️ 이글루 (문은 북쪽)
+export const IGLOO = { x: 10.0, z: 7.75, r: 1.0 }
+export const SNACK = { x: 12.45, z: 8.15, w: 1.6, d: 0.8 }
+export const FIRE = { x: 22.95, z: 1.05, w: 1.5, d: 0.6 }
+export const COCOA = { x: 21.6, z: 1.25 }
 // 족욕탕 (가로 w · 세로 d · 높이 h)
 export const FOOTBATH = { x: 3.6, z: 7.75, w: 2.4, d: 1.3, h: 0.45 }
 // 피크닉 테이블 (낚시터 옆 쉼터)
@@ -92,7 +102,15 @@ export const roofObstacles = [
   R(TREES[0].x, TREES[0].z, 1.0, 1.0),
   R(TREES[1].x, TREES[1].z, 1.0, 1.0),
   R(13.6, 5.6, 3.0, 0.7), // 해먹
-  R(PYEONG.x, PYEONG.z, PYEONG.w + 0.1, PYEONG.d + 0.1), // 평상
+  // ❄️ 이글루 벽 (북쪽 문만 비움 · 안으로 걸어 들어갈 수 있음)
+  ...Array.from({ length: 14 }, (_, k) => (k / 14) * Math.PI * 2)
+    .filter((a) => Math.sin(a) > -0.6)
+    .map((a) => R(IGLOO.x + Math.cos(a) * IGLOO.r, IGLOO.z + Math.sin(a) * IGLOO.r, 0.42, 0.42)),
+  R(SNACK.x, SNACK.z, SNACK.w, SNACK.d), // 🏮 포장마차
+  R(FIRE.x, FIRE.z, FIRE.w, FIRE.d), // 🔥 벽난로
+  R(COCOA.x, COCOA.z, 0.8, 0.8), // 🍫 핫초코 테이블
+  R(17.8, 4.4, 0.9, 0.9), // ⛄ 협동 눈사람
+  R(19.5, 3.85, 1.9, 0.35), // 📸 포토존 아치
   R(FOOTBATH.x, FOOTBATH.z, FOOTBATH.w + 0.1, FOOTBATH.d + 0.1), // 족욕탕
   R(1.15, 7.4, 0.6, 2.7), // 족욕 존 나무 벤치(서쪽)
   R(POND.x, POND.z, POND.w + 0.1, POND.d + 0.1), // 🎣 낚시 연못
@@ -108,6 +126,10 @@ export const roofObstacles = [
 
 export function roofZone(x, z) {
   const inR = (r) => x > r.x1 && x < r.x2 && z > r.z1 && z < r.z2
+  if (Math.hypot(x - IGLOO.x, z - IGLOO.z) < IGLOO.r) return '❄️ 옥상 · 이글루 아지트'
+  if (Math.hypot(x - SNACK.x, z - SNACK.z) < 1.6) return '🏮 옥상 · 겨울 간식 포장마차'
+  if (Math.hypot(x - FIRE.x, z - FIRE.z) < 2.2) return '🔥 옥상 · 벽난로 쉼터'
+  if (x > 17 && x < 20.6 && z > 3.3 && z < 6) return '📸 옥상 · 연말 포토존'
   if (inR(SPA_DECK)) return '🌿 옥상 · 족욕 존'
   if (inR(FISH_DECK)) return '🌿 옥상 · 낚시터'
   if (Math.hypot(x - ROOF_SPOTS.garden.x, z - ROOF_SPOTS.garden.z) < 2.6) return '🌿 옥상 · 텃밭'

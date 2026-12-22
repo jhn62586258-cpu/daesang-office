@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import Character from './Character'
 import { live, useStore } from './store'
 import { isFree, findPath, nearestFreePoint } from './nav'
-import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, roofZone } from './rooftop/layout'
+import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, IGLOO, FIRE, roofZone } from './rooftop/layout'
+import { ICE_SEAT } from './rooftop/Winter'
 import { Balloons } from './rooftop/RooftopScene'
 import Bonkable from './BonkFx'
 import { KartModel } from './rooftop/Kart'
@@ -282,7 +283,15 @@ export function Player() {
               ? { x: footbathSeatX(), z: FOOTBATH.z - FOOTBATH.d / 2 - 0.02, rot: 0 }
               : kind === 'swing'
                 ? { x: SWING.x, z: SWING.z, rot: Math.PI }
-                : { x: sp.x, z: sp.z, rot: 0 }
+                : kind === 'igloo'
+                  ? { x: IGLOO.x, z: IGLOO.z + 0.2, rot: Math.PI } // ❄️ 이글루 안 쿠션 (문 쪽을 바라봄)
+                  : kind === 'icefish'
+                    ? { x: ICE_SEAT.x, z: ICE_SEAT.z, rot: Math.PI / 2 } // 🎣 얼음 구멍 앞 낚시 의자
+                    : kind === 'fire'
+                      ? { x: FIRE.x, z: FIRE.z + 0.9, rot: Math.PI } // 🔥 벽난로 앞 러그
+                      : kind === 'photo'
+                        ? { x: sp.stand.x, z: sp.stand.z - 0.55, rot: 0 } // 📸 포토존 (카메라를 바라봄)
+                        : { x: sp.x, z: sp.z, rot: 0 }
       glide.current = { x: to.x, z: to.z, rot: to.rot, then: 'act', act: { kind, spot, t0: 0 } }
     }
     // 오브젝트 클릭 → 가까우면 바로, 멀면 걸어가서 도착하면 실행
@@ -496,7 +505,8 @@ export function Player() {
 
     p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
-    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart'
+    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart' || ak === 'igloo' || ak === 'icefish' || ak === 'fire'
+    anim.current.cheer = ak === 'photo' || (ak === 'icefish' && !!p.cheer)
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
@@ -635,6 +645,17 @@ function roofActivityFrame(p, dt) {
     p.y = 0.02
     p.rot = 0
     a.tilt = -0.08 + Math.sin(t * 0.9) * 0.035
+  } else if (a.kind === 'igloo' || a.kind === 'fire') {
+    // ❄️ 이글루 쿠션 · 🔥 벽난로 앞에 앉아 쉬기
+    p.y = -0.12
+    p.rot = Math.PI
+  } else if (a.kind === 'icefish') {
+    // 🎣 얼음 위 낚시 의자
+    p.y = 0.12
+    p.rot = Math.PI / 2
+  } else if (a.kind === 'photo') {
+    p.y = 0
+    p.rot = 0
   } else if (a.kind === 'beanbag') {
     p.y = -0.12
   } else if (a.kind === 'swing') {
@@ -765,7 +786,8 @@ export function RemotePlayer({ r }) {
       j.y = r.act === 'swing' ? actY : THREE.MathUtils.damp(j.y, actY, 8, dt)
     }
     anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
-    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'kart'
+    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'kart' || r.act === 'igloo' || r.act === 'icefish' || r.act === 'fire'
+    anim.current.cheer = r.act === 'photo'
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
     if (group.current) {
@@ -791,7 +813,7 @@ export function RemotePlayer({ r }) {
       {r.act === 'balloon' && <Balloons />}
       {r.act === 'kart' && (
         <group position={[0, -0.18, 0]}>
-          <KartModel color={r.shirt || '#4dabf7'} />
+          <KartModel kind={r.sled || 'santa'} color={r.shirt || '#4dabf7'} />
         </group>
       )}
       <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={(!!r.sitting && !r.riding) || (!!r.act && r.act !== 'balloon')} reaction={reaction} />

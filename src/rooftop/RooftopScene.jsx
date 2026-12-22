@@ -12,6 +12,7 @@ import { W, D } from '../layout'
 import { GiftPile, TwinkleDriver, XmasPine, ColorBulbs, SnowFall, xmasSeason } from '../xmas'
 import { Wreath } from '../Extras'
 import { SnowballLayer } from './Snowball'
+import { Igloo, SnackStall, IceFishLayer, SnowmanBuild, PhotoZone, Fireplace } from './Winter'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, PICNIC } from './layout'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { ArcadeScene } from './arcade/ArcadeScene'
@@ -532,7 +533,7 @@ function StepStones() {
 }
 // 잔디 가장자리 · 디딤돌 옆 작은 정원등
 const LANTERNS = [
-  [7.3, 7.2], [7.3, 5.0], [9.6, 6.2], [12.6, 6.4], [14.6, 6.4], [18.7, 5.0], [18.7, 7.0], [10.0, 8.5], [6.2, 6.3], [20.4, 5.6], [24.8, 5.5],
+  [7.3, 7.2], [7.3, 5.0], [9.2, 6.2], [12.6, 6.4], [14.6, 6.4], [18.7, 7.0], [6.2, 6.3], [20.4, 5.6], [24.8, 5.5],
 ]
 function Lanterns() {
   const timeMode = useStore((s) => s.timeMode)
@@ -1989,7 +1990,13 @@ export default function RooftopScene() {
       {/* ❄️ 은은하게 내리는 눈 */}
       <SnowFall x1={-4} x2={W + 4} z1={-4} z2={D + 4} top={10} n={1100} />
       <Hammock />
-      <Pyeongsang />
+      {/* ❄️ v28 겨울 체험: 이글루 · 포장마차 · 빙어 낚시 · 협동 눈사람 · 포토존 · 벽난로 */}
+      <Igloo />
+      <SnackStall />
+      <IceFishLayer />
+      <SnowmanBuild />
+      <PhotoZone />
+      <Fireplace />
       <FootBath />
       <PicnicTable />
       <Swing />

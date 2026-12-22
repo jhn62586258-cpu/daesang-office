@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore } from './store'
+import { FishBread, Goguma, Mug, Steam as WSteam } from './rooftop/Winter'
 
 const SKIN = '#f6d3b8'
 
@@ -26,6 +27,7 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
   const amt = useRef(0)
   const sit = useRef(0)
   const air = useRef(0)
+  const cheer = useRef(0)
 
   useFrame((_, dt) => {
     const moving = anim.current?.moving
@@ -33,6 +35,7 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
     amt.current = THREE.MathUtils.damp(amt.current, moving ? 1 : 0, 10, dt)
     sit.current = THREE.MathUtils.damp(sit.current, sitting ? 1 : 0, 9, dt)
     air.current = THREE.MathUtils.damp(air.current, anim.current?.air ? 1 : 0, 16, dt) // 🦘 공중 자세
+    cheer.current = THREE.MathUtils.damp(cheer.current, anim.current?.cheer ? 1 : 0, 9, dt) // 📸 만세 포즈 (v28)
     phase.current += dt * (moving ? 11 : 2)
     const s = Math.sin(phase.current) * amt.current
     const k = sit.current
@@ -49,6 +52,19 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
       const target = holding ? -1.25 : (s * 0.6 * (1 - k) + (-0.85 - typing) * k) * (1 - a) - 2.6 * a
       armR.current.rotation.x = THREE.MathUtils.damp(armR.current.rotation.x, target, 12, dt)
     }
+    // 📸 만세 · 브이 포즈 (포토존 · 낚은 것 들어 올리기)
+    const ch = cheer.current
+    if (ch > 0.01) {
+      const wave = Math.sin(phase.current * 3) * 0.12
+      if (armL.current) {
+        armL.current.rotation.x = THREE.MathUtils.lerp(armL.current.rotation.x, -2.75 + wave, ch)
+        armL.current.rotation.z = THREE.MathUtils.lerp(armL.current.rotation.z, -0.45, ch)
+      }
+      if (armR.current) {
+        armR.current.rotation.x = THREE.MathUtils.lerp(armR.current.rotation.x, -2.75 - wave, ch)
+        armR.current.rotation.z = 0.45 * ch
+      }
+    } else if (armR.current) armR.current.rotation.z = 0
     if (body.current)
       body.current.position.y =
         (Math.abs(Math.sin(phase.current)) * 0.05 * amt.current + (1 - amt.current) * Math.sin(phase.current * 0.8) * 0.008) * (1 - k) + 0.03 * k
@@ -209,6 +225,18 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
 }
 
 function HeldItem({ kind }) {
+  // 🐟 v28 붕어빵 · 🍠 군고구마 · 🍫 핫초코 (김이 모락모락)
+  if (kind === 'fishbread' || kind === 'goguma' || kind === 'cocoa')
+    return (
+      <group position={[0.03, -0.37, 0.07]}>
+        {kind === 'fishbread' && <FishBread rotation={[0, Math.PI / 2, 0.3]} scale={1.15} />}
+        {kind === 'goguma' && <Goguma rotation={[0.4, 0, 0]} scale={1.1} />}
+        {kind === 'cocoa' && <Mug color="#c92a2a" />}
+        <group position={[0, kind === 'cocoa' ? 0.12 : 0.06, 0]}>
+          <WSteam n={4} h={0.32} w={0.04} size={0.028} speed={0.55} />
+        </group>
+      </group>
+    )
   if (kind === 'coffee')
     return (
       <group position={[0.03, -0.36, 0.05]} rotation={[1.25, 0, 0]}>

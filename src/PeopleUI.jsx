@@ -800,7 +800,7 @@ export function endCleanup() {
   if (!c) return
   st.set({ cleanup: null, modal: st.modal === 'cleanup' ? null : st.modal })
   if (musicMode() === 'clean') {
-    if (c.wasMusic || st.musicOn) startMusic('xmas').catch(() => {})
+    if (c.wasMusic || st.musicOn) startMusic('lofi').catch(() => {})
     else stopMusic()
   }
   sysMsg('✨ 대청소 끝! 모두 수고하셨어요.')

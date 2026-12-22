@@ -2351,3 +2351,28 @@ body.pantry-on { overflow: hidden; }
 .snow-toast { position: fixed; left: 50%; top: 112px; transform: translateX(-50%); z-index: 60; background: #1c7ed6; color: #fff; font-weight: 800; padding: 9px 18px; border-radius: 20px; box-shadow: 0 6px 18px rgba(28,126,214,.35); animation: snowToast .35s ease-out; }
 @keyframes snowToast { from { opacity: 0; transform: translate(-50%, -8px) } to { opacity: 1; transform: translate(-50%, 0) } }
 @media (max-width: 760px) { .snow-ctl { top: 96px; } .snow-ctl .hint { display: none; } }
+
+/* ═════════ ❄️ v28 겨울 체험 ═════════ */
+.pill.bgm-btn { margin-left: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 2px solid #7048e8; background: #fff; color: #5f3dc4; font-weight: 800; font-size: 12.5px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.pill.bgm-btn.on { background: #7048e8; color: #fff; }
+.pill.bgm-btn .tb-eq { position: static; }
+@media (max-width: 760px) { .pill.bgm-btn { padding: 0 9px; font-size: 11.5px; } }
+.sled-pick { margin: 10px 0 12px; }
+.sled-pick .sp-t { font-weight: 900; font-size: 13px; margin-bottom: 6px; color: #1864ab; }
+.sled-pick .sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sled-pick .sp-item { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; border: 2px solid #dee2e6; background: #f8f9fa; border-radius: 12px; padding: 7px 9px; cursor: pointer; }
+.sled-pick .sp-item .e { grid-row: span 2; font-size: 24px; line-height: 1.4; }
+.sled-pick .sp-item b { font-size: 13px; color: #212529; }
+.sled-pick .sp-item small { font-size: 11px; color: #868e96; }
+.sled-pick .sp-item.on { border-color: #1c7ed6; background: #e7f5ff; box-shadow: 0 0 0 2px rgba(28,126,214,.15); }
+.roof-hud .rh-sub { font-size: 12px; color: #495057; margin: 4px 0 2px; }
+.ice-catch { margin: 6px 0 2px; padding: 6px 12px; border-radius: 12px; background: #e7f5ff; color: #1864ab; font-size: 13px; animation: iceCatch .4s ease-out; }
+.ice-catch b { font-size: 15px; }
+.ice-catch span { margin-left: 6px; font-size: 11.5px; color: #495057; }
+.ice-catch.rare { background: linear-gradient(90deg, #fff3bf, #ffe066); color: #8a5a00; }
+@keyframes iceCatch { 0% { transform: scale(.7); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+/* 📸 포토 모드: 3D 화면만 남기기 */
+body.photo-mode #root > *:not(:first-child) { display: none !important; }
+body.photo-mode .head-tag, body.photo-mode .floating-tag { opacity: .9; }
+.photo-exit { position: fixed; right: 16px; bottom: 16px; z-index: 9999; border: 0; border-radius: 18px; padding: 8px 14px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; opacity: .55; transition: opacity .2s; }
+.photo-exit:hover { opacity: 1; }

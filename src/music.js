@@ -90,8 +90,27 @@ const CLEAN = {
   chords: ['C', 'G7', 'C', 'G', 'C', 'F', 'G7', 'C'],
 }
 
+// v28 · 🎵 고요한 밤 (F. X. Gruber, 1818 · 퍼블릭 도메인) — 로파이 캐롤용 3/4박
+const G4 = 67, A4 = 69, B4 = 71, E4 = 64, F4 = 65, D4 = 62, C4 = 60
+const SILENT = {
+  name: '고요한 밤',
+  bpm: 84,
+  beatsPerBar: 3,
+  melody: [
+    [G4, 1.5], [A4, 0.5], [G4, 1], [E4, 3],
+    [G4, 1.5], [A4, 0.5], [G4, 1], [E4, 3],
+    [D5, 2], [D5, 1], [B4, 3],
+    [C5, 2], [C5, 1], [G4, 3],
+    [A4, 2], [A4, 1], [C5, 1.5], [B4, 0.5], [A4, 1], [G4, 1.5], [A4, 0.5], [G4, 1], [E4, 3],
+    [A4, 2], [A4, 1], [C5, 1.5], [B4, 0.5], [A4, 1], [G4, 1.5], [A4, 0.5], [G4, 1], [E4, 3],
+    [D5, 2], [D5, 1], [F5, 1.5], [D5, 0.5], [B4, 1], [C5, 3], [E5, 3],
+    [C5, 1], [G4, 1], [E4, 1], [G4, 1.5], [F4, 0.5], [D4, 1], [C4, 6],
+  ],
+  chords: ['C', 'C', 'C', 'C', 'G', 'G', 'C', 'C', 'F', 'F', 'C', 'C', 'F', 'F', 'C', 'C', 'G', 'G7', 'C', 'C', 'C', 'G7', 'C', 'C'],
+}
+const lofi = (s, bpm) => ({ ...s, name: s.name + ' (lo-fi)', bpm, timbre: 'rhodes', lofi: true })
 const SONGS = [JINGLE, WEWISH]
-const LISTS = { xmas: SONGS, clean: [CLEAN] }
+const LISTS = { xmas: SONGS, clean: [CLEAN], lofi: [lofi(SILENT, 72), lofi(JINGLE, 86), lofi(WEWISH, 80)] }
 let mode = 'xmas'
 let curTimbre = 'box'
 
@@ -117,6 +136,18 @@ function buildSong(song) {
       if (song.beatsPerBar === 4) ev.push({ t: (b0 + k + 0.5) * spb, midi: notes[1 + (k % 3)] + 12, dur: spb / 2, vel: 0.22, kind: 'acc' })
     }
   })
+  // 🥁 로파이: 부드러운 킥 · 림 스네어 · 스윙 하이햇
+  if (song.lofi) {
+    const bpb = song.beatsPerBar
+    for (let b = 0; b < total + 2; b++) {
+      const inBar = (b - offset + bpb * 100) % bpb
+      if (inBar === 0) ev.push({ t: b * spb, kind: 'kick' })
+      if (bpb === 4 && inBar === 2) ev.push({ t: (b + 0.5) * spb, kind: 'kick' })
+      if ((bpb === 4 && (inBar === 1 || inBar === 3)) || (bpb === 3 && inBar === 2)) ev.push({ t: b * spb, kind: 'snare' })
+      ev.push({ t: b * spb, kind: 'hat' })
+      ev.push({ t: (b + 0.58) * spb, kind: 'hat' })
+    }
+  }
   ev.sort((a, b) => a.t - b.t)
   return { ev, length: total * spb + spb * 3 } // 곡 사이 3박 쉼
 }
@@ -132,6 +163,78 @@ function makeImpulse(seconds, decay) {
   return buf
 }
 
+let toneF = null
+let noiseBuf = null
+let crackle = null
+function noise() {
+  if (noiseBuf) return noiseBuf
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const d = noiseBuf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  return noiseBuf
+}
+function drum(kind, t) {
+  if (kind === 'kick') {
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    o.frequency.setValueAtTime(110, t)
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.22)
+    g.gain.setValueAtTime(0.42, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
+    o.connect(g).connect(dry)
+    o.start(t)
+    o.stop(t + 0.32)
+    return
+  }
+  const s = ctx.createBufferSource()
+  s.buffer = noise()
+  const f = ctx.createBiquadFilter()
+  const g = ctx.createGain()
+  if (kind === 'snare') {
+    f.type = 'bandpass'
+    f.frequency.value = 1700
+    f.Q.value = 0.8
+    g.gain.setValueAtTime(0.16, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
+  } else {
+    f.type = 'highpass'
+    f.frequency.value = 6500
+    g.gain.setValueAtTime(0.035 + Math.random() * 0.015, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045)
+  }
+  s.connect(f).connect(g).connect(dry)
+  s.start(t, Math.random() * 0.5, 0.2)
+}
+// 📻 LP 판 지지직 (로파이 분위기)
+function setCrackle(on) {
+  if (on && !crackle) {
+    const len = ctx.sampleRate * 3
+    const b = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = b.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.012 + (Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.6 : 0)
+    const s = ctx.createBufferSource()
+    s.buffer = b
+    s.loop = true
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 5000
+    const g = ctx.createGain()
+    g.gain.value = 0.35
+    s.connect(f).connect(g).connect(master)
+    s.start()
+    crackle = s
+  } else if (!on && crackle) {
+    try {
+      crackle.stop()
+    } catch {}
+    crackle = null
+  }
+}
+function applyMode() {
+  const lf = mode === 'lofi'
+  if (toneF) toneF.frequency.setTargetAtTime(lf ? 2300 : 5200, ctx.currentTime, 0.3)
+  setCrackle(lf)
+}
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)()
   const comp = ctx.createDynamicsCompressor()
@@ -143,6 +246,7 @@ function build() {
   const tone = ctx.createBiquadFilter() // 너무 쨍하지 않게 고음 살짝 정리
   tone.type = 'lowpass'
   tone.frequency.value = 5200
+  toneF = tone
   master.connect(tone)
   tone.connect(comp)
   dry = ctx.createGain()
@@ -158,6 +262,8 @@ function build() {
 
 // 오르골 한 음: 금속 빗살을 튕긴 듯 빠르게 사라지는 소리
 function pluck(midi, t, vel, kind) {
+  if (kind === 'kick' || kind === 'snare' || kind === 'hat') return drum(kind, t)
+  if (curTimbre === 'rhodes') return rhodes(midi, t, vel, kind)
   const f = mtof(midi)
   const out = ctx.createGain()
   const marimba = curTimbre === 'marimba'
@@ -194,6 +300,34 @@ function pluck(midi, t, vel, kind) {
     g.connect(out)
     o.start(t)
     o.stop(t + dec + 0.05)
+  }
+}
+
+// 🎹 로파이 일렉트릭 피아노 (부드러운 사인 + 살짝 흔들리는 피치)
+function rhodes(midi, t, vel, kind) {
+  const f = mtof(midi)
+  const out = ctx.createGain()
+  out.gain.value = kind === 'bass' ? 0.2 : kind === 'acc' ? 0.07 : 0.16
+  out.connect(dry)
+  out.connect(verb)
+  const dec = kind === 'bass' ? 2.4 : kind === 'mel' ? 1.9 : 1.2
+  for (const [mult, amp, d, type] of [
+    [1, 1, dec, 'sine'],
+    [2, 0.18, dec * 0.45, 'sine'],
+    [1, 0.25, dec * 0.6, 'triangle'],
+  ]) {
+    const o = ctx.createOscillator()
+    o.type = type
+    o.frequency.value = f * mult
+    o.detune.value = (Math.random() - 0.5) * 10 - 6
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(amp * vel, t + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d)
+    o.connect(g)
+    g.connect(out)
+    o.start(t)
+    o.stop(t + d + 0.05)
   }
 }
 
@@ -239,10 +373,12 @@ export async function startMusic(m = 'xmas') {
     songIdx = 0
     songLen = loadSong()
     songStart = ctx.currentTime + 0.15
+    applyMode()
     return
   }
   mode = m
   playing = true
+  applyMode()
   songIdx = 0
   songLen = loadSong()
   songStart = ctx.currentTime + 0.15
@@ -256,6 +392,7 @@ export function stopMusic() {
   if (!ctx || !playing) return
   playing = false
   clearInterval(timer)
+  setCrackle(false)
   master.gain.cancelScheduledValues(ctx.currentTime)
   master.gain.setValueAtTime(master.gain.value, ctx.currentTime)
   master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8)

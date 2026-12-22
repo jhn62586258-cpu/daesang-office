@@ -1341,10 +1341,6 @@ export function HUD() {
         <StockChip />
         <span className="tb-sep" />
         <WeatherIcon />
-        <button className={'tb-ic' + (musicOn ? ' on' : '')} onClick={toggleMusic} title={musicOn ? '배경음악 끄기 (🎄 캐롤 오르골 재생 중)' : '배경음악 켜기 (🎄 캐롤 오르골)'}>
-          {musicOn ? '🎵' : '🔇'}
-          {musicOn && <i className="tb-eq" />}
-        </button>
         <button className={'tb-ic' + (overview ? ' on' : '')} onClick={() => useStore.getState().toggleOverview()} title={overview ? '시점 전환: 내 캐릭터 시점으로' : '시점 전환: 전체 평면(쿼터뷰) 보기'}>
           {overview ? '🎯' : '🗺️'}
         </button>
@@ -1359,6 +1355,10 @@ export function HUD() {
         </button>
         <XmasButton />
         <PantryButton />
+        <button className={'pill bgm-btn' + (musicOn ? ' on' : '')} onClick={toggleMusic} title={musicOn ? '캐롤 BGM 끄기 (잔잔한 크리스마스 캐롤 로파이 재생 중)' : '캐롤 BGM 켜기 — 잔잔한 크리스마스 캐롤 로파이 (Web Audio 실시간 연주)'}>
+          🎵 캐롤 BGM {musicOn ? 'ON' : 'OFF'}
+          {musicOn && <i className="tb-eq" />}
+        </button>
       </div>
 
       {/* ───── 오른쪽 아래: 아이콘 메뉴 + 내 프로필 ───── */}
@@ -1445,7 +1445,7 @@ async function toggleMusic() {
     st.set({ musicOn: false })
   } else {
     try {
-      await startMusic()
+      await startMusic('lofi') // 🎵 v28 캐롤 로파이
       useStore.getState().set({ musicOn: true })
     } catch {
       sysMsg('🔇 이 브라우저에서는 소리를 재생할 수 없어요.')

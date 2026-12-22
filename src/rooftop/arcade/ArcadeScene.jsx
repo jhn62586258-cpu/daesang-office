@@ -469,15 +469,28 @@ function FishingPond({ onClick, ptr }) {
   const fish = useRef([])
   const water = useMemo(() => {
     const t = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#2f8fb8'
+      // ❄️ v28 꽁꽁 언 빙판 (금 간 얼음 · 하얀 서리)
+      g.fillStyle = '#bfe3f7'
       g.fillRect(0, 0, w, h)
-      for (let i = 0; i < 60; i++) {
-        g.strokeStyle = `rgba(255,255,255,${0.06 + Math.random() * 0.1})`
-        g.lineWidth = 2
+      for (let i = 0; i < 18; i++) {
+        const gr = g.createRadialGradient(Math.random() * w, Math.random() * h, 0, Math.random() * w, Math.random() * h, 60)
+        gr.addColorStop(0, 'rgba(255,255,255,0.5)')
+        gr.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = gr
+        g.fillRect(0, 0, w, h)
+      }
+      g.strokeStyle = 'rgba(255,255,255,0.85)'
+      g.lineWidth = 1.5
+      for (let i = 0; i < 16; i++) {
+        let x = Math.random() * w
+        let y = Math.random() * h
         g.beginPath()
-        const x = Math.random() * w
-        const y = Math.random() * h
-        g.ellipse(x, y, 14 + Math.random() * 22, 4 + Math.random() * 5, 0, 0, Math.PI * 2)
+        g.moveTo(x, y)
+        for (let k = 0; k < 4; k++) {
+          x += (Math.random() - 0.5) * 60
+          y += (Math.random() - 0.5) * 60
+          g.lineTo(x, y)
+        }
         g.stroke()
       }
     })
@@ -495,26 +508,19 @@ function FishingPond({ onClick, ptr }) {
         g.strokeRect(6, 6, w - 12, h - 12)
         g.textAlign = 'center'
         g.fillStyle = '#fff'
-        g.font = `900 40px ${FONT}`
-        g.fillText('옥상 낚시터', w / 2, 70)
+        g.font = `900 32px ${FONT}`
+        g.fillText('얼음 빙판 낚시터', w / 2, 70)
         g.font = `56px ${FONT}`
         g.fillText('🎣', w / 2, 140)
         g.fillStyle = '#ffd43b'
         g.font = `800 22px ${FONT}`
-        g.fillText('대물을 노려라!', w / 2, 180)
+        g.fillText('빙어 축제 개장!', w / 2, 180)
       }),
     []
   )
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    water.offset.set(t * 0.012, t * 0.008)
-    fish.current.forEach((m, i) => {
-      if (!m) return
-      const a = t * (0.35 + i * 0.12) + i * 2
-      const r = 0.45 + i * 0.22
-      m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r * 0.85)
-      m.rotation.y = -a
-    })
+    void t
   })
   const rimH = 0.38
   return (
@@ -531,29 +537,42 @@ function FishingPond({ onClick, ptr }) {
           <meshStandardMaterial color="#adb5bd" roughness={0.9} />
         </mesh>
       ))}
-      {/* 물 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]}>
+      {/* ❄️ 빙판 + 가운데 둥근 얼음 구멍 */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.34, 0]} receiveShadow>
         <planeGeometry args={[P.w - 0.2, P.d - 0.2]} />
-        <meshStandardMaterial map={water} color="#7fd0f0" transparent opacity={0.92} roughness={0.15} metalness={0.1} />
+        <meshStandardMaterial map={water} color="#ffffff" roughness={0.08} metalness={0.15} />
       </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.345, 0]}>
+        <circleGeometry args={[0.3, 28]} />
+        <meshStandardMaterial color="#0b3a55" roughness={0.1} />
+      </mesh>
+      {Array.from({ length: 10 }, (_, i) => (
+        <mesh key={'ic' + i} position={[Math.cos((i / 10) * Math.PI * 2) * 0.36, 0.37, Math.sin((i / 10) * Math.PI * 2) * 0.36]} rotation={[i, i * 2, 0]}>
+          <dodecahedronGeometry args={[0.06 + (i % 3) * 0.015, 0]} />
+          <meshStandardMaterial color="#e7f5ff" roughness={0.2} transparent opacity={0.9} />
+        </mesh>
+      ))}
+      {/* 접이식 낚시 의자 */}
+      <group position={[-0.75, 0.34, 0]}>
+        <mesh position={[0, 0.2, 0]}>
+          <boxGeometry args={[0.34, 0.04, 0.34]} />
+          <meshStandardMaterial color="#1971c2" />
+        </mesh>
+        {[[-0.14, -0.14], [0.14, 0.14], [-0.14, 0.14], [0.14, -0.14]].map(([x, z], i) => (
+          <mesh key={i} position={[x, 0.1, z]} rotation={[x * z > 0 ? 0.3 : -0.3, 0, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.22]} />
+            <meshStandardMaterial color="#495057" />
+          </mesh>
+        ))}
+        <mesh position={[0.3, 0.07, 0.28]}>
+          <boxGeometry args={[0.3, 0.14, 0.2]} />
+          <meshStandardMaterial color="#e03131" />
+        </mesh>
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]}>
         <planeGeometry args={[P.w - 0.2, P.d - 0.2]} />
         <meshStandardMaterial color="#14506b" />
       </mesh>
-      {/* 물고기 그림자 */}
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} ref={(m) => (fish.current[i] = m)} scale={[1, 1, 0.45]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[i === 3 ? 0.16 : 0.1, 12]} />
-          <meshBasicMaterial color={i === 3 ? '#e8b13a' : '#0b3a4f'} transparent opacity={i === 3 ? 0.75 : 0.5} />
-        </mesh>
-      ))}
-      {/* 연잎 */}
-      {[[0.7, -0.8, 0.22], [-0.85, 0.65, 0.18], [0.95, 0.75, 0.15]].map(([x, z, r], i) => (
-        <mesh key={i} position={[x, 0.31, z]} rotation={[-Math.PI / 2, 0, i]}>
-          <circleGeometry args={[r, 16, 0.3, Math.PI * 1.8]} />
-          <meshStandardMaterial color="#51cf66" side={THREE.DoubleSide} />
-        </mesh>
-      ))}
       {/* 낚싯대 거치대 + 접이식 의자 (서쪽 · 다가설 자리 쪽) */}
       <group position={[-P.w / 2 - 0.05, 0, -0.55]}>
         <mesh position={[0, 0.5, 0]}>
@@ -596,7 +615,7 @@ function Bobber() {
     const t = clock.elapsedTime
     const k = ph === 'cast' ? Math.min(1, (performance.now() - fishLive.at) / 700) : 1
     const x = -0.75 + fishLive.power * 1.55
-    let y = 0.32 + Math.sin(t * 2.2) * 0.01
+    let y = 0.37 + Math.sin(t * 2.2) * 0.01
     if (ph === 'nibble') y += Math.sin(t * 50) * 0.015
     if (ph === 'bite') y -= 0.05 + Math.sin(t * 30) * 0.02
     if (ph === 'reel') y += Math.sin(t * 25) * 0.03 * (1 + fishLive.tension)

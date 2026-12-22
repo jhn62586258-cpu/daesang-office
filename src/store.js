@@ -140,6 +140,16 @@ export const useStore = create((set, get) => ({
   eyeRank: [], // 📐 도면 눈대중 명예의 전당 [{ by, score, at }]
   pantry: false, // 🍬 v26 탕비실 대작전 (전용 게임 화면)
   snowMode: false, // ❄️ v27 옥상 눈싸움 (클릭 = 던지기)
+  sledKind: (() => {
+    try {
+      return localStorage.getItem('archi-office-3d-sled') || 'santa' // 🛷 v28 탈것
+    } catch {
+      return 'santa'
+    }
+  })(),
+  snowStage: undefined, // ⛄ v28 협동 눈사람 단계 (0~6)
+  snowBy: '',
+  iceCatch: null, // 🎣 v28 빙어 낚시 결과
   snowHits: 0,
   snowToast: null,
   xmasOutfit: (() => {
