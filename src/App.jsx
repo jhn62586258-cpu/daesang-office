@@ -17,8 +17,7 @@ import { useStore } from './store'
 import { START } from './layout'
 import RooftopScene from './rooftop/RooftopScene'
 import { RooftopUI } from './rooftop/RoofUI'
-import ShooterScene from './shooter/ShooterScene'
-import { ShooterOverlay } from './shooter/ShooterHUD'
+import { PantryOverlay } from './PantryGame'
 
 function Remotes() {
   const remotes = useStore((s) => s.remotes)
@@ -33,7 +32,7 @@ let started = false
 export default function App() {
   const joined = useStore((s) => s.joined)
   const floor = useStore((s) => s.floor)
-  const shooter = useStore((s) => s.shooter)
+  const pantry = useStore((s) => s.pantry) // 🍬 게임 중엔 오피스 3D 렌더링을 멈춤
   useEffect(() => {
     if (started) return
     started = true
@@ -46,6 +45,7 @@ export default function App() {
     <>
       <Canvas
         shadows
+        frameloop={pantry ? 'never' : 'always'}
         dpr={[1, 2]}
         camera={{ fov: 45, position: [START.x, 14, START.z + 12], near: 0.1, far: 200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
@@ -60,7 +60,6 @@ export default function App() {
         {joined && <Player />}
         <Remotes />
         <CameraRig />
-        {shooter && floor !== 'rooftop' && <ShooterScene />}
       </Canvas>
       <HUD />
       <Chat />
@@ -75,11 +74,11 @@ export default function App() {
       <GuideModalHost />
       <ActionPanel />
       <RooftopUI />
-      <ShooterOverlay />
       <JumpButton />
       <Modals />
       <EntryModal />
       <ConfirmDialog />
+      <PantryOverlay />
     </>
   )
 }

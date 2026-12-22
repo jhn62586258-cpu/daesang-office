@@ -10,6 +10,7 @@ import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, roofZone } from './roofto
 import { Balloons } from './rooftop/RooftopScene'
 import Bonkable from './BonkFx'
 import { KartModel } from './rooftop/Kart'
+import { throwSnow } from './rooftop/Snowball'
 import { zoneAt, PANTRY, W, D, seats, chairOf, ROULETTE } from './layout'
 import { TREE, COFFEE, MODELS, STROLLER, NIRO, STORY, NOTION } from './furniture'
 import { Stroller } from './Extras'
@@ -160,7 +161,7 @@ export function Player() {
       afterStand.current = then || null
     }
     const down = (e) => {
-      if (typing() || useStore.getState().modal || useStore.getState().zen || useStore.getState().roofMode || useStore.getState().shooter) return // v19 건축가·카트 모드 · v25 슈팅 모드는 각자 키를 씀
+      if (typing() || useStore.getState().modal || useStore.getState().zen || useStore.getState().roofMode) return // v19 건축가·카트 모드는 각자 키를 씀
       const act = live.player.activity
       if (act && act.kind === 'balloon') {
         // 🎈 Space 상승 · Shift 하강
@@ -198,7 +199,9 @@ export function Player() {
     const blur = () => keys.clear()
     const click = (e) => {
       const { x, z } = e.detail
-      if (useStore.getState().roofMode || useStore.getState().shooter) return // v25 슈팅 모드는 클릭 = 발사
+      if (useStore.getState().roofMode) return
+      // ❄️ v27 눈싸움 ON: 옥상 눈밭 클릭 = 그쪽으로 눈덩이 던지기 (이동은 WASD)
+      if (useStore.getState().snowMode && useStore.getState().floor === 'rooftop' && !live.player.activity && !seatInfo.current) return void throwSnow(x, z)
       const act = live.player.activity
       if (act && act.kind === 'balloon') return // 비행 중에는 [착지하기]로
       if (act) return endActivity({ x, z })
@@ -213,7 +216,6 @@ export function Player() {
       goTo(x, z)
     }
     const sit = (e) => {
-      if (useStore.getState().shooter) return
       const idx = e.detail.idx
       if (seatInfo.current || glide.current) return
       const p = live.player
@@ -492,11 +494,11 @@ export function Player() {
     const lying = ak === 'hammock' || ak === 'pyeong'
     anim.current.air = p.y > 0.02 && !ak
 
-    p.moving = moving || !!glide.current || !!(live.sh && live.sh.moving) // v25 슈팅 모드 이동
+    p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
     anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart'
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
-    if (idle.current > 1.4 && !live.overview && !live.sh) p.rot = dampAngle(p.rot, 0, 3, dt)
+    if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
       group.current.position.set(p.x, p.y, p.z)
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
@@ -572,11 +574,11 @@ export function Player() {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
+            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} name={me.name} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} />
+        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} name={me.name} />
       )}
       </Bonkable>
       {roofAct === 'balloon' && <Balloons />}
@@ -779,11 +781,11 @@ export function RemotePlayer({ r }) {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
+            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} name={r.name} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} />
+        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} name={r.name} />
       )}
       </Bonkable>
       {r.act === 'balloon' && <Balloons />}
@@ -830,7 +832,7 @@ export function CameraRig() {
   }, [gl])
   useFrame((_, dt) => {
     const p = live.player
-    if (useStore.getState().zen || useStore.getState().roofMode || useStore.getState().shooter) return // 🌙 멍때리기 · 🏗️ 건축가 · 🏎️ 카트 · 🔫 슈팅 모드는 각자 카메라를 맡음
+    if (useStore.getState().zen || useStore.getState().roofMode) return // 🌙 멍때리기 · 🏗️ 건축가 · 🏎️ 카트 모드는 옥상 장면이 카메라를 맡음
     let tx, ty, tz, lx, lz
     const fy = p.activity && p.activity.kind === 'balloon' ? p.y : 0 // 🎈 비행 높이 따라가기
     if (live.overview) {

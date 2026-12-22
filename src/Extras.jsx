@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BOARD, ROULETTE } from './layout'
 import { live, useStore } from './store'
+import { xmasSeason } from './xmas'
 import { RESTAURANTS, WHEEL_COLORS } from './restaurants'
 import { noteAuthor, kstToday, ddayLabel } from './notes'
 import { openNotion } from './UI'
@@ -1144,7 +1145,7 @@ export function Weather3D({ W, D }) {
   const precip = override || (weather ? weather.precip : 'none')
   return (
     <>
-      <Snow W={W} D={D} active={precip === 'snow'} />
+      <Snow W={W} D={D} active={precip === 'snow' || (xmasSeason() && precip !== 'rain')} /> {/* 🎄 연말엔 잔잔한 눈 */}
       <Rain W={W} D={D} active={precip === 'rain'} />
     </>
   )

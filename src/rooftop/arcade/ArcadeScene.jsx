@@ -200,13 +200,13 @@ function FameBoard({ onClick, ptr }) {
     const iv = setInterval(() => setSi((i) => i + 1), 6000)
     return () => clearInterval(iv)
   }, [])
-  // 6초마다 페이지 전환: ① 카트·리듬·두더지·펀치·낚시 ② 배구·홈런 더비·편대전·연타·서바이벌 · 리듬 곡도 돌아가며
+  // 6초마다 페이지 전환: ① 카트·리듬·두더지·펀치·낚시 ② 배구·홈런 더비·편대전·연타·탕비실 대작전 · 리듬 곡도 돌아가며
   const page = si % 2
   const song = songs[Math.floor(si / 2) % songs.length]
   const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|') + '#' + song.key + '#' + page
   const t = useMemo(() => {
     // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
-    const pick = (page ? ['volley', 'derby', 'space', 'punchMash', 'survival'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
+    const pick = (page ? ['volley', 'derby', 'space', 'punchMash', 'pantry'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
     return canvasTex(1280, 720, (g, w, h) => {
       g.fillStyle = '#07061a'
       g.fillRect(0, 0, w, h)

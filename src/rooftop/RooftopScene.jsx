@@ -9,6 +9,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { W, D } from '../layout'
+import { GiftPile, TwinkleDriver, XmasPine, ColorBulbs, SnowFall, xmasSeason } from '../xmas'
+import { Wreath } from '../Extras'
+import { SnowballLayer } from './Snowball'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, PICNIC } from './layout'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { ArcadeScene } from './arcade/ArcadeScene'
@@ -61,6 +64,12 @@ const SKY = {
   day: { top: '#4f9de0', mid: '#a8d8f5', bot: '#eaf6fc', stars: 0 },
   sunset: { top: '#36457a', mid: '#e07a5f', bot: '#ffd49a', stars: 0.15 },
   night: { top: '#050a1c', mid: '#14204a', bot: '#2c3b6e', stars: 1 },
+}
+// 🎄 v27 연말 시즌: 포근한 겨울 저녁 · 밤하늘 톤 (별이 낮에도 은은하게)
+if (xmasSeason()) {
+  Object.assign(SKY.day, { top: '#46598f', mid: '#9db0d6', bot: '#f6dcc8', stars: 0.25 })
+  Object.assign(SKY.sunset, { top: '#262c5c', mid: '#a86d8c', bot: '#f3b58a', stars: 0.55 })
+  Object.assign(SKY.night, { top: '#040919', mid: '#16224f', bot: '#33447c', stars: 1 })
 }
 const ZEN_SEQ = ['sunset', 'sunset', 'night', 'night', 'night', 'sunset'] // 멍때리기: 노을 → 밤하늘 → 다시 노을
 function RoofSky() {
@@ -354,6 +363,86 @@ function grassTex() {
     }
   })
 }
+// ❄️ v27 새하얀 눈밭 (푸른 그늘 · 반짝이)
+function snowFieldTex() {
+  return tex(512, 512, (g) => {
+    g.fillStyle = '#f4f7fb'
+    g.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 40; i++) {
+      const x = Math.random() * 512
+      const y = Math.random() * 512
+      const r = 30 + Math.random() * 70
+      const gr = g.createRadialGradient(x, y, 0, x, y, r)
+      const blue = Math.random() < 0.5
+      gr.addColorStop(0, blue ? 'rgba(206,220,238,0.55)' : 'rgba(255,255,255,0.8)')
+      gr.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = gr
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+        g.beginPath(); g.arc(x + ox, y + oy, r, 0, Math.PI * 2); g.fill()
+      }
+    }
+    for (let i = 0; i < 1800; i++) {
+      g.fillStyle = Math.random() < 0.15 ? 'rgba(170,200,235,0.6)' : 'rgba(255,255,255,0.95)'
+      g.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5)
+    }
+  })
+}
+// 난간 · 데크 가장자리에 소복이 쌓인 눈더미
+function SnowDrifts() {
+  const list = useMemo(() => {
+    seed = 77
+    const out = []
+    for (let x = 1; x < W - 1; x += 1.3 + rnd() * 0.8) {
+      out.push([x, 0.95 + rnd() * 0.15, 0.6 + rnd() * 0.25])
+      out.push([x + 0.4, D - 0.95 - rnd() * 0.15, 0.6 + rnd() * 0.25])
+    }
+    return out
+  }, [])
+  return (
+    <group>
+      {list.map(([x, z, s], i) => (
+        <mesh key={i} position={[x, 0.03, z]} scale={[s, 0.18 * s, s * 0.6]}>
+          <sphereGeometry args={[0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color="#fbfdff" roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+function snowGrassTex() {
+  return tex(512, 512, (g) => {
+    g.fillStyle = '#86b86a'
+    g.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 5200; i++) {
+      const x = Math.random() * 512
+      const y = Math.random() * 512
+      g.strokeStyle = `hsla(${95 + Math.random() * 20}, ${30 + Math.random() * 18}%, ${38 + Math.random() * 24}%, 0.7)`
+      g.lineWidth = 1.2
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(x + (Math.random() - 0.5) * 3, y - 3 - Math.random() * 5)
+      g.stroke()
+    }
+    // 소복이 쌓인 눈 얼룩 + 흩뿌린 눈가루
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * 512
+      const y = Math.random() * 512
+      const r = 18 + Math.random() * 46
+      const gr = g.createRadialGradient(x, y, 0, x, y, r)
+      gr.addColorStop(0, 'rgba(250,252,255,0.8)')
+      gr.addColorStop(0.55, 'rgba(244,248,252,0.45)')
+      gr.addColorStop(1, 'rgba(244,248,252,0)')
+      g.fillStyle = gr
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+        g.save(); g.translate(ox, oy); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.restore()
+      }
+    }
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.45 + Math.random() * 0.5})`
+      g.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6)
+    }
+  })
+}
 const floorClick = (e) => {
   e.stopPropagation()
   if (!canUse()) return
@@ -392,7 +481,10 @@ function Ground() {
     const grass = grassTex()
     grass.wrapS = grass.wrapT = THREE.RepeatWrapping
     grass.repeat.set(6, 2.2)
-    return { oak, spa, bbq, grass }
+    const snow = snowFieldTex()
+    snow.wrapS = snow.wrapT = THREE.RepeatWrapping
+    snow.repeat.set(W / 4, D / 4)
+    return { oak, spa, bbq, grass, snow }
   }, [])
   const deck = { x1: ROOF.x1 - 0.2, x2: ROOF.x2 + 0.2, z1: ROOF.z1 - 0.2, z2: ROOF.z2 + 0.2 }
   return (
@@ -402,11 +494,11 @@ function Ground() {
         <boxGeometry args={[W + 0.6, 0.12, D + 0.6]} />
         <meshStandardMaterial color="#e6e1d8" roughness={1} />
       </mesh>
-      <Area r={deck} y={0.005} map={maps.oak} />
-      {/* 🌿 잔디밭 (살짝 도톰한 화단 테두리) */}
-      <Area r={GRASS} y={0.035} map={maps.grass} rough={1} edge="#a97c50" />
-      <Area r={SPA_DECK} y={0.045} map={maps.spa} edge="#b9875a" />
-      <Area r={FISH_DECK} y={0.04} map={maps.bbq} edge="#b9875a" />
+      {/* 🎄 v27: 새하얀 눈밭 + 따뜻한 원목 데크 (족욕 존 · 낚시터) */}
+      <Area r={deck} y={0.035} map={maps.snow} rough={0.92} edge="#d9dee6" />
+      <Area r={SPA_DECK} y={0.05} map={maps.spa} edge="#b9875a" />
+      <Area r={FISH_DECK} y={0.045} map={maps.bbq} edge="#b9875a" />
+      <SnowDrifts />
       <StepStones />
       <Lanterns />
     </group>
@@ -581,6 +673,7 @@ function StringLights() {
     poles.push([0.35, 5.6])
     return { bulbs: out, poles }
   }, [])
+  const colorPts = useMemo(() => bulbs.slice(0, -1).map((b, i) => [(b[0] + bulbs[i + 1][0]) / 2, (b[1] + bulbs[i + 1][1]) / 2 - 0.12, (b[2] + bulbs[i + 1][2]) / 2]).filter((p, i) => Math.hypot(p[0] - bulbs[i][0], p[2] - bulbs[i][2]) < 1), [bulbs])
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffc45a', emissiveIntensity: 0.8 }), [])
   useEffect(() => {
     const m = new THREE.Matrix4()
@@ -601,6 +694,8 @@ function StringLights() {
       <instancedMesh ref={inst} args={[null, null, bulbs.length]} material={material}>
         <sphereGeometry args={[0.05, 8, 6]} />
       </instancedMesh>
+      {/* 🎄 v27 알록달록 반짝이 알전구 */}
+      <ColorBulbs pts={colorPts} />
       {on && (
         <>
           <pointLight position={[6, 2.1, D / 2]} intensity={5} distance={11} decay={1.6} color="#ffcf8a" />
@@ -618,7 +713,7 @@ function RoofFill() {
   useFrame((_, dt) => {
     if (ref.current) ref.current.intensity = THREE.MathUtils.damp(ref.current.intensity, timeMode === 'day' ? 0.75 : timeMode === 'sunset' ? 0.35 : 0.18, 2, dt)
   })
-  return <hemisphereLight ref={ref} args={['#d6ecff', '#a6d98a', 0.6]} />
+  return <hemisphereLight ref={ref} args={['#d6ecff', xmasSeason() ? '#e6eef8' : '#a6d98a', 0.6]} />
 }
 
 /* ───────────────────── 🛗 엘리베이터 탑 ───────────────────── */
@@ -654,6 +749,13 @@ function ElevatorHut() {
         <boxGeometry args={[1.8, 0.12, 2.2]} />
         <meshStandardMaterial color="#d8d2c8" />
       </mesh>
+      {/* 🎄 v26 지붕 위 눈 · 리스 */}
+      <mesh position={[0, 2.72, 0]} scale={[0.9, 0.12, 1.08]}>
+        <sphereGeometry args={[1.0, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#fbfcff" roughness={0.95} />
+      </mesh>
+      <Wreath p={[0, 1.65, 1.02]} s={0.9} />
+      <Wreath p={[0, 1.65, -1.02]} ry={Math.PI} s={0.9} />
       {/* 지붕 위 작은 화분 */}
       {[-0.4, 0.45].map((z) => (
         <mesh key={z} position={[0.2, 2.95, z]} castShadow>
@@ -895,25 +997,20 @@ function Garden() {
 
 /* ───────────────────── 🌳 나무 · 🪢 해먹 · 🛏️ 평상 ───────────────────── */
 function Tree({ x, z }) {
+  // 🎄 v27 본격 크리스마스트리 (줄기는 해먹을 매는 높이까지 보임)
   return (
     <group position={[x, 0, z]}>
-      {/* 둥근 돌 테두리 */}
       {Array.from({ length: 9 }, (_, i) => (
         <mesh key={i} position={[Math.cos((i / 9) * Math.PI * 2) * 0.48, 0.07, Math.sin((i / 9) * Math.PI * 2) * 0.48]} scale={[1, 0.7, 1]}>
           <icosahedronGeometry args={[0.11, 0]} />
-          <meshStandardMaterial color="#d6d2cb" flatShading />
+          <meshStandardMaterial color="#e9edf3" flatShading />
         </mesh>
       ))}
-      <mesh position={[0, 1.4, 0]} castShadow>
-        <cylinderGeometry args={[0.1, 0.16, 2.8, 10]} />
+      <mesh position={[0, 1.1, 0]} castShadow>
+        <cylinderGeometry args={[0.1, 0.16, 2.2, 10]} />
         <meshStandardMaterial color="#7a5233" />
       </mesh>
-      {[[0, 2.9, 0, 1.05], [0.6, 2.55, 0.25, 0.75], [-0.55, 2.6, -0.2, 0.78], [0.1, 3.45, 0.1, 0.7], [-0.2, 2.4, 0.5, 0.6]].map(([a, b, c, r], i) => (
-        <mesh key={i} position={[a, b, c]} castShadow>
-          <icosahedronGeometry args={[r, 1]} />
-          <meshStandardMaterial color={i % 2 ? '#8cc152' : '#69a84f'} flatShading />
-        </mesh>
-      ))}
+      <XmasPine y0={1.75} h={2.5} r={1.15} seed={x * 7 + z} tiers={4} />
     </group>
   )
 }
@@ -1884,6 +1981,13 @@ export default function RooftopScene() {
       {TREES.map((t, i) => (
         <Tree key={i} x={t.x} z={t.z} />
       ))}
+      {/* 🎄 v26 나무 밑 선물 더미 + 전구 반짝임 */}
+      <GiftPile x={TREES[0].x - 0.8} z={TREES[0].z + 0.2} n={4} seed={11} />
+      <GiftPile x={TREES[1].x + 0.8} z={TREES[1].z + 0.2} n={4} seed={12} />
+      <TwinkleDriver />
+      <SnowballLayer />
+      {/* ❄️ 은은하게 내리는 눈 */}
+      <SnowFall x1={-4} x2={W + 4} z1={-4} z2={D + 4} top={10} n={1100} />
       <Hammock />
       <Pyeongsang />
       <FootBath />

@@ -130,7 +130,7 @@ export function useFameSections() {
   return useMemo(() => {
     const rows = (b) => (best[b] || []).slice(0, 3).map((r) => ({ by: r.by, who: r.who, v: fmtScore(b, r.score), note: r.note }))
     const out = [
-      { key: 'kart', e: '🏎️', l: '스카이 카트', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), note: r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : '' })) },
+      { key: 'kart', e: '🛷', l: '눈썰매 레이싱', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), note: r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : '' })) },
       ...Object.entries(RHYTHM_TITLES).map(([id, t]) => ({ key: `rhythm_${id}`, e: '🎵', l: '리듬 스타', sub: t, spot: 'rhythm', rows: rows(`rhythm_${id}`) })),
       { key: 'mole', e: '🔨', l: '두더지잡기', sub: '30초', spot: 'mole', rows: rows('mole') },
       { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
@@ -139,7 +139,7 @@ export function useFameSections() {
       { key: 'volley', e: '🏐', l: '점프 배구', sub: 'AI 대전', spot: 'volley', rows: rows('volley') },
       { key: 'derby', e: '⚾', l: '홈런 더비', sub: '10아웃', spot: 'derby', rows: rows('derby') },
       { key: 'space', e: '🚀', l: '스페이스 편대전', sub: '하이스코어', spot: 'space', rows: rows('space') },
-      { key: 'survival', e: '🔫', l: '오피스 서바이벌', sub: '1층 슈팅', spot: null, rows: rows('survival') },
+      { key: 'pantry', e: '🍬', l: '탕비실 대작전', sub: '5분 팀전', spot: null, rows: rows('pantry') },
     ]
     return out
   }, [best, kart])
@@ -177,7 +177,7 @@ function FameModal({ onClose }) {
             {s.spot && <button className="fame-go" onClick={() => goTo(s.spot)}>
               {s.soon ? '구경 가기' : '도전하러 가기 →'}
             </button>}
-            {!s.spot && <div className="fame-note">1층 상단 [🔫 오피스 서바이벌]에서 도전</div>}
+            {!s.spot && <div className="fame-note">상단 [🍬 탕비실 대작전]에서 도전</div>}
           </div>
         ))}
       </div>

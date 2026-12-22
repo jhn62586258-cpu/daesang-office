@@ -36,7 +36,7 @@ import { isAdminDept, seatOf, ADMIN_ONLY_MSG } from './roles'
 import { openSideTab } from './SidePanels'
 import LeaveCalendar from './LeaveCalendar'
 import ProjectBoard from './ProjectBoard'
-import { ShooterButton } from './shooter/ShooterHUD'
+import { PantryButton, XmasButton } from './PantryGame'
 import { live as liveState } from './store'
 import { canRide, standSpotFor, outingText } from './Player'
 import NiroLog from './NiroLog'
@@ -1357,7 +1357,8 @@ export function HUD() {
         <button className="tb-ic help" onClick={() => useStore.getState().set({ modal: 'guide', mePop: false, dressPop: false })} title="🧭 가상 오피스 가이드 맵 · 조작법">
           ?
         </button>
-        <ShooterButton />
+        <XmasButton />
+        <PantryButton />
       </div>
 
       {/* ───── 오른쪽 아래: 아이콘 메뉴 + 내 프로필 ───── */}

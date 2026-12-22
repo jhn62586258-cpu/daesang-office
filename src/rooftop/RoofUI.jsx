@@ -5,6 +5,7 @@ import { useStore, live } from '../store'
 import { Sheet, sysMsg } from '../UI'
 import { OFFICE_ELEVATOR, ROOF_SPOTS } from './layout'
 import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, startZenMusic, stopZenMusic, sfx } from './roof'
+import { SnowballHUD, initSnowball } from './Snowball'
 import { EyeTestModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
 import { ArcadeModals, arcadeArrive, ARCADE_ACTIONS } from './arcade/ArcadeUI'
 import { SkyBuildUI } from './SkyBuild'
@@ -42,7 +43,7 @@ const ACTIONS = {
   pyeong: { t: '🛏️ 평상 낮잠 존', b: '🛏️ 평상에 눕기' },
   footbath: { t: '♨️ 따뜻한 족욕탕', b: '♨️ 발 담그기' },
   skybuild: { t: '🏗️ 하늘 건축 사무소', b: '🏗️ 하늘 마을 짓기' },
-  kart: { t: '🏎️ 스카이 카트 정류장', b: '🏎️ 카트 타기' },
+  kart: { t: '🛷 눈썰매 레이싱 출발점', b: '🛷 눈썰매 타기' },
   drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
   plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
   swing: { t: '🪁 하늘 그네', b: '🪁 그네 타기' },
@@ -60,6 +61,7 @@ export function RooftopUI() {
   useEffect(() => {
     if (!joined) return
     initRooftop()
+    initSnowball() // ❄️ v27 옥상 눈싸움
     const arrive = (e) => onArrive(e.detail.id)
     // 1층 엘리베이터 문: 가까이 있을 때만 버튼 패널, 멀면 문 앞까지 걸어가기만
     const officeElev = () => {
@@ -83,6 +85,7 @@ export function RooftopUI() {
   // 옥상을 떠나면 특수 모드 정리
   useEffect(() => {
     if (floor !== 'rooftop' && roofMode) useStore.getState().set({ roofMode: null, kartHud: null })
+    if (floor !== 'rooftop' && useStore.getState().snowMode) useStore.getState().set({ snowMode: false })
   }, [floor, roofMode])
   if (!joined) return null
   const close = () => useStore.getState().set({ modal: null })
@@ -90,6 +93,7 @@ export function RooftopUI() {
     <>
       <Transition />
       {floor === 'rooftop' && !zen && !roofMode && <RoofActions />}
+      {floor === 'rooftop' && !zen && !roofMode && <SnowballHUD />}
       {floor === 'rooftop' && <SkyBuildUI />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (

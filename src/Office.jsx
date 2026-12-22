@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { walls, seats, roomLabels, W, D, WALL_H } from './layout'
+import { TreeDecor, GiftPile, TwinkleDriver, PLANT_BLOBS } from './xmas'
 import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign, DeskStatusSign, BirthdayCake, StockSign, ParcelShelf } from './Extras'
 import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION, PARCEL } from './furniture'
@@ -67,29 +68,16 @@ function FloorPatch({ x1, z1, x2, z2, map, y = 0.002, color = '#fff', rough = 0.
 function Floors() {
   const t = useMemo(
     () => ({
-      woodL: woodTexture(4.7 / 2, D / 2),
-      carpet: carpetTexture(15.5 / 2, D / 2),
-      woodR: woodTexture(8.35 / 2, D / 2),
-      tile: tileTexture(2.95 / 0.8, 1.9 / 0.8),
-      conc: concreteTexture(2, 1),
+      wood: woodTexture(W / 2, D / 2), // 🎄 v26: 조각 바닥(카펫·타일·콘크리트) → 한 장의 원목 바닥으로 통일
     }),
     []
   )
   return (
     <group>
-      <FloorPatch x1={0} z1={0} x2={4.7} z2={D} map={t.woodL} />
-      <FloorPatch x1={4.7} z1={0} x2={20.2} z2={D} map={t.carpet} />
-      <FloorPatch x1={4.7} z1={0} x2={10.0} z2={2.6} map={t.conc} y={0.004} />
-      <FloorPatch x1={20.2} z1={0} x2={W} z2={D} map={t.woodR} />
-      <FloorPatch x1={25.6} z1={7.7} x2={W} z2={D} map={t.tile} y={0.004} rough={0.5} />
-      {/* 출입구 매트 */}
-      <FloorPatch x1={22.5} z1={8.7} x2={23.9} z2={D - 0.12} color="#5d6b6f" y={0.006} />
-      <FloorPatch x1={6.35} z1={8.85} x2={7.25} z2={D - 0.12} color="#5d6b6f" y={0.006} />
-      {/* 접견실 러그 */}
-      <mesh position={[1.65, 0.006, 7.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[1.45, 48]} />
-        <meshStandardMaterial color="#c9b79c" roughness={1} />
-      </mesh>
+      <FloorPatch x1={0} z1={0} x2={W} z2={D} map={t.wood} />
+      {/* 출입구 매트 (크리스마스 레드) */}
+      <FloorPatch x1={22.5} z1={8.7} x2={23.9} z2={D - 0.12} color="#8f2a2a" y={0.006} />
+      <FloorPatch x1={6.35} z1={8.85} x2={7.25} z2={D - 0.12} color="#8f2a2a" y={0.006} />
     </group>
   )
 }
@@ -191,7 +179,7 @@ function Wall({ wl }) {
     if (!horiz) return
     const p = live.player
     let target = 1
-    if (!live.overview && !useStore.getState().shooter && cz > p.z + 0.05 && cz - p.z < 4.2) { // v25 슈팅 모드는 벽을 그대로 (엄폐물)
+    if (!live.overview && cz > p.z + 0.05 && cz - p.z < 4.2) {
       const minX = Math.min(wl.a[0], wl.b[0]) - 1.2
       const maxX = Math.max(wl.a[0], wl.b[0]) + 1.2
       if (p.x > minX && p.x < maxX) target = wl.type === 'low' ? 0.35 : 0.12
@@ -364,7 +352,6 @@ function FloatingTag({ x, z, y = 2.05, name, title }) {
   const phase = useMemo(() => Math.random() * 6, [])
   useFrame(({ clock }) => {
     if (ref.current) ref.current.position.y = y + Math.sin(clock.elapsedTime * 1.6 + phase) * 0.04
-    if (ref.current) ref.current.visible = !useStore.getState().shooter // v25 슈팅 모드에선 눈높이를 가리는 이름표 숨김
   })
   return (
     <sprite ref={ref} position={[x, y, z]} scale={mine ? [1.55, 0.53, 1] : [1.3, 0.45, 1]} renderOrder={20}>
@@ -494,6 +481,8 @@ function DeskLamp({ x, z, flip, on }) {
 function Plant({ x, z, scale = 1 }) {
   return (
     <group position={[x, 0, z]} scale={scale}>
+      {/* 🎄 v26 오너먼트 · 반짝이 전구 · 눈 장식 */}
+      <TreeDecor blobs={PLANT_BLOBS} seed={x * 3.1 + z} orn={scale < 0.8 ? 1 : 2} bulbs={scale < 0.8 ? 2 : 3} size={scale < 0.8 ? 1.3 : 0.8} />
       <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.2, 0.15, 0.44, 16]} />
         <meshStandardMaterial color="#e8e1d6" roughness={0.6} />
@@ -1052,6 +1041,15 @@ export default function Office() {
       <XmasTree x={TREE.x} z={TREE.z} />
       {/* ✨ 연말 데코: 전구 줄 · 리스 · 창밖 눈 */}
       <Garlands />
+      <TwinkleDriver />
+      {/* 🎁 선물 더미 (모서리 · 출입구 옆) */}
+      <GiftPile x={27.85} z={0.7} n={5} seed={1} />
+      <GiftPile x={21.25} z={0.7} n={3} seed={2} />
+      <GiftPile x={0.7} z={8.9} n={4} seed={3} />
+      <GiftPile x={3.5} z={0.7} n={3} seed={4} />
+      <GiftPile x={27.85} z={6.9} n={3} seed={5} />
+      <GiftPile x={24.25} z={9.0} n={3} seed={6} />
+      <GiftPile x={5.5} z={9.0} n={3} seed={7} />
       <Wreath p={[21.75, 1.65, D + 0.14]} />
       <Wreath p={[24.65, 1.65, D + 0.14]} />
       <Wreath p={[5.75, 1.65, D + 0.14]} />

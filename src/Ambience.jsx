@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { W, D } from './layout'
 import { useStore } from './store'
+import { xmasSeason } from './xmas'
 
 export function kstNow() {
   return new Date(Date.now() + 9 * 3600 * 1000) // UTC 메서드로 읽으면 KST
@@ -67,6 +68,13 @@ const P = {
     sun: '#9fb4ff', sunI: 0.28, sunPos: [W / 2 + 10, 16, D / 2 - 12], ground: '#2f3240', walk: '#3a3d4b',
     ceil: 1, lamp: 2.2, glow: 0.85, fixture: 1.6, exposure: 1.0, fogNear: 30,
   },
+}
+
+// 🎄 v26 연말 시즌: 바깥 지면은 눈 덮인 땅
+if (xmasSeason()) {
+  Object.assign(P.day, { ground: '#eef1f5', walk: '#dfe3e8', bg: '#c9d3e6' })
+  Object.assign(P.sunset, { ground: '#e6d6d2', walk: '#cdbdb8' })
+  Object.assign(P.night, { ground: '#5a6280', walk: '#474e66' })
 }
 
 // 천장 조명 위치 (보이지 않는 점광원 + 슬림 펜던트)

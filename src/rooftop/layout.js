@@ -46,6 +46,13 @@ export const ROOF_SPOTS = {
   kart: { x: 26.6, z: 4.1, stand: { x: 25.2, z: 4.1 }, r: 1.4 }, // 🏎️ v19 스카이 카트 정류장
 }
 export const ROOF_SPAWN = { x: 3.0, z: 4.5, rot: Math.PI / 2 } // 엘리베이터에서 내리면 동쪽을 바라봄
+// ⛄ v27 눈싸움 표적 눈사람
+export const SNOWMEN = [
+  { x: 7.5, z: 8.0 },
+  { x: 16.6, z: 8.0 },
+  { x: 19.3, z: 4.2 },
+  { x: 22.8, z: 1.5 },
+]
 export const TREES = [
   { x: 11.5, z: 5.6 },
   { x: 15.7, z: 5.6 },
@@ -95,7 +102,8 @@ export const roofObstacles = [
   R(8.85, 3.5, 0.9, 0.9), // 화분 (아케이드 코너 동쪽 끝)
   R(9.35, 5.35, 0.7, 0.7), // 랜턴 화분 (v25: 아케이드 2열 자리를 비켜 동쪽으로)
   R(13.9, 0.95, 1.4, 0.65), // 🏗️ 하늘 건축 사무소
-  R(26.6, 4.1, 1.4, 1.05), // 🏎️ 카트 정류장
+  R(26.6, 4.1, 1.4, 1.05), // 🛷 눈썰매 출발점
+  ...SNOWMEN.map((m) => R(m.x, m.z, 0.75, 0.75)), // ⛄ v27 눈싸움 표적 눈사람
 ]
 
 export function roofZone(x, z) {
@@ -106,7 +114,7 @@ export function roofZone(x, z) {
   if (inR(GRASS)) return '🌿 옥상 · 잔디 쉼터'
   if (x < 9 && z < 3.2) return '🌿 옥상 · 🕹️ 아케이드'
   if (x > 3.9 && x < 8.5 && z < 5.6) return '🌿 옥상 · 🕹️ 아케이드 2열'
-  if (x > 24.5 && z > 3.4 && z < 5) return '🌿 옥상 · 스카이 카트 정류장'
+  if (x > 24.5 && z > 3.4 && z < 5) return '🌿 옥상 · 눈썰매 출발점'
   if (x > 22.5 && z < 4) return '🌿 옥상 · 놀이터'
   return '🌿 옥상 정원'
 }

@@ -773,111 +773,59 @@
         }
       }
     },
-    "shooter_live": {
+    "roof_snow": {
       ".read": "auth != null",
       "$sk": {
         ".write": "auth != null",
-        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['n','hp','at'])",
-        "n": {
-          ".validate": "newData.isString() && newData.val().length <= 10"
-        },
-        "hp": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-        },
-        "k": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "d": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "s": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
-        },
-        "at": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
-        }
-      }
-    },
-    "shooter_shot": {
-      ".read": "auth != null",
-      "$sk": {
-        ".write": "auth != null",
-        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['q','x','y','z','vx','vy','vz','at'])",
+        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['q','x','z','tx','tz','at'])",
         "q": {
           ".validate": "newData.isNumber()"
         },
         "x": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
-        },
-        "y": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
         },
         "z": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
         },
-        "vx": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
+        "tx": {
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
         },
-        "vy": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
+        "tz": {
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
         },
-        "vz": {
-          ".validate": "newData.isNumber() && newData.val() > -1000 && newData.val() < 1000"
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
         },
         "at": {
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         },
         "$other": {
           ".validate": false
         }
       }
     },
-    "shooter_hit": {
-      ".read": "auth != null",
-      "$victim": {
-        ".write": "auth != null",
-        "$sk": {
-          ".validate": "newData.hasChildren(['q','dmg','at'])",
-          "q": {
-            ".validate": "newData.isNumber()"
-          },
-          "dmg": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 40"
-          },
-          "n": {
-            ".validate": "newData.isString() && newData.val().length <= 10"
-          },
-          "at": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": false
-          }
-        }
-      }
-    },
-    "shooter_kill": {
+    "roof_snowhit": {
       ".read": "auth != null",
       "$sk": {
         ".write": "auth != null",
-        ".validate": "newData.hasChildren(['q','by','at'])",
+        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['q','to','x','z','at'])",
         "q": {
           ".validate": "newData.isNumber()"
         },
-        "by": {
-          ".validate": "newData.isString() && newData.val().length <= 80"
+        "to": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
         },
-        "bn": {
-          ".validate": "newData.isString() && newData.val().length <= 10"
+        "x": {
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
         },
-        "vn": {
-          ".validate": "newData.isString() && newData.val().length <= 10"
+        "z": {
+          ".validate": "newData.isNumber() && newData.val() > -200 && newData.val() < 200"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
         },
         "at": {
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         },
         "$other": {
           ".validate": false

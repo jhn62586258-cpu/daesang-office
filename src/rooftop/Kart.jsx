@@ -1,4 +1,4 @@
-// 🏎️ v19 · 스카이 카트 — 건물 둘레 하늘에 떠 있는 레일 트랙 타임어택 (3바퀴)
+// 🛷 v27 · 빙판 눈썰매 레이싱 (v19 스카이 카트의 겨울 리뉴얼) — 건물 둘레 하늘 얼음 트랙 타임어택 (3바퀴)
 //   W/↑ 가속 · S/↓ 브레이크 · A·D/←→ 핸들 · Shift 드리프트(게이지가 차면 놓을 때 부스터!) · ESC 그만하기
 //   /kart_times/{id} { by, ms(3바퀴 합계), lap(최고 랩), at } → 사내 TOP 3 (사람별 최고 기록)
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
 import { ROOF_SPOTS } from './layout'
+import { BULB_MATS } from '../xmas'
 
 export const LAPS = 3
 const HALF = 2.2 // 도로 반폭
@@ -62,8 +63,9 @@ export const fmtMs = (ms) => {
 }
 
 /* ───────── 레이스 상태 (프레임마다 바뀌는 값) ───────── */
-export const race = { on: false, phase: 'idle', s: 0, v: 0, l: 0, steer: 0, lap: 1, t0: 0, lapT0: 0, laps: [], boostT: 0, drift: false, gauge: 0, bumpT: 0, keys: new Set(), yaw: 0 }
+export const race = { on: false, phase: 'idle', s: 0, v: 0, l: 0, lv: 0, steer: 0, lap: 1, t0: 0, lapT0: 0, laps: [], boostT: 0, drift: false, gauge: 0, bumpT: 0, keys: new Set(), yaw: 0 }
 export function startRace() {
+  race.lv = 0
   Object.assign(race, { on: true, phase: 'count', s: 0, v: 0, l: 0, steer: 0, lap: 1, t0: performance.now() + 3000, lapT0: performance.now() + 3000, laps: [], boostT: 0, drift: false, gauge: 0, padHit: -1 })
   race.keys.clear()
   const p = live.player
@@ -112,19 +114,26 @@ function beep(f, d, type = 'square', vol = 0.12) {
   } catch {}
 }
 function engine(speed) {
+  // ❄️ 썰매가 얼음 위를 미끄러지는 '쉬익' 소리 (속도 ↑ = 높고 크게)
   try {
     const c = actx()
     if (!eng && speed > 0) {
-      const o = c.createOscillator()
-      const g = c.createGain()
+      const n = c.sampleRate * 2
+      const buf = c.createBuffer(1, n, c.sampleRate)
+      const d = buf.getChannelData(0)
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+      const src = c.createBufferSource()
+      src.buffer = buf
+      src.loop = true
       const f = c.createBiquadFilter()
-      o.type = 'sawtooth'
-      f.type = 'lowpass'
-      f.frequency.value = 700
+      f.type = 'bandpass'
+      f.Q.value = 0.8
+      f.frequency.value = 600
+      const g = c.createGain()
       g.gain.value = 0
-      o.connect(f).connect(g).connect(c.destination)
-      o.start()
-      eng = { o, g }
+      src.connect(f).connect(g).connect(c.destination)
+      src.start()
+      eng = { o: src, g, f }
     }
     if (!eng) return
     if (speed <= 0) {
@@ -134,51 +143,86 @@ function engine(speed) {
       setTimeout(() => e.o.stop(), 500)
       return
     }
-    eng.o.frequency.setTargetAtTime(55 + speed * 6, c.currentTime, 0.05)
-    eng.g.gain.setTargetAtTime(0.035 + Math.min(0.04, speed * 0.002), c.currentTime, 0.05)
+    eng.f.frequency.setTargetAtTime(400 + speed * 70, c.currentTime, 0.05)
+    eng.g.gain.setTargetAtTime(0.02 + Math.min(0.06, speed * 0.003), c.currentTime, 0.05)
   } catch {}
 }
 
-/* ───────── 🏎️ 카트 모델 ───────── */
+/* ───────── 🛷 산타 눈썰매 모델 (이름은 호환을 위해 KartModel 유지) ───────── */
 export function KartModel({ color = '#fa5252', boosting = false }) {
-  const flame = useRef()
+  const plume = useRef()
   useFrame(({ clock }) => {
-    if (flame.current) {
-      flame.current.visible = typeof boosting === 'function' ? boosting() : boosting
-      flame.current.scale.setScalar(0.8 + Math.sin(clock.elapsedTime * 40) * 0.25)
+    if (plume.current) {
+      plume.current.visible = typeof boosting === 'function' ? boosting() : boosting
+      const k = 0.85 + Math.sin(clock.elapsedTime * 30) * 0.2
+      plume.current.scale.set(k, k, 1 + Math.sin(clock.elapsedTime * 22) * 0.25)
     }
   })
+  const wood = '#a0703f'
+  const red = '#c92a2a'
+  const gold = '#f2c14e'
   return (
     <group>
-      <mesh position={[0, 0.22, 0]} castShadow>
-        <boxGeometry args={[0.95, 0.22, 1.5]} />
-        <meshStandardMaterial color={color} metalness={0.3} roughness={0.35} />
+      {/* 썰매 날 (앞이 말려 올라간 금색 러너) */}
+      {[-0.4, 0.4].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.05, -0.1]}>
+            <boxGeometry args={[0.06, 0.04, 1.5]} />
+            <meshStandardMaterial color={gold} metalness={0.6} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.2, 0.66]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.16, 0.025, 6, 14, Math.PI * 1.2]} />
+            <meshStandardMaterial color={gold} metalness={0.6} roughness={0.3} />
+          </mesh>
+          {[-0.5, 0, 0.45].map((z) => (
+            <mesh key={z} position={[0, 0.14, z]}>
+              <boxGeometry args={[0.04, 0.18, 0.04]} />
+              <meshStandardMaterial color={gold} metalness={0.5} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* 나무 바닥판 */}
+      <mesh position={[0, 0.25, -0.05]} castShadow>
+        <boxGeometry args={[0.92, 0.07, 1.4]} />
+        <meshStandardMaterial color={wood} roughness={0.7} />
       </mesh>
-      <mesh position={[0, 0.36, 0.45]} castShadow>
-        <boxGeometry args={[0.8, 0.12, 0.45]} />
-        <meshStandardMaterial color="#212529" />
-      </mesh>
-      {/* 스포일러 */}
-      <mesh position={[0, 0.55, -0.68]}>
-        <boxGeometry args={[1.0, 0.05, 0.22]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      {[-0.35, 0.35].map((x) => (
-        <mesh key={x} position={[x, 0.42, -0.68]}>
-          <boxGeometry args={[0.05, 0.22, 0.05]} />
-          <meshStandardMaterial color="#343a40" />
+      {/* 산타 썰매 몸통 (빨강 + 금 테두리) */}
+      {[-0.46, 0.46].map((x) => (
+        <mesh key={x} position={[x, 0.42, -0.08]} castShadow>
+          <boxGeometry args={[0.06, 0.3, 1.3]} />
+          <meshStandardMaterial color={red} roughness={0.45} />
         </mesh>
       ))}
-      {/* 바퀴 */}
-      {[[-0.52, 0.5], [0.52, 0.5], [-0.52, -0.5], [0.52, -0.5]].map(([x, z]) => (
-        <mesh key={x + ',' + z} position={[x, 0.16, z]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.16, 0.16, 0.16, 14]} />
-          <meshStandardMaterial color="#212529" />
-        </mesh>
-      ))}
-      <mesh ref={flame} position={[0, 0.24, -0.88]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <coneGeometry args={[0.16, 0.5, 10]} />
-        <meshBasicMaterial color="#4dabf7" transparent opacity={0.85} />
+      <mesh position={[0, 0.5, -0.72]} castShadow>
+        <boxGeometry args={[0.98, 0.46, 0.08]} />
+        <meshStandardMaterial color={red} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.74, -0.72]}>
+        <boxGeometry args={[1.02, 0.05, 0.12]} />
+        <meshStandardMaterial color={gold} metalness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.36, 0.62]} rotation={[0.5, 0, 0]}>
+        <boxGeometry args={[0.92, 0.3, 0.06]} />
+        <meshStandardMaterial color={red} roughness={0.45} />
+      </mesh>
+      {/* 담요 (내 셔츠 색) + 선물 보따리 */}
+      <mesh position={[0, 0.31, 0.15]}>
+        <boxGeometry args={[0.8, 0.05, 0.55]} />
+        <meshStandardMaterial color={color} roughness={0.9} />
+      </mesh>
+      <mesh position={[0.22, 0.48, -0.5]} castShadow>
+        <sphereGeometry args={[0.2, 10, 8]} />
+        <meshStandardMaterial color="#7a4a22" roughness={0.9} />
+      </mesh>
+      <mesh position={[-0.2, 0.42, -0.52]} rotation={[0, 0.5, 0]}>
+        <boxGeometry args={[0.2, 0.2, 0.2]} />
+        <meshStandardMaterial color="#2f9e44" />
+      </mesh>
+      {/* 🚀 부스터 = 뒤로 터지는 눈보라 */}
+      <mesh ref={plume} position={[0, 0.3, -1.05]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <coneGeometry args={[0.32, 0.9, 10]} />
+        <meshBasicMaterial color="#e7f5ff" transparent opacity={0.75} />
       </mesh>
     </group>
   )
@@ -188,7 +232,7 @@ export function KartModel({ color = '#fa5252', boosting = false }) {
 export function SkyTrack() {
   const timeMode = useStore((s) => s.timeMode)
   const night = timeMode !== 'day'
-  const { road, railL, railR, posts, pads, gate } = useMemo(() => {
+  const { road, railL, railR, posts, pads, gate, trees } = useMemo(() => {
     const N = 360
     const pos = []
     const uv = []
@@ -209,9 +253,9 @@ export function SkyTrack() {
       const pts = []
       for (let i = 0; i <= 240; i++) {
         const { p, n } = frameAt((i / 240) * TRACK_LEN)
-        pts.push(new THREE.Vector3(p.x + n.x * (HALF + 0.05) * side, p.y + 0.35, p.z + n.z * (HALF + 0.05) * side))
+        pts.push(new THREE.Vector3(p.x + n.x * (HALF + 0.12) * side, p.y + 0.12, p.z + n.z * (HALF + 0.12) * side))
       }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 480, 0.06, 6, true)
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 480, 0.24, 7, true)
     }
     const posts = []
     for (let i = 0; i < 40; i++) {
@@ -224,18 +268,41 @@ export function SkyTrack() {
     })
     const f = frameAt(0)
     const gate = { x: f.p.x, y: f.p.y, z: f.p.z, yaw: Math.atan2(f.t.x, f.t.z) }
-    return { road: g, railL: rail(1), railR: rail(-1), posts, pads, gate }
+    // 🎄 트랙 바깥 눈벽 옆 크리스마스트리 (좌우 번갈아)
+    const trees = []
+    for (let i = 0; i < 22; i++) {
+      const { p, n } = frameAt(((i + 0.5) / 22) * TRACK_LEN)
+      const side = i % 2 ? 1 : -1
+      trees.push({ x: p.x + n.x * (HALF + 1.15) * side, y: p.y - 0.05, z: p.z + n.z * (HALF + 1.15) * side, s: 0.8 + (i % 3) * 0.18, k: i })
+    }
+    return { road: g, railL: rail(1), railR: rail(-1), posts, pads, gate, trees }
   }, [])
   const roadTex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 128
     c.height = 128
     const g = c.getContext('2d')
-    g.fillStyle = '#3b4252'
+    // ❄️ 반짝이는 파란 빙판 (스케이트 자국 · 얼음 결 · 가장자리 빨강/흰 사탕 줄무늬)
+    const gr = g.createLinearGradient(0, 0, 128, 0)
+    gr.addColorStop(0, '#8fc9f0')
+    gr.addColorStop(0.5, '#c5e8ff')
+    gr.addColorStop(1, '#8fc9f0')
+    g.fillStyle = gr
     g.fillRect(0, 0, 128, 128)
-    g.fillStyle = '#ffffff'
-    g.fillRect(60, 10, 8, 50)
-    g.fillStyle = '#ff6b6b'
+    g.strokeStyle = 'rgba(255,255,255,0.55)'
+    g.lineWidth = 1
+    for (let i = 0; i < 14; i++) {
+      g.beginPath()
+      const x = 12 + Math.random() * 104
+      g.moveTo(x, Math.random() * 128)
+      g.lineTo(x + (Math.random() - 0.5) * 30, Math.random() * 128)
+      g.stroke()
+    }
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.5 + Math.random() * 0.5})`
+      g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5)
+    }
+    g.fillStyle = '#e03131'
     g.fillRect(0, 0, 8, 64)
     g.fillRect(120, 64, 8, 64)
     g.fillStyle = '#ffffff'
@@ -253,19 +320,23 @@ export function SkyTrack() {
   return (
     <group>
       <mesh geometry={road} receiveShadow>
-        <meshStandardMaterial map={roadTex} side={THREE.DoubleSide} roughness={0.7} />
+        <meshStandardMaterial map={roadTex} side={THREE.DoubleSide} roughness={0.12} metalness={0.15} emissive="#5aa9e6" emissiveIntensity={night ? 0.35 : 0.08} />
       </mesh>
+      {/* ❄️ 트랙 양옆 눈벽 */}
       {[railL, railR].map((g, i) => (
-        <mesh key={i} geometry={g}>
-          <meshStandardMaterial color={i ? '#74c0fc' : '#f783ac'} emissive={i ? '#4dabf7' : '#f06595'} emissiveIntensity={night ? 1.4 : 0.5} />
+        <mesh key={i} geometry={g} castShadow>
+          <meshStandardMaterial color="#fbfdff" roughness={0.95} emissive="#a5d8ff" emissiveIntensity={night ? 0.35 : 0.05} />
         </mesh>
       ))}
-      {/* 레일을 잡아 주는 빛나는 받침 (하늘에 떠 있는 느낌) */}
+      {/* 트랙을 받치는 떠 있는 눈 섬 + 🎄 트리 */}
       {posts.map(([x, y, z], i) => (
-        <mesh key={i} position={[x, y - 0.18, z]}>
-          <cylinderGeometry args={[0.5, 0.15, 0.3, 8]} />
-          <meshStandardMaterial color="#e9ecef" emissive="#a5d8ff" emissiveIntensity={night ? 1 : 0.25} />
+        <mesh key={i} position={[x, y - 0.2, z]}>
+          <cylinderGeometry args={[0.55, 0.12, 0.36, 8]} />
+          <meshStandardMaterial color="#f1f5fa" emissive="#a5d8ff" emissiveIntensity={night ? 0.8 : 0.15} />
         </mesh>
+      ))}
+      {trees.map((t, i) => (
+        <TrackTree key={i} {...t} />
       ))}
       {pads.map((p, i) => (
         <mesh key={i} position={[p.x, p.y, p.z]} rotation={[-Math.PI / 2, 0, -p.yaw]}>
@@ -294,7 +365,48 @@ export function SkyTrack() {
   )
 }
 
-/* ───────── 🏁 옥상 카트 정류장 ───────── */
+// 트랙 옆 가벼운 트리 (메시 수를 줄인 버전)
+const TT_GREEN = new THREE.MeshStandardMaterial({ color: '#1f6b40', roughness: 0.85, flatShading: true })
+const TT_SNOW = new THREE.MeshStandardMaterial({ color: '#fbfdff', roughness: 0.95 })
+const TT_ISLE = new THREE.MeshStandardMaterial({ color: '#f1f5fa', roughness: 0.95 })
+const TT_STAR = new THREE.MeshStandardMaterial({ color: '#ffd43b', emissive: '#ffb400', emissiveIntensity: 1.5, toneMapped: false })
+const TT_RED = new THREE.MeshStandardMaterial({ color: '#d6332f', roughness: 0.3, metalness: 0.4 })
+const TT_GOLD = new THREE.MeshStandardMaterial({ color: '#f2c14e', roughness: 0.3, metalness: 0.6 })
+function TrackTree({ x, y, z, s, k }) {
+  return (
+    <group position={[x, y, z]} scale={s}>
+      <mesh position={[0, -0.12, 0]} material={TT_ISLE}>
+        <cylinderGeometry args={[0.6, 0.15, 0.4, 8]} />
+      </mesh>
+      <mesh position={[0, 0.75, 0]} material={TT_GREEN}>
+        <coneGeometry args={[0.7, 1.1, 8]} />
+      </mesh>
+      <mesh position={[0, 1.35, 0]} material={TT_GREEN}>
+        <coneGeometry args={[0.5, 0.9, 8]} />
+      </mesh>
+      <mesh position={[0, 1.55, 0]} material={TT_SNOW}>
+        <coneGeometry args={[0.3, 0.5, 8]} />
+      </mesh>
+      <mesh position={[0, 1.95, 0]} material={TT_STAR}>
+        <octahedronGeometry args={[0.13]} />
+      </mesh>
+      {[0, 1, 2, 3, 4].map((j) => {
+        const a = j * 1.3 + k
+        const yy = 0.45 + (j % 3) * 0.38
+        const r = 0.62 - (j % 3) * 0.17
+        return <mesh key={j} position={[Math.cos(a) * r, yy, Math.sin(a) * r]} material={j % 2 ? TT_GOLD : TT_RED} scale={0.08}><sphereGeometry args={[1, 8, 6]} /></mesh>
+      })}
+      {[0, 1, 2, 3, 4, 5].map((j) => {
+        const u = j / 6
+        const a = u * Math.PI * 4 + k
+        const r = 0.68 * (1 - u * 0.8)
+        return <mesh key={'b' + j} position={[Math.cos(a) * r, 0.3 + u * 1.3, Math.sin(a) * r]} material={BULB_MATS[(j + k) % BULB_MATS.length]} scale={0.045}><sphereGeometry args={[1, 6, 4]} /></mesh>
+      })}
+    </group>
+  )
+}
+
+/* ───────── 🏁 옥상 썰매 정류장 ───────── */
 export function KartStation({ onClick, ptr }) {
   const s = ROOF_SPOTS.kart
   return (
@@ -335,6 +447,7 @@ export function KartDriver() {
   const mine = useRef()
   const look = useRef(new THREE.Vector3())
   const lastHud = useRef(0)
+  const snowPts = useRef()
   useEffect(() => {
     if (mode !== 'kart') return
     const KM = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift' }
@@ -399,9 +512,14 @@ export function KartDriver() {
     race.drift = racing && k.has('drift') && Math.abs(race.steer) > 0.3 && race.v > 10
     if (race.drift) race.gauge = Math.min(1, race.gauge + dt * 0.55)
     const push = -turn * race.v * race.v * 0.045 * (race.drift ? 0.35 : 1)
-    race.l += (race.steer * (3.2 + race.v * 0.12) + push) * dt
+    // ❄️ 빙판: 옆으로 미끄러지는 관성 (드리프트일수록 더 미끄러짐)
+    const wantLv = race.steer * (3.2 + race.v * 0.12) + push
+    race.lv = THREE.MathUtils.damp(race.lv || 0, wantLv, race.drift ? 1.7 : 3.4, dt)
+    race.l += race.lv * dt
     if (Math.abs(race.l) > HALF - 0.55) {
       race.l = Math.sign(race.l) * (HALF - 0.55)
+      race.lv *= -0.25
+      spray(14)
       if (Math.abs(race.v) > 6) {
         race.v *= Math.pow(0.35, dt)
         if (now - race.bumpT > 350) {
@@ -442,7 +560,7 @@ export function KartDriver() {
     if (race.s < 0) race.s = 0
     // 위치 · 방향
     const f = frameAt(race.s)
-    const yaw = Math.atan2(f.t.x, f.t.z) + (race.drift ? race.steer * 0.45 : race.steer * 0.12)
+    const yaw = Math.atan2(f.t.x, f.t.z) + (race.drift ? race.steer * 0.55 : race.steer * 0.14) + THREE.MathUtils.clamp(race.lv * 0.05, -0.3, 0.3)
     race.yaw = THREE.MathUtils.lerp(race.yaw || yaw, yaw, 1 - Math.exp(-12 * dt))
     const p = live.player
     p.x = f.p.x + f.n.x * race.l
@@ -454,6 +572,11 @@ export function KartDriver() {
       mine.current.rotation.set(-Math.asin(f.t.y) * 0.9, race.yaw, -race.steer * 0.08, 'YXZ')
     }
     engine(Math.abs(race.v))
+    // ❄️ 코너 · 드리프트 · 부스터 때 썰매 뒤로 튀는 눈보라
+    const sideways = Math.abs(race.lv - race.steer * 0.5)
+    const emit = (boosting ? 5 : 0) + (race.drift ? 4 : 0) + (racing && Math.abs(race.steer) > 0.45 && race.v > 8 ? 2 : 0) + (sideways > 2 && race.v > 6 ? 2 : 0)
+    if (emit) spray(emit, p.x - f.t.x * 0.9, f.p.y + 0.15, p.z - f.t.z * 0.9, -f.t.x, -f.t.z, f.n.x, f.n.z, boosting)
+    stepSnow(dt, snowPts.current)
     // 📷 추격 카메라
     const back = new THREE.Vector3(-f.t.x, 0, -f.t.z).normalize()
     const want = new THREE.Vector3(p.x + back.x * 6.2, f.p.y + 2.6, p.z + back.z * 6.2)
@@ -482,11 +605,77 @@ export function KartDriver() {
   )
   if (mode !== 'kart') return null
   return (
-    <group ref={mine}>
-      <KartModel color={(me && me.shirt) || '#fa5252'} boosting={() => race.boostT > performance.now()} />
-    </group>
+    <>
+      <group ref={mine}>
+        <KartModel color={(me && me.shirt) || '#fa5252'} boosting={() => race.boostT > performance.now()} />
+      </group>
+      <points ref={snowPts} geometry={SNOW.geo} frustumCulled={false}>
+        <pointsMaterial map={flakeTex()} size={0.22} sizeAttenuation transparent depthWrite={false} color="#ffffff" />
+      </points>
+    </>
   )
 }
+// ───────── ❄️ 눈보라 파티클 풀 ─────────
+const SN = 420
+const SNOW = (() => {
+  const pos = new Float32Array(SN * 3).fill(-999)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  return { geo, pos, vel: new Float32Array(SN * 3), life: new Float32Array(SN), next: 0, last: null }
+})()
+let _flake = null
+function flakeTex() {
+  if (_flake) return _flake
+  const c = document.createElement('canvas')
+  c.width = c.height = 32
+  const g = c.getContext('2d')
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+  gr.addColorStop(0, 'rgba(255,255,255,1)')
+  gr.addColorStop(0.45, 'rgba(240,248,255,0.8)')
+  gr.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = gr
+  g.fillRect(0, 0, 32, 32)
+  _flake = new THREE.CanvasTexture(c)
+  return _flake
+}
+// spray(n) → 마지막 위치에서 / spray(n, x, y, z, bx, bz, nx, nz, strong)
+function spray(n, x, y, z, bx = 0, bz = 0, nx = 0, nz = 0, strong = false) {
+  if (x === undefined) {
+    if (!SNOW.last) return
+    ;[x, y, z, bx, bz, nx, nz] = SNOW.last
+    strong = true
+  } else SNOW.last = [x, y, z, bx, bz, nx, nz]
+  for (let i = 0; i < n; i++) {
+    const k = SNOW.next
+    SNOW.next = (SNOW.next + 1) % SN
+    const side = (Math.random() - 0.5) * 2
+    SNOW.pos[k * 3] = x + nx * side * 0.45
+    SNOW.pos[k * 3 + 1] = y
+    SNOW.pos[k * 3 + 2] = z + nz * side * 0.45
+    const sp = (strong ? 5 : 3) * (0.5 + Math.random())
+    SNOW.vel[k * 3] = bx * sp + nx * side * 2.2 + (Math.random() - 0.5)
+    SNOW.vel[k * 3 + 1] = 1.2 + Math.random() * (strong ? 3 : 2)
+    SNOW.vel[k * 3 + 2] = bz * sp + nz * side * 2.2 + (Math.random() - 0.5)
+    SNOW.life[k] = 0.5 + Math.random() * 0.5
+  }
+}
+function stepSnow(dt, pts) {
+  for (let k = 0; k < SN; k++) {
+    if (SNOW.life[k] <= 0) continue
+    SNOW.life[k] -= dt
+    if (SNOW.life[k] <= 0) {
+      SNOW.pos[k * 3 + 1] = -999
+      continue
+    }
+    SNOW.vel[k * 3 + 1] -= 6 * dt
+    SNOW.pos[k * 3] += SNOW.vel[k * 3] * dt
+    SNOW.pos[k * 3 + 1] += SNOW.vel[k * 3 + 1] * dt
+    SNOW.pos[k * 3 + 2] += SNOW.vel[k * 3 + 2] * dt
+  }
+  SNOW.geo.attributes.position.needsUpdate = true
+  if (pts) pts.visible = true
+}
+
 function releaseDrift() {
   if (race.gauge >= 0.5 && race.phase === 'race') {
     race.boostT = performance.now() + 500 + race.gauge * 900
@@ -527,7 +716,7 @@ export function KartHUD() {
             </div>
             <div className={'kh-gauge' + (hud.gauge >= 0.5 ? ' ready' : '')}>
               <i style={{ width: `${Math.round(hud.gauge * 100)}%` }} />
-              <span>{hud.boost ? '🚀 부스터!' : hud.drift ? '💨 드리프트 중…' : hud.gauge >= 0.5 ? 'Shift를 놓으면 부스터!' : '드리프트 게이지'}</span>
+              <span>{hud.boost ? '❄️ 눈보라 부스터!' : hud.drift ? '💨 빙판 드리프트 중…' : hud.gauge >= 0.5 ? 'Shift를 놓으면 부스터!' : '드리프트 게이지'}</span>
             </div>
           </div>
           <div className="kh-help">W/↑ 가속 · S/↓ 브레이크 · A·D/←→ 핸들 · Shift 드리프트 · ESC 그만하기</div>
@@ -551,7 +740,7 @@ export function KartHUD() {
               그만하기
             </button>
             <button className="go" onClick={startRace}>
-              🏎️ 다시 달리기
+              🛷 다시 달리기
             </button>
           </div>
         </div>
@@ -562,7 +751,7 @@ export function KartHUD() {
 export function KartRanking({ rank }) {
   return (
     <div className="rk">
-      <div className="rk-t">🏆 스카이 카트 명예의 전당 (3바퀴)</div>
+      <div className="rk-t">🏆 눈썰매 레이싱 명예의 전당 (3바퀴)</div>
       {[0, 1, 2].map((i) => {
         const r = rank[i]
         return (
@@ -581,19 +770,19 @@ export function KartStartModal({ onClose }) {
   const others = useStore((s) => Object.values(s.remotes).filter((r) => r.floor === 'rooftop' && r.act === 'kart').length)
   return (
     <div className="kart-start">
-      <h2>🏎️ 스카이 카트</h2>
-      <p className="sub">건물 둘레 하늘 레일을 3바퀴! 가장 빠른 기록이 사내 명예의 전당에 올라가요. {others > 0 ? `지금 ${others}명이 달리는 중 🔥` : ''}</p>
+      <h2>🛷 빙판 눈썰매 레이싱</h2>
+      <p className="sub">건물 둘레 하늘 얼음 트랙을 산타 썰매로 3바퀴! 빙판이라 살짝 미끄러워요. 가장 빠른 기록이 사내 명예의 전당에 올라가요. {others > 0 ? `지금 ${others}명이 달리는 중 🔥` : ''}</p>
       <ul className="kart-keys">
         <li>
           <b>W / ↑</b> 가속 · <b>S / ↓</b> 브레이크
         </li>
         <li>
-          <b>A·D / ← →</b> 핸들 — 빠를수록 커브에서 바깥으로 밀려요
+          <b>A·D / ← →</b> 핸들 — 빙판이라 옆으로 미끄러지고, 빠를수록 커브에서 바깥으로 밀려요
         </li>
         <li>
           <b>Shift</b> 드리프트 → 게이지가 반 넘게 차면 놓는 순간 🚀 부스터
         </li>
-        <li>노란 ⚡ 발판을 밟아도 부스터 · 난간에 부딪히면 감속</li>
+        <li>노란 ⚡ 발판을 밟아도 부스터 · 눈벽에 부딪히면 감속 (눈보라 펑!)</li>
       </ul>
       <KartRanking rank={rank} />
       <div className="sheet-foot">
