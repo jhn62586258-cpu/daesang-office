@@ -92,11 +92,13 @@ export function OpenWorldOverlay() {
   const open = useStore((s) => s.outside)
   const frame = useRef(null)
   const [peers, setPeers] = useState(0)
+  const [missing, setMissing] = useState(false) // 서버에 게임 파일이 없을 때 (업로드 누락)
+  const [found, setFound] = useState('') // 찾은 게임 폴더 주소
   const src = useMemo(() => {
-    if (!open) return ''
-    const v = typeof __BUILD__ !== 'undefined' ? __BUILD__ : '36'
-    return `${import.meta.env.BASE_URL || '/'}games/dongpyeon/index.html?v=${v}`
-  }, [open])
+    if (!open || !found) return ''
+    const v = typeof __BUILD__ !== 'undefined' ? __BUILD__ : '39'
+    return `${found}index.html?v=${v}`
+  }, [open, found])
   const back = () => {
     useStore.getState().set({ outside: false })
     // 문 안쪽으로 한 걸음 들어와 북쪽(사무실)을 보고 서 있기
@@ -110,6 +112,27 @@ export function OpenWorldOverlay() {
       if (document.pointerLockElement) document.exitPointerLock()
     } catch {}
     window.dispatchEvent(new PointerEvent('pointerup'))
+    setMissing(false)
+    setFound('')
+    // 게임 파일이 실제로 배포돼 있는지 먼저 확인 (없으면 Vercel 404 대신 안내)
+    //  ① public/games/dongpyeon/  ② public/games/ 바로 아래에 풀어서 올린 경우도 그대로 인식
+    const root = `${import.meta.env.BASE_URL || '/'}games/`
+    // (없는 파일에 index.html을 대신 돌려주는 서버도 있어서 내용 종류까지 확인)
+    const chk = (base, f) =>
+      fetch(base + f + '?chk=' + Date.now(), { method: 'HEAD', cache: 'no-store' })
+        .then((r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html'))
+        .catch(() => false)
+    const has = (base) => Promise.all([chk(base, 'office-bridge.js'), chk(base, 'js/main.js'), chk(base, 'chars/chars.json')]).then((ok) => ok.every(Boolean))
+    let alive = true
+    ;(async () => {
+      for (const base of [root + 'dongpyeon/', root]) {
+        if (await has(base)) {
+          if (alive) setFound(base)
+          return
+        }
+      }
+      if (alive) setMissing(true)
+    })()
     const sk = getSessionKey()
     const post = (m) => frame.current?.contentWindow?.postMessage(m, location.origin)
     let mine = null
@@ -166,6 +189,7 @@ export function OpenWorldOverlay() {
     window.addEventListener('message', onMsg)
     const t = setTimeout(() => frame.current?.focus(), 150)
     return () => {
+      alive = false
       document.body.classList.remove('pantry-on')
       window.removeEventListener('message', onMsg)
       window.removeEventListener('beforeunload', leave)
@@ -179,7 +203,21 @@ export function OpenWorldOverlay() {
   if (!open) return null
   return (
     <div className="pantry-layer ow-layer" onContextMenu={(e) => e.preventDefault()}>
-      <iframe ref={frame} className="pantry-frame" src={src} title="동편마을 오픈월드" allow="fullscreen; autoplay; gamepad" />
+      {missing ? (
+        <div className="ow-missing">
+          <div>
+            <b>🏘️ 동편마을 파일이 아직 서버에 없어요</b>
+            <p>
+              GitHub 저장소에 <code>public/games/dongpyeon</code> 폴더(약 80개 파일)가 다 올라가야 열려요.
+              <br />
+              GitHub 웹에서 올릴 땐 한 번에 100개까지라, 이 폴더만 따로 한 번 더 올려 주세요.
+            </p>
+            <button onClick={back}>🏢 사무실로 돌아가기</button>
+          </div>
+        </div>
+      ) : (
+        src && <iframe ref={frame} className="pantry-frame" src={src} title="동편마을 오픈월드" allow="fullscreen; autoplay; gamepad" />
+      )}
       <button className="ow-back" onClick={back} title="게임에서 마우스가 잠겨 있으면 Esc를 먼저 눌러 주세요">
         🏢 사무실로 돌아가기{peers > 0 && <small> · 동료 {peers}명 외출 중</small>}
       </button>
