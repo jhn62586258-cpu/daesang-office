@@ -130,6 +130,7 @@ export const useStore = create((set, get) => ({
   // v12 · 🌿 비밀 옥상 정원
   floor: 'office', // 'office' | 'rooftop'
   flying: false, // 🪽 v33 옥상 자유 비행
+  outside: false, // 🏘️ v36 동편마을 외출 중
   roofAct: null, // 옥상 활동 중: hammock | swing | balloon | pyeong | footbath | kart
   nearRoof: null, // 가까운 옥상 오브젝트
   zen: false, // 🌙 멍때리기 모드 (UI 숨김 + 하늘 카메라)

@@ -1859,7 +1859,7 @@ function netFrame(dt){
 }
 // ================= 🛷 v31 히든: 산타 썰매 탈취 (10연속 킬 파티 + 아이언맨 → 썰매 근처에서 F) =================
 function nearSleigh(){if(!party.on||!(pl.iron>0)||pl.santa>0)return null;let best=null,bd=7;for(const s of party.sleighs){if(s.mine)continue;const p=s.g.position,d=Math.hypot(p.x-pl.x,(p.y+1.2)-(pl.y+pl.eye),p.z-pl.z);if(d<bd){bd=d;best=s}}return best}
-function hijackHint(){const h=$('hint');const s=nearSleigh();if(s){h.style.display='block';h.style.opacity=1;h.innerHTML='🛷 산타 썰매 발견! <b>F</b> 키로 탈취'}else{h.style.display='none'}}
+function hijackHint(){if(party.on&&pl.iron>0&&!(pl.santa>0))pl.iron=Math.max(pl.iron,3);const h=$('hint');const s=nearSleigh();if(s){h.style.display='block';h.style.opacity=1;h.innerHTML='🛷 산타 썰매 발견! <b>F</b> 키로 탈취'}else{h.style.display='none'}}
 const santaFalls=[];
 function tryHijack(){
   const s=nearSleigh();if(!s)return false;

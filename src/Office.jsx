@@ -8,6 +8,7 @@ import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION, PARCEL } from './furniture'
 import { openSideTab } from './SidePanels'
 import { openProjectBoard } from './UI'
+import { DoorSign3D } from './OpenWorld'
 import { STORIES, todayStoryIndex } from './stories'
 import { lampMats, glowMat, lampOn, glowOnMat } from './Ambience'
 import { OFFICE_ELEVATOR } from './rooftop/layout'
@@ -1017,6 +1018,7 @@ export default function Office() {
     <group>
       <Floors />
       <ElevatorDoor />
+      <DoorSign3D />
       <ClickFloor />
       {walls.map((wl, i) => (
         <Wall key={i} wl={wl} />

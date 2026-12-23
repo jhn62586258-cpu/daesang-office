@@ -19,6 +19,7 @@ import RooftopScene from './rooftop/RooftopScene'
 import { RooftopUI } from './rooftop/RoofUI'
 import { FlyButton } from './rooftop/Flight'
 import { PantryOverlay } from './PantryGame'
+import { DoorPortal, OpenWorldOverlay } from './OpenWorld'
 
 function Remotes() {
   const remotes = useStore((s) => s.remotes)
@@ -34,6 +35,7 @@ export default function App() {
   const joined = useStore((s) => s.joined)
   const floor = useStore((s) => s.floor)
   const pantry = useStore((s) => s.pantry) // 🍬 게임 중엔 오피스 3D 렌더링을 멈춤
+  const outside = useStore((s) => s.outside) // 🏘️ 동편마을 외출 중에도 멈춤
   useEffect(() => {
     if (started) return
     started = true
@@ -46,7 +48,7 @@ export default function App() {
     <>
       <Canvas
         shadows
-        frameloop={pantry ? 'never' : 'always'}
+        frameloop={pantry || outside ? 'never' : 'always'}
         dpr={[1, 2]}
         camera={{ fov: 45, position: [START.x, 14, START.z + 12], near: 0.1, far: 200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
@@ -81,6 +83,9 @@ export default function App() {
       <EntryModal />
       <ConfirmDialog />
       <PantryOverlay />
+      {/* 🏘️ v36 주출입구 → 동편마을 오픈월드 */}
+      <DoorPortal />
+      <OpenWorldOverlay />
     </>
   )
 }

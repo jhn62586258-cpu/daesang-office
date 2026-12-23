@@ -54,7 +54,8 @@ export function PantryOverlay() {
     if (!open) return ''
     const myName = me?.name || ''
     const staff = seats.filter((s) => s.name).map((s) => [s.name, s.title || '']) // 나 포함 전 직원 (게임이 출근자=나로 고정)
-    const q = new URLSearchParams({ me: myName, staff: JSON.stringify(staff) })
+    // v=빌드 시각 → 배포할 때마다 게임 파일을 새로 받음 (예전 게임이 캐시에 남는 문제 방지)
+    const q = new URLSearchParams({ me: myName, staff: JSON.stringify(staff), v: typeof __BUILD__ !== 'undefined' ? __BUILD__ : '35' })
     return `${import.meta.env.BASE_URL || '/'}games/pantry.html?${q.toString()}`
   }, [open, me?.name])
 
