@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // 🍬 탕비실 대작전 iframe 캐시 무효화용 빌드 번호
+  define: { __BUILD__: JSON.stringify(String(Date.now())) },
   build: {
     chunkSizeWarningLimit: 2000,
     rollupOptions: {

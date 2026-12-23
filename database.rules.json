@@ -956,6 +956,22 @@
           ".validate": "false"
         }
       }
+    },
+    "dp_live": {
+      ".read": "auth != null",
+      "$sk": {
+        ".write": "auth != null",
+        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['j', 'at'])",
+        "j": {
+          ".validate": "newData.isString() && newData.val().length <= 3000"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
