@@ -623,6 +623,9 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "sled": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
         }
       }
     },
@@ -847,6 +850,111 @@
       },
       "$other": {
         ".validate": false
+      }
+    },
+    "pantry_live": {
+      ".read": "auth != null",
+      "$sk": {
+        ".write": "auth != null",
+        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['map','x','z','at'])",
+        "map": {
+          ".validate": "newData.isNumber()"
+        },
+        "x": {
+          ".validate": "newData.isNumber()"
+        },
+        "y": {
+          ".validate": "newData.isNumber()"
+        },
+        "z": {
+          ".validate": "newData.isNumber()"
+        },
+        "yaw": {
+          ".validate": "newData.isNumber()"
+        },
+        "pose": {
+          ".validate": "newData.isNumber()"
+        },
+        "hp": {
+          ".validate": "newData.isNumber()"
+        },
+        "dead": {
+          ".validate": "newData.isNumber()"
+        },
+        "inv": {
+          ".validate": "newData.isNumber()"
+        },
+        "tank": {
+          ".validate": "newData.isNumber()"
+        },
+        "k": {
+          ".validate": "newData.isNumber()"
+        },
+        "d": {
+          ".validate": "newData.isNumber()"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "team": {
+          ".validate": "newData.val() === 'A' || newData.val() === 'B'"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "pantry_ev": {
+      ".read": "auth != null",
+      "$sk": {
+        ".write": "auth != null",
+        ".validate": "$sk.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['q','at'])",
+        "q": {
+          ".validate": "newData.isNumber()"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "evs": {
+          ".validate": "newData.hasChildren()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "roof_stars": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['by', 'text', 'x', 'y', 'at'])",
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+        },
+        "x": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+        },
+        "y": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": "false"
+        }
       }
     }
   }

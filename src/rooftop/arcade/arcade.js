@@ -27,6 +27,8 @@ const BOARDS = {
   derby: { e: '⚾', l: '홈런 더비', sub: '10아웃', unit: '', spot: 'derby', fmt: (v) => `${Math.floor(v / 1000)}홈런 · ${Math.round(v % 1000)}m` },
   space: { e: '🚀', l: '스페이스 편대전', sub: '하이스코어', unit: '점', spot: 'space' },
   pantry: { e: '🍬', l: '탕비실 대작전', sub: '5분 팀전', unit: '점', spot: null },
+  // 🏁 v29 100킬 클리어: 점수 = (3000 - 클리어 시간(0.1초)) × 300 + (299 - 죽은 횟수) → 빠를수록 · 덜 죽을수록 높음
+  pantryClear: { e: '🏁', l: '탕비실 대작전', sub: '100킬 클리어', unit: '', spot: null, fmt: (v) => { const t = 3000 - Math.floor(v / 300); const d = 299 - (v % 300); return `${Math.floor(t / 600)}:${String(Math.floor((t % 600) / 10)).padStart(2, '0')}.${t % 10} · 💀${d}` } },
 }
 // 🎵 리듬 스타 곡 이름 (rhythm.js의 SONGS와 같은 id)
 export const RHYTHM_TITLES = { rooftop: '옥상 위의 산책', deadline: '마감 5분 전', booster: '스카이 부스터' }

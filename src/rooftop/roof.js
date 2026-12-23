@@ -13,7 +13,6 @@ import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
 import { sendGlobal } from '../chat'
 import { getSessionKey } from '../net'
-import { initSky } from './sky'
 import { initKart } from './Kart'
 import { initArcade } from './arcade/arcade'
 import { setNavFloor } from '../nav'
@@ -141,7 +140,7 @@ export function initRooftop() {
   if (started) return
   started = true
   initArcade() // 🕹️ v22 아케이드 기록
-  initSky() // 🏗️ v19 하늘 마을
+  // (v32: 🏗️ 하늘 마을 철거 — /rooftop_sky 옛 데이터는 DB에 그대로 둠)
   initKart() // 🏎️ v19 스카이 카트 기록
   dbOn(
     'rooftop_garden/log',

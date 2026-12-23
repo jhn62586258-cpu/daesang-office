@@ -2376,3 +2376,63 @@ body.photo-mode #root > *:not(:first-child) { display: none !important; }
 body.photo-mode .head-tag, body.photo-mode .floating-tag { opacity: .9; }
 .photo-exit { position: fixed; right: 16px; bottom: 16px; z-index: 9999; border: 0; border-radius: 18px; padding: 8px 14px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; opacity: .55; transition: opacity .2s; }
 .photo-exit:hover { opacity: 1; }
+
+/* ───────── 🌨️ v32 겨울 힐링 공간 ───────── */
+.fb-gauge.mallow { width: 300px; background: #fff4e6; }
+.fb-gauge.mallow i { background: linear-gradient(90deg, #fff8f0, #ffc078, #c2703a); transition: width .25s linear; }
+/* 🐾 옥상 펫 */
+.pet-hud { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 19; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+body.sb-open .pet-hud { margin-left: calc(var(--sbw) / -2); }
+.pet-hud > * { pointer-events: auto; }
+.pet-msg { background: rgba(255,248,235,.96); border: 2px solid #ffd8a8; color: #7a4a12; border-radius: 99px; padding: 7px 16px; font-size: 13px; font-weight: 900; box-shadow: 0 6px 18px rgba(0,0,0,.15); animation: pop .25s ease-out; }
+.pet-card { display: flex; flex-direction: column; align-items: center; gap: 7px; background: rgba(255,253,248,.95); backdrop-filter: blur(10px); border-radius: 18px; padding: 10px 14px; box-shadow: 0 10px 28px rgba(0,0,0,.18); animation: pop .2s ease-out; }
+.pet-name { font-size: 12.5px; font-weight: 900; color: #5d564c; }
+.pet-card .rh-btns button.main { background: linear-gradient(135deg, #ffe066, #ffa94d); color: #5c3b00; }
+.pet-card .rh-btns button.treat { background: linear-gradient(135deg, #ffc9c9, #f783ac); color: #5a1030; }
+/* 🌠 별똥별 밤하늘 */
+body.star-mode #root > *:not(.star-sky) { visibility: hidden !important; }
+.star-sky { position: fixed; inset: 0; z-index: 400; visibility: visible !important; animation: ssIn .8s ease-out; font-family: inherit; }
+@keyframes ssIn { from { opacity: 0; } to { opacity: 1; } }
+.star-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.ss-top { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; color: #fff; text-align: center; pointer-events: none; }
+.ss-top b { font-size: 20px; font-weight: 900; text-shadow: 0 2px 14px rgba(120,160,255,.8); letter-spacing: -.01em; }
+.ss-top span { font-size: 13px; font-weight: 800; color: #ffe8a3; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); padding: 4px 12px; border-radius: 99px; }
+.ss-tip { position: absolute; transform: translate(-50%, -100%); background: rgba(20,24,60,.92); border: 1px solid rgba(255,224,102,.6); color: #fff; border-radius: 12px; padding: 7px 12px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; max-width: 280px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.ss-tip b { font-size: 13.5px; font-weight: 800; }
+.ss-tip span { font-size: 11.5px; color: #ffe8a3; }
+.ss-wish { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 40px)); background: linear-gradient(160deg, rgba(36,44,110,.96), rgba(70,46,120,.96)); border: 1px solid rgba(255,224,102,.55); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 60px rgba(150,170,255,.35); animation: pop .25s ease-out; }
+.ss-wt { color: #fff; font-weight: 900; font-size: 16px; text-align: center; }
+.ss-wish input { border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; font-weight: 700; background: rgba(255,255,255,.95); color: #1b2350; outline: 3px solid transparent; }
+.ss-wish input:focus { outline-color: rgba(255,224,102,.7); }
+.ss-wb { display: flex; align-items: center; gap: 8px; }
+.ss-wb small { color: #c5cae9; margin-right: auto; font-weight: 700; }
+.ss-wb button { border: 0; border-radius: 12px; padding: 9px 14px; font: inherit; font-weight: 900; cursor: pointer; background: rgba(255,255,255,.14); color: #fff; }
+.ss-wb button.go { background: linear-gradient(135deg, #ffe066, #fab005); color: #3b2a00; }
+.ss-wb button:disabled { opacity: .45; cursor: default; }
+.ss-bottom { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 20px; }
+.ss-feed { display: flex; gap: 8px; overflow: hidden; max-width: min(900px, 70vw); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.ss-feed span { flex: none; color: #fff; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); border-radius: 99px; padding: 6px 12px; white-space: nowrap; }
+.ss-feed span i { font-style: normal; color: #ffe8a3; font-weight: 600; }
+.ss-bottom > button { flex: none; border: 0; border-radius: 14px; padding: 10px 16px; font: inherit; font-weight: 900; background: rgba(255,255,255,.92); color: #1b2350; cursor: pointer; }
+
+/* ───────── 🪽 v33 자유 비행 ───────── */
+.fly-btn {
+  position: fixed; right: 14px; bottom: 160px; z-index: 13; width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer;
+  background: linear-gradient(135deg, #e5dbff, #9775fa); color: #fff; font: inherit; font-weight: 900; font-size: 11px; line-height: 1.15;
+  box-shadow: 0 5px 0 #7048e8, 0 10px 20px rgba(112,72,232,.3); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.fly-btn span { display: block; font-size: 20px; }
+.fly-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #7048e8; }
+.fly-btn.on { background: linear-gradient(135deg, #ffe066, #fab005); color: #5c3b00; box-shadow: 0 5px 0 #e67700, 0 0 22px rgba(255,212,59,.7); animation: flyGlow 1.6s ease-in-out infinite; }
+@keyframes flyGlow { 50% { box-shadow: 0 5px 0 #e67700, 0 0 36px rgba(255,212,59,.95); } }
+.fly-keys { position: fixed; left: 50%; top: 118px; transform: translateX(-50%); z-index: 18; display: flex; flex-direction: column; align-items: center; gap: 4px; background: rgba(36,28,90,.82); color: #fff; backdrop-filter: blur(8px); border-radius: 14px; padding: 8px 14px; box-shadow: 0 8px 22px rgba(0,0,0,.2); pointer-events: none; animation: pop .2s ease-out; }
+.fly-keys b { font-size: 13px; color: #ffe066; }
+.fly-keys span { font-size: 12px; font-weight: 700; }
+.fly-keys kbd { font-size: 10.5px; color: #212529; }
+body.sb-open .fly-btn { right: calc(var(--sbw) + 14px); }
+body.sb-open .fly-keys { margin-left: calc(var(--sbw) / -2); }
+body.zen .fly-btn, body.zen .fly-keys, body.star-mode .fly-btn { display: none !important; }
+@media (max-width: 760px) { .fly-btn { bottom: 98px; } }
+/* 🛷 명예의 전당: 이용한 썰매 표시 */
+.fame-row .n .fame-veh { display: block; font-size: 10.5px; font-weight: 700; color: #7048e8; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.rk-row .n .rk-veh { font-size: 11px; font-weight: 700; color: #7048e8; }

@@ -203,7 +203,7 @@ function FameBoard({ onClick, ptr }) {
   // 6초마다 페이지 전환: ① 카트·리듬·두더지·펀치·낚시 ② 배구·홈런 더비·편대전·연타·탕비실 대작전 · 리듬 곡도 돌아가며
   const page = si % 2
   const song = songs[Math.floor(si / 2) % songs.length]
-  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v).join(',')).join('|') + '#' + song.key + '#' + page
+  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v + (r.vehE || '')).join(',')).join('|') + '#' + song.key + '#' + page
   const t = useMemo(() => {
     // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
     const pick = (page ? ['volley', 'derby', 'space', 'punchMash', 'pantry'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
@@ -247,7 +247,7 @@ function FameBoard({ onClick, ptr }) {
           g.fillText(MEDALS[k], x + cw / 2, y)
           g.fillStyle = r ? '#ffffff' : 'rgba(255,255,255,0.3)'
           g.font = `800 26px ${FONT}`
-          g.fillText(r ? r.by.split(' ')[0] : '—', x + cw / 2, y + 38)
+          g.fillText(r ? (r.vehE ? r.vehE + ' ' : '') + r.by.split(' ')[0] : '—', x + cw / 2, y + 38) // 🛷 카트는 탄 썰매 이모지
           g.fillStyle = ['#ffd43b', '#dee2e6', '#ffa94d'][k]
           g.font = `900 28px ${FONT}`
           if (r) g.fillText(r.v, x + cw / 2, y + 72)

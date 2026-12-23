@@ -6,10 +6,11 @@ import { Sheet, sysMsg } from '../UI'
 import { OFFICE_ELEVATOR, ROOF_SPOTS } from './layout'
 import { goRooftop, goOffice, initRooftop, careGarden, GARDEN_KINDS, STAGES, stageOf, saveBoard, startZenMusic, stopZenMusic, sfx } from './roof'
 import { SnowballHUD, initSnowball } from './Snowball'
-import { initWinter, buildSnowman, IceFishHUD, PhotoMode, SNOW_STAGES } from './Winter'
+import { IceFishHUD } from './Winter'
+import { initHealing } from './healing'
+import { PetHUD, MallowGauge, StarSky } from './HealingUI'
 import { EyeTestModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
 import { ArcadeModals, arcadeArrive, ARCADE_ACTIONS } from './arcade/ArcadeUI'
-import { SkyBuildUI } from './SkyBuild'
 import { KartHUD, KartStartModal } from './Kart'
 
 const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
@@ -21,22 +22,15 @@ function onArrive(id) {
   if (id === 'elevator') return set('elevatorRoof')
   if (id === 'garden') return set('garden')
   if (id === 'board') return set('roofBoard')
-  if (id === 'skybuild') {
-    useStore.getState().set({ roofMode: 'build', modal: null })
-    return
-  }
   if (id === 'kart') return set('kartStart')
   // ❄️ v28 겨울 체험
   if (id === 'fish') return act('icefish') // 🎣 빙어 낚시 (대물 낚시 게임은 패널의 두 번째 버튼)
-  if (id === 'igloo') return act('igloo')
-  if (id === 'snowbuild') return buildSnowman()
-  if (id === 'photo') return act('photo')
-  if (id === 'fire') return act('fire')
+  if (id === 'camp') return act('camp') // 🔥 v32 캠프파이어 & 마시멜로
+  if (id === 'stars') return act('stargaze') // 🌠 v32 별똥별 소원 빌기
   if (id === 'snack') return
   if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
   if (id === 'drafting') return set('eye')
   if (id === 'plane') return set('planeWrite')
-  if (id === 'slide') return goOffice('slide')
   if (id === 'hammock') return act('hammock')
   if (id === 'pyeong') return act('pyeong')
   if (id === 'footbath') return (sfx.splash(), act('footbath'))
@@ -45,11 +39,11 @@ function onArrive(id) {
 }
 const ACTIONS = {
   elevator: { t: '🛗 엘리베이터', b: '🔽 1층 버튼 누르기' },
-  slide: { t: '🛝 초고속 미끄럼틀', b: '🛝 타고 내 자리로 슈웅~!' },
   garden: { t: '🌱 우리 회사 반려 식물', b: '🌱 돌보러 가기' },
   hammock: { t: '🪢 해먹', b: '🪢 해먹에 눕기' },
-  footbath: { t: '♨️ 따뜻한 족욕탕', b: '♨️ 발 담그기' },
-  skybuild: { t: '🏗️ 하늘 건축 사무소', b: '🏗️ 하늘 마을 짓기' },
+  footbath: { t: '♨️ 히노끼 노천 족욕탕', b: '♨️ 노천 족욕하기' },
+  camp: { t: '🔥 캠프파이어 & 마시멜로', b: '🍡 통나무 의자에 앉아 마시멜로 굽기', extra: [{ b: '🍫 핫초코 들기', run: () => holdSnack('cocoa') }] },
+  stars: { t: '🌠 별 보기 빈백 & 천체 망원경', b: '🌠 별똥별 보기 & 소원 빌기' },
   kart: { t: '🛷 눈썰매 레이싱 출발점', b: '🛷 눈썰매 타기' },
   drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
   plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
@@ -59,7 +53,6 @@ const ACTIONS = {
   ...ARCADE_ACTIONS,
   // ❄️ v28 겨울 체험
   fish: { t: '🎣 얼음 빙판 낚시터', b: '🎣 빙어 낚시하기', extra: [{ b: '🎮 대물 낚시 게임', run: () => useStore.getState().set({ modal: 'arcadeFish' }) }] },
-  igloo: { t: '❄️ 얼음 이글루 아지트', b: '❄️ 이글루 안에 들어가 쉬기' },
   snack: {
     t: '🏮 겨울 간식 포장마차',
     buttons: [
@@ -67,9 +60,6 @@ const ACTIONS = {
       { b: '🍠 군고구마 들기', run: () => holdSnack('goguma') },
     ],
   },
-  snowbuild: { t: '⛄ 함께 만드는 눈사람', label: () => { const s = useStore.getState().snowStage || 0; return s >= 6 ? '⛄ 새 눈사람 만들기' : `⛄ 눈 굴리기 (${s}/6 · ${SNOW_STAGES[s + 1].replace(/!|🎉/g, '').trim()})` } },
-  photo: { t: '📸 2026 연말 포토존', b: '📸 기념촬영 포즈 & UI 숨기기' },
-  fire: { t: '🔥 벽난로 & 핫초코 테이블', b: '🔥 불 쬐며 쉬기', extra: [{ b: '🍫 핫초코 들기', run: () => holdSnack('cocoa') }] },
 }
 function holdSnack(kind) {
   useStore.getState().set({ holding: kind, holdUntil: Date.now() + 180000 })
@@ -85,7 +75,7 @@ export function RooftopUI() {
     if (!joined) return
     initRooftop()
     initSnowball() // ❄️ v27 옥상 눈싸움
-    initWinter() // ❄️ v28 협동 눈사람
+    initHealing() // 🌠 v32 별똥별 소원
     const arrive = (e) => onArrive(e.detail.id)
     // 1층 엘리베이터 문: 가까이 있을 때만 버튼 패널, 멀면 문 앞까지 걸어가기만
     const officeElev = () => {
@@ -118,9 +108,9 @@ export function RooftopUI() {
     <>
       <Transition />
       {floor === 'rooftop' && !zen && !roofMode && <RoofActions />}
-      {floor === 'rooftop' && !zen && !roofMode && roofAct !== 'photo' && <SnowballHUD />}
-      {floor === 'rooftop' && <PhotoMode />}
-      {floor === 'rooftop' && <SkyBuildUI />}
+      {floor === 'rooftop' && !zen && !roofMode && roofAct !== 'stargaze' && <SnowballHUD />}
+      {floor === 'rooftop' && !zen && !roofMode && !modal && <PetHUD />}
+      {floor === 'rooftop' && roofAct === 'stargaze' && <StarSky />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (
         <Sheet onClose={close} className="kart-sheet">
@@ -181,12 +171,13 @@ function RoofActions() {
         </div>
       </div>
     )
-  if (roofAct === 'photo') return null // 📸 포토 모드는 화면을 비움
+  if (roofAct === 'stargaze') return null // 🌠 밤하늘 화면이 버튼을 대신함
   if (roofAct)
     return (
       <div className="roof-hud">
         <div className="rh-title">{ACT_TITLE[roofAct] || '🛋️ 휴식 중'}</div>
         {roofAct === 'footbath' && <FootbathTimer />}
+        {roofAct === 'camp' && <MallowGauge />}
         {roofAct === 'icefish' && <IceFishHUD />}
         <div className="rh-btns">
           {(roofAct === 'hammock' || roofAct === 'pyeong') && (
@@ -231,8 +222,8 @@ const ACT_TITLE = {
   pyeong: '🛏️ 평상에 누워 솔솔 낮잠…',
   swing: '🪁 하늘 그네 타는 중 ~',
   beanbag: '🛋️ 빈백에서 휴식 중',
-  footbath: '♨️ 따끈한 족욕 중… 노곤노곤',
-  igloo: '❄️ 이글루 안에서 아늑하게…',
+  footbath: '♨️ 히노끼 노천탕에 발 담그고 노곤노곤…',
+  camp: '🔥 타닥타닥 모닥불 앞에서 마시멜로 굽는 중',
   icefish: '🎣 얼음 구멍에 낚싯줄 드리우는 중…',
   fire: '🔥 벽난로 앞에서 불멍 중… 따뜻해요',
 }

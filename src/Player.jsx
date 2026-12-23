@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import Character from './Character'
 import { live, useStore } from './store'
 import { isFree, findPath, nearestFreePoint } from './nav'
-import { ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, IGLOO, FIRE, roofZone } from './rooftop/layout'
+import { ROOF, ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, IGLOO, FIRE, CAMP_SEATS, STARMAT, roofZone } from './rooftop/layout'
+import { Wings } from './rooftop/Flight'
 import { ICE_SEAT } from './rooftop/Winter'
 import { Balloons } from './rooftop/RooftopScene'
 import Bonkable from './BonkFx'
@@ -27,6 +28,10 @@ const GLIDE = 2.0
 const FLY_SPEED = 2.8 // 🎈 풍선 비행
 const FLY_V = 1.9
 const FLY_BOUNDS = { x1: -4, x2: 32.5, z1: -4, z2: 13.5, y: 9 }
+// 🪽 v33 자유 비행: 걷기의 3.5배 · 부스터 2배
+const FREE_FLY = { speed: SPEED * 3.5, boost: 2, v: 4.2, minY: 0.35, maxY: 14, bounds: { x1: -6, x2: 34.5, z1: -6, z2: 15.5 } }
+const BOOST_KEYS = ['KeyE', 'ControlLeft', 'ControlRight']
+let lastSpace = 0 // Space 두 번 감지 (렌더가 바뀌어도 유지)
 const OFFICE_FLAGS = { inPantry: false, nearBoard: false, nearRoulette: false, nearTree: false, nearCoffee: false, nearDday: false, nearStroller: false, nearNiro: false, nearStory: false, nearNotion: false, nearModels: false, nearSeat: null }
 const keys = new Set()
 const KEYMAP = {
@@ -113,6 +118,8 @@ export function Player() {
   const emote = useStore((s) => s.emote)
   const holding = useStore((s) => s.holding)
   const holdUntil = useStore((s) => s.holdUntil)
+  const flying = useStore((s) => s.flying)
+  const flyTilt = useRef(0)
   const accessory = useStore((s) => s.accessory)
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
@@ -161,8 +168,64 @@ export function Player() {
       glide.current = { x: stand.x, z: stand.z, then: 'stand' }
       afterStand.current = then || null
     }
+    // 🪽 v33 자유 비행 켜기 / 끄기
+    const setFly = (on) => {
+      const p = live.player
+      const st = useStore.getState()
+      if (on) {
+        if (p.flying || st.floor !== 'rooftop' || st.roofMode || st.zen || p.activity || seatInfo.current) return
+        path.current = null
+        glide.current = null
+        pendingAct.current = null
+        pendingSit.current = null
+        live.target = null
+        p.riding = false
+        p.flying = true
+        p.flyTo = null
+        p.y = Math.max(p.y, 0.6)
+        p.vy = 4.5 // 붕~ 떠오르기
+        st.set({ flying: true, riding: false })
+      } else {
+        if (!p.flying) return
+        p.flying = false
+        p.flyTo = null
+        p.boosting = false
+        keys.delete('up')
+        keys.delete('dn')
+        keys.delete('boost')
+        // 난간 밖 하늘이나 장애물 위에서 내리면 가장 가까운 옥상 빈자리로
+        let x = THREE.MathUtils.clamp(p.x, ROOF.x1 + 0.35, ROOF.x2 - 0.35)
+        let z = THREE.MathUtils.clamp(p.z, ROOF.z1 + 0.35, ROOF.z2 - 0.35)
+        if (!isFree(x, z)) {
+          const q = nearestFreePoint(x, z)
+          if (q) (x = q.x), (z = q.z)
+        }
+        p.x = x
+        p.z = z
+        p.vy = 0
+        st.set({ flying: false })
+      }
+    }
+    const flyToggle = () => setFly(!live.player.flying)
     const down = (e) => {
       if (typing() || useStore.getState().modal || useStore.getState().zen || useStore.getState().roofMode) return // v19 건축가·카트 모드는 각자 키를 씀
+      // 🪽 Space 두 번 빠르게 → 자유 비행 켜기/끄기 (옥상)
+      if (e.code === 'Space' && !e.repeat) {
+        const now = performance.now()
+        if (now - lastSpace < 320 && useStore.getState().floor === 'rooftop' && !live.player.activity && !seatInfo.current) {
+          lastSpace = 0
+          e.preventDefault()
+          setFly(!live.player.flying)
+          if (live.player.flying) keys.add('up')
+          return
+        }
+        lastSpace = now
+      }
+      if (live.player.flying) {
+        if (e.code === 'Space') return void (e.preventDefault(), keys.add('up'))
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return void keys.add('dn')
+        if (BOOST_KEYS.includes(e.code)) return void (e.preventDefault(), keys.add('boost'))
+      }
       const act = live.player.activity
       if (act && act.kind === 'balloon') {
         // 🎈 Space 상승 · Shift 하강
@@ -196,6 +259,7 @@ export function Player() {
       if (k) keys.delete(k)
       if (e.code === 'Space') keys.delete('up')
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('dn')
+      if (BOOST_KEYS.includes(e.code)) keys.delete('boost')
     }
     const blur = () => keys.clear()
     const click = (e) => {
@@ -203,6 +267,10 @@ export function Player() {
       if (useStore.getState().roofMode) return
       // ❄️ v27 눈싸움 ON: 옥상 눈밭 클릭 = 그쪽으로 눈덩이 던지기 (이동은 WASD)
       if (useStore.getState().snowMode && useStore.getState().floor === 'rooftop' && !live.player.activity && !seatInfo.current) return void throwSnow(x, z)
+      if (live.player.flying) {
+        live.player.flyTo = { x, z }
+        return
+      }
       const act = live.player.activity
       if (act && act.kind === 'balloon') return // 비행 중에는 [착지하기]로
       if (act) return endActivity({ x, z })
@@ -287,6 +355,10 @@ export function Player() {
                   ? { x: IGLOO.x, z: IGLOO.z + 0.2, rot: Math.PI } // ❄️ 이글루 안 쿠션 (문 쪽을 바라봄)
                   : kind === 'icefish'
                     ? { x: ICE_SEAT.x, z: ICE_SEAT.z, rot: Math.PI / 2 } // 🎣 얼음 구멍 앞 낚시 의자
+                    : kind === 'camp'
+                      ? campSeat() // 🔥 v32 빈 통나무 의자 (모닥불을 바라봄)
+                      : kind === 'stargaze'
+                        ? starSeat() // 🌠 v32 별 보기 빈백에 눕기
                     : kind === 'fire'
                       ? { x: FIRE.x, z: FIRE.z + 0.9, rot: Math.PI } // 🔥 벽난로 앞 러그
                       : kind === 'photo'
@@ -300,6 +372,7 @@ export function Player() {
       const sp = ROOF_SPOTS[id]
       const p = live.player
       if (!sp) return
+      if (p.flying) setFly(false) // 🪽 비행 중이면 내려와서 걸어가기
       // 일어나는 중이거나 다른 활동 중이면 끝난 뒤 이어서 가기
       if (p.activity) return endActivity({ approach: id })
       if (glide.current) {
@@ -326,13 +399,15 @@ export function Player() {
       pendingAct.current = null
       afterStand.current = null
       keys.clear()
-      useStore.getState().set({ ...OFFICE_FLAGS, nearRoof: null })
+      live.player.flying = false
+      live.player.boosting = false
+      useStore.getState().set({ ...OFFICE_FLAGS, nearRoof: null, flying: false })
     }
     // 🦘 점프: 바닥에 있을 때만 (의자에 앉아 있거나 옥상 활동 중에는 불가)
     //   v19: 🍼 유모차를 탄 채로도 점프! (유모차째 붕~ 살짝 더 높이)
     const jump = () => {
       const p = live.player
-      if (p.y > 0.001 || p.sitting || p.activity || glide.current) return
+      if (p.flying || p.y > 0.001 || p.sitting || p.activity || glide.current) return
       p.vy = p.riding ? JUMP_V * 1.12 : JUMP_V
       if (p.riding) playBoing()
       p.jumpCount = (p.jumpCount || 0) + 1
@@ -353,6 +428,7 @@ export function Player() {
     }
     window.addEventListener('roof-activity', startActivity)
     window.addEventListener('roof-approach', approach)
+    window.addEventListener('fly-toggle', flyToggle)
     window.addEventListener('roof-land', land)
     window.addEventListener('floor-reset', reset)
     window.addEventListener('jump-request', jump)
@@ -365,6 +441,7 @@ export function Player() {
     window.addEventListener('sit-request', sit)
     window.addEventListener('stand-request', stand)
     return () => {
+      window.removeEventListener('fly-toggle', flyToggle)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
@@ -436,6 +513,43 @@ export function Player() {
         p.x += (dx / dist) * step
         p.z += (dz / dist) * step
       }
+    } else if (p.flying) {
+      // 🪽 자유 비행: WASD 이동 · Space 상승 · Shift 하강 · E/Ctrl 부스터
+      let vx = 0
+      let vz = 0
+      if (!typing() && !useStore.getState().modal) {
+        if (keys.has('u')) vz -= 1
+        if (keys.has('d')) vz += 1
+        if (keys.has('l')) vx -= 1
+        if (keys.has('r')) vx += 1
+      }
+      const boost = keys.has('boost')
+      const sp = FREE_FLY.speed * (boost ? FREE_FLY.boost : 1)
+      if (vx || vz) p.flyTo = null
+      else if (p.flyTo) {
+        const dx = p.flyTo.x - p.x
+        const dz = p.flyTo.z - p.z
+        const d = Math.hypot(dx, dz)
+        if (d < 0.15) p.flyTo = null
+        else (vx = dx / d), (vz = dz / d)
+      }
+      if (vx || vz) {
+        const len = Math.hypot(vx, vz)
+        const B = FREE_FLY.bounds
+        let step = sp * dt
+        if (p.flyTo) step = Math.min(step, Math.hypot(p.flyTo.x - p.x, p.flyTo.z - p.z))
+        p.x = THREE.MathUtils.clamp(p.x + (vx / len) * step, B.x1, B.x2)
+        p.z = THREE.MathUtils.clamp(p.z + (vz / len) * step, B.z1, B.z2)
+        p.rot = dampAngle(p.rot, Math.atan2(vx, vz), 12, dt)
+        moving = true
+      }
+      let target = 0
+      if (keys.has('up')) target = FREE_FLY.v * (boost ? FREE_FLY.boost : 1)
+      else if (keys.has('dn')) target = -FREE_FLY.v * (boost ? FREE_FLY.boost : 1)
+      p.vy = THREE.MathUtils.damp(p.vy || 0, target, 5, dt)
+      p.y = THREE.MathUtils.clamp(p.y + p.vy * dt + (target === 0 ? Math.sin(performance.now() / 380) * 0.003 : 0), FREE_FLY.minY, FREE_FLY.maxY)
+      p.boosting = boost && moving
+      flyTilt.current = THREE.MathUtils.damp(flyTilt.current, moving ? (boost ? 0.95 : 0.6) : 0.08, 6, dt)
     } else if (p.activity) {
       roofActivityFrame(p, dt)
       moving = p.activity && p.activity.kind === 'balloon' && p.activity.moving
@@ -494,25 +608,25 @@ export function Player() {
     }
 
     // 🦘 점프 물리 (옥상 활동 중에는 높이를 활동이 직접 정함)
-    if (!p.activity && (p.y > 0 || p.vy > 0)) {
+    if (!p.activity && !p.flying && (p.y > 0 || p.vy > 0)) {
       p.vy -= GRAVITY * dt
       p.y = Math.max(0, p.y + p.vy * dt)
       if (p.y === 0) p.vy = 0
     }
     const ak = p.activity ? p.activity.kind : null
-    const lying = ak === 'hammock' || ak === 'pyeong'
+    const lying = ak === 'hammock' || ak === 'pyeong' || ak === 'stargaze'
     anim.current.air = p.y > 0.02 && !ak
 
     p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
-    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart' || ak === 'igloo' || ak === 'icefish' || ak === 'fire'
+    anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'kart' || ak === 'igloo' || ak === 'icefish' || ak === 'fire' || ak === 'camp'
     anim.current.cheer = ak === 'photo' || (ak === 'icefish' && !!p.cheer)
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
       group.current.position.set(p.x, p.y, p.z)
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
-      group.current.rotation.set(p.riding && p.y > 0.02 ? -0.18 * Math.sign(p.vy || 1) : lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
+      group.current.rotation.set(p.flying ? flyTilt.current : p.riding && p.y > 0.02 ? -0.18 * Math.sign(p.vy || 1) : lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
     // 🕹️ v23 아케이드 포즈: 🎵 리듬 게임 중엔 게임기를 보고 박자에 맞춰 들썩 · 🎣 낚시 중엔 연못 쪽을 바라봄
     const ap = live.arcade
@@ -541,7 +655,7 @@ export function Player() {
       st.setIf('zone', roofZone(p.x, p.z))
       let best = null
       let bd = Infinity
-      if (!p.activity && !glide.current)
+      if (!p.activity && !glide.current && !(p.flying && p.y > 1.3)) // 🪽 높이 날고 있을 땐 버튼 숨김
         for (const [id, sp] of Object.entries(ROOF_SPOTS)) {
           const d = Math.min(Math.hypot(p.x - sp.x, p.z - sp.z), Math.hypot(p.x - sp.stand.x, p.z - sp.stand.z) + 0.3)
           if (d < sp.r && d < bd) (bd = d), (best = id)
@@ -584,19 +698,34 @@ export function Player() {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} name={me.name} />
+            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={holding} accessory={accessory} name={me.name} />
+        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} />
       )}
       </Bonkable>
       {roofAct === 'balloon' && <Balloons />}
+      {flying && <Wings boost={() => live.player.boosting} />}
       <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
     </group>
   )
 }
 
+// 🔥 v32 캠프파이어: 다른 사람이 안 앉은 통나무 의자
+function campSeat() {
+  const others = Object.values(useStore.getState().remotes || {}).filter((r) => r && r.act === 'camp' && r.floor === 'rooftop')
+  const me = live.player
+  const free = CAMP_SEATS.filter((s) => others.every((r) => Math.hypot(r.x - s.x, r.z - s.z) > 0.35))
+  const list = free.length ? free : CAMP_SEATS
+  return list.reduce((a, b) => (Math.hypot(me.x - a.x, me.z - a.z) <= Math.hypot(me.x - b.x, me.z - b.z) ? a : b))
+}
+// 🌠 v32 별 보기 빈백 (두 자리)
+function starSeat() {
+  const others = Object.values(useStore.getState().remotes || {}).filter((r) => r && r.act === 'stargaze' && r.floor === 'rooftop')
+  const slots = [STARMAT.z - 0.33, STARMAT.z + 0.37].map((z) => ({ x: STARMAT.x + 0.25, z, rot: Math.PI / 2 }))
+  return slots.find((s) => others.every((r) => Math.abs(r.z - s.z) > 0.3)) || slots[0]
+}
 // ♨️ 족욕탕: 여러 명이 나란히 앉도록 내 자리 x를 정함 (이미 앉은 사람과 겹치지 않게)
 function footbathSeatX() {
   const others = useStore.getState().remotes || {}
@@ -645,6 +774,13 @@ function roofActivityFrame(p, dt) {
     p.y = 0.02
     p.rot = 0
     a.tilt = -0.08 + Math.sin(t * 0.9) * 0.035
+  } else if (a.kind === 'camp') {
+    // 🔥 통나무 의자에 앉아 마시멜로 꼬치를 불 쪽으로
+    p.y = 0.0
+  } else if (a.kind === 'stargaze') {
+    // 🌠 빈백에 비스듬히 누워 밤하늘 바라보기
+    p.y = 0.3 + Math.sin(t * 0.9) * 0.004
+    p.rot = Math.PI / 2
   } else if (a.kind === 'igloo' || a.kind === 'fire') {
     // ❄️ 이글루 쿠션 · 🔥 벽난로 앞에 앉아 쉬기
     p.y = -0.12
@@ -761,7 +897,7 @@ export function RemotePlayer({ r }) {
       p.rot = Math.PI
       actY = SWING.top - Math.cos(th) * SWING.len - 0.45
       tilt = th
-    } else if (r.act === 'hammock' || r.act === 'pyeong') {
+    } else if (r.act === 'hammock' || r.act === 'pyeong' || r.act === 'stargaze') {
       tilt = -Math.PI / 2
       p.rot = Math.PI / 2
       actY = r.y
@@ -770,6 +906,11 @@ export function RemotePlayer({ r }) {
       p.rot = 0
       actY = 0.02
     } else if (r.act) actY = r.act === 'beanbag' ? -0.12 : r.y
+    if (r.flying && !r.act) {
+      // 🪽 자유 비행 중인 동료
+      actY = r.y
+      tilt = r.moving ? 0.6 : 0.08
+    }
     // 🦘 점프
     const j = jumpSim.current
     if (r.jp !== j.seen) {
@@ -786,7 +927,7 @@ export function RemotePlayer({ r }) {
       j.y = r.act === 'swing' ? actY : THREE.MathUtils.damp(j.y, actY, 8, dt)
     }
     anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
-    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'kart' || r.act === 'igloo' || r.act === 'icefish' || r.act === 'fire'
+    anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'kart' || r.act === 'igloo' || r.act === 'icefish' || r.act === 'fire' || r.act === 'camp'
     anim.current.cheer = r.act === 'photo'
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
@@ -803,14 +944,15 @@ export function RemotePlayer({ r }) {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} name={r.name} />
+            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.holding} accessory={r.accessory} name={r.name} />
+        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} />
       )}
       </Bonkable>
       {r.act === 'balloon' && <Balloons />}
+      {r.flying && !r.act && <Wings />}
       {r.act === 'kart' && (
         <group position={[0, -0.18, 0]}>
           <KartModel kind={r.sled || 'santa'} color={r.shirt || '#4dabf7'} />
@@ -856,7 +998,8 @@ export function CameraRig() {
     const p = live.player
     if (useStore.getState().zen || useStore.getState().roofMode) return // 🌙 멍때리기 · 🏗️ 건축가 · 🏎️ 카트 모드는 옥상 장면이 카메라를 맡음
     let tx, ty, tz, lx, lz
-    const fy = p.activity && p.activity.kind === 'balloon' ? p.y : 0 // 🎈 비행 높이 따라가기
+    const fy = (p.activity && p.activity.kind === 'balloon') || p.flying ? p.y : 0 // 🎈 풍선 · 🪽 비행 높이 따라가기
+    const ck = p.flying ? 6 : 4
     if (live.overview) {
       const aspect = camera.aspect || 1.6
       const vfov = THREE.MathUtils.degToRad(camera.fov)
@@ -875,9 +1018,9 @@ export function CameraRig() {
       lx = p.x
       lz = p.z - 0.4
     }
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, tx, 4, dt)
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, 4, dt)
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, tz, 4, dt)
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, tx, ck, dt)
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, ck, dt)
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, tz, ck, dt)
     look.current.x = THREE.MathUtils.damp(look.current.x, lx, 5, dt)
     look.current.y = THREE.MathUtils.damp(look.current.y, 0.8 + fy, 5, dt)
     look.current.z = THREE.MathUtils.damp(look.current.z, lz, 5, dt)

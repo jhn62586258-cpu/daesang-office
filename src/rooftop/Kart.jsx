@@ -47,7 +47,7 @@ export function initKart() {
       for (const e of Object.values(v || {})) {
         if (!e || typeof e.ms !== 'number' || e.ms < 10000 || e.ms > 600000 || typeof e.by !== 'string' || !e.by) continue
         const cur = best.get(e.by)
-        if (!cur || e.ms < cur.ms) best.set(e.by, { by: e.by.slice(0, 30), ms: e.ms, lap: typeof e.lap === 'number' ? e.lap : 0, at: e.at || 0 })
+        if (!cur || e.ms < cur.ms) best.set(e.by, { by: e.by.slice(0, 30), ms: e.ms, lap: typeof e.lap === 'number' ? e.lap : 0, at: e.at || 0, sled: SLEDS[e.sled] ? e.sled : '' })
       }
       useStore.getState().set({ kartRank: [...best.values()].sort((a, b) => a.ms - b.ms) })
     },
@@ -100,7 +100,7 @@ export function quitRace() {
 async function saveTime(ms, lap) {
   const me = useStore.getState().me
   if (!me) return
-  await dbSet(`kart_times/${newKey()}`, { by: `${me.name} ${me.title || ''}`.trim().slice(0, 30), ms: Math.round(ms), lap: Math.round(lap), at: Date.now() })
+  await dbSet(`kart_times/${newKey()}`, { by: `${me.name} ${me.title || ''}`.trim().slice(0, 30), ms: Math.round(ms), lap: Math.round(lap), sled: race.kind || 'santa', at: Date.now() })
 }
 
 /* ───────── 소리 ───────── */
@@ -653,6 +653,14 @@ export function KartDriver() {
     const KM = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift' }
     const down = (e) => {
       if (e.code === 'Escape') return quitRace()
+      // 🏁 완주 화면에서 Space / Enter = 다시 달리기 (v29)
+      if (race.phase === 'done' && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        // 드리프트로 Space를 누른 채 골인해도, 잠깐 뒤엔 그대로 다시 달리기
+        if (!e.repeat || performance.now() - (race.doneAt || 0) > 700) startRace()
+        return
+      }
       const k = KM[e.code]
       if (!k) return
       e.preventDefault()
@@ -752,6 +760,8 @@ export function KartDriver() {
       beep(990, 0.2)
       if (race.lap > LAPS) {
         race.phase = 'done'
+        race.doneAt = performance.now()
+        race.keys.clear()
         const total = now - race.t0
         const bestLap = Math.min(...race.laps)
         saveTime(total, bestLap).catch((e) => console.warn(e))
@@ -941,7 +951,7 @@ export function KartHUD() {
               그만하기
             </button>
             <button className="go" onClick={startRace}>
-              🛷 다시 달리기
+              🛷 다시 달리기 <small style={{ opacity: 0.75 }}>Space</small>
             </button>
           </div>
         </div>
@@ -958,7 +968,7 @@ export function KartRanking({ rank }) {
         return (
           <div key={i} className="rk-row">
             <span className="m">{['🥇', '🥈', '🥉'][i]}</span>
-            <span className="n">{r ? r.by : '아직 기록이 없어요'}</span>
+            <span className="n">{r ? r.by : '아직 기록이 없어요'}{r && r.sled && SLEDS[r.sled] && <small className="rk-veh"> {SLEDS[r.sled].e} {SLEDS[r.sled].name}</small>}</span>
             <b>{r ? fmtMs(r.ms) : ''}</b>
           </div>
         )

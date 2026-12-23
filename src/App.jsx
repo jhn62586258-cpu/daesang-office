@@ -17,6 +17,7 @@ import { useStore } from './store'
 import { START } from './layout'
 import RooftopScene from './rooftop/RooftopScene'
 import { RooftopUI } from './rooftop/RoofUI'
+import { FlyButton } from './rooftop/Flight'
 import { PantryOverlay } from './PantryGame'
 
 function Remotes() {
@@ -75,6 +76,7 @@ export default function App() {
       <ActionPanel />
       <RooftopUI />
       <JumpButton />
+      <FlyButton />
       <Modals />
       <EntryModal />
       <ConfirmDialog />

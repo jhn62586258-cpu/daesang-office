@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore } from './store'
 import { FishBread, Goguma, Mug, Steam as WSteam } from './rooftop/Winter'
+import { MarshmallowStick } from './rooftop/Healing'
 
 const SKIN = '#f6d3b8'
 
@@ -225,6 +226,7 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
 }
 
 function HeldItem({ kind }) {
+  if (kind === 'marshmallow') return <MarshmallowStick /> // 🍡 v32 캠프파이어
   // 🐟 v28 붕어빵 · 🍠 군고구마 · 🍫 핫초코 (김이 모락모락)
   if (kind === 'fishbread' || kind === 'goguma' || kind === 'cocoa')
     return (

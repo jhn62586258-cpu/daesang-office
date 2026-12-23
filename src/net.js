@@ -136,6 +136,7 @@ function buildPresence() {
     rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
     fl: s.floor === 'rooftop' ? 'rooftop' : 'office', // v12 층 (같은 층끼리만 보임)
     ra: p.activity ? p.activity.kind : null, // v12 옥상 활동
+    fy: p.flying ? 1 : 0, // 🪽 v33 자유 비행 중
   }
 }
 
@@ -172,11 +173,12 @@ function applyPeer(id, pr) {
     x: num(pr.x, 23),
     y: Math.max(0, Math.min(30, num(pr.y))), // v19 하늘 레일 카트까지
     floor: pr.fl === 'rooftop' ? 'rooftop' : 'office',
-    act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath', 'kart', 'igloo', 'icefish', 'fire', 'photo'].includes(pr.ra) ? pr.ra : null,
+    act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath', 'kart', 'igloo', 'icefish', 'fire', 'photo', 'camp', 'stargaze'].includes(pr.ra) ? pr.ra : null,
     sled: ['rudolph', 'santa', 'classic', 'penguin'].includes(pr.sk) ? pr.sk : null, // 🛷 v28 탈것
     z: num(pr.z, 8.8),
     jp: num(pr.jp),
     riding: !!pr.rd,
+    flying: !!pr.fy && pr.fl === 'rooftop',
     rot: num(pr.r),
     moving: !!pr.m,
     sitting: !!pr.si,

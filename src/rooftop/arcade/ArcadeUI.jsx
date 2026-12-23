@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useStore, live } from '../../store'
 import { ROOF_SPOTS } from '../layout'
 import { Sheet } from '../../UI'
-import { fmtMs } from '../Kart'
+import { fmtMs, SLEDS } from '../Kart'
 import { initArcade, fmtScore, MEDALS, RHYTHM_TITLES } from './arcade'
 import PunchGame from './PunchGame'
 import MoleGame from './MoleGame'
@@ -130,7 +130,7 @@ export function useFameSections() {
   return useMemo(() => {
     const rows = (b) => (best[b] || []).slice(0, 3).map((r) => ({ by: r.by, who: r.who, v: fmtScore(b, r.score), note: r.note }))
     const out = [
-      { key: 'kart', e: '🛷', l: '눈썰매 레이싱', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), note: r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : '' })) },
+      { key: 'kart', e: '🛷', l: '눈썰매 레이싱', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), vehE: r.sled && SLEDS[r.sled] ? SLEDS[r.sled].e : '', veh: r.sled && SLEDS[r.sled] ? `${SLEDS[r.sled].e} ${SLEDS[r.sled].name}` : '차량 기록 전 (v29 이전)', note: [r.sled && SLEDS[r.sled] ? `${SLEDS[r.sled].e} ${SLEDS[r.sled].name}` : '', r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : ''].filter(Boolean).join(' · ') })) },
       ...Object.entries(RHYTHM_TITLES).map(([id, t]) => ({ key: `rhythm_${id}`, e: '🎵', l: '리듬 스타', sub: t, spot: 'rhythm', rows: rows(`rhythm_${id}`) })),
       { key: 'mole', e: '🔨', l: '두더지잡기', sub: '30초', spot: 'mole', rows: rows('mole') },
       { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
@@ -140,6 +140,7 @@ export function useFameSections() {
       { key: 'derby', e: '⚾', l: '홈런 더비', sub: '10아웃', spot: 'derby', rows: rows('derby') },
       { key: 'space', e: '🚀', l: '스페이스 편대전', sub: '하이스코어', spot: 'space', rows: rows('space') },
       { key: 'pantry', e: '🍬', l: '탕비실 대작전', sub: '5분 팀전', spot: null, rows: rows('pantry') },
+      { key: 'pantryClear', e: '🏁', l: '탕비실 대작전', sub: '100킬 클리어', spot: null, rows: rows('pantryClear') },
     ]
     return out
   }, [best, kart])
@@ -168,7 +169,10 @@ function FameModal({ onClose }) {
                 return (
                   <div key={i} className={'fame-row' + (r && mine(r.by) ? ' me' : '')} title={r && r.note ? r.note : ''}>
                     <span className="m">{MEDALS[i]}</span>
-                    <span className="n">{r ? r.by : '도전자를 기다려요'}</span>
+                    <span className="n">
+                      {r ? r.by : '도전자를 기다려요'}
+                      {r && r.veh && <small className="fame-veh">{r.veh}</small>}
+                    </span>
                     <b>{r ? r.v : ''}</b>
                   </div>
                 )

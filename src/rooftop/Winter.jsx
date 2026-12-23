@@ -1,13 +1,12 @@
-// ❄️ v28 옥상 겨울 체험 — 이글루 아지트 · 🏮 붕어빵·군고구마 포장마차 · 🎣 얼음 빙어 낚시
-//   ⛄ 협동 눈사람 만들기 · 📸 2026 연말 포토존 · 🔥 벽난로 & 핫초코 테이블
+// ❄️ v28 옥상 겨울 체험 — 🏮 붕어빵·군고구마 포장마차 · 🎣 얼음 빙어 낚시
+//   ⛄ 협동 눈사람 만들기 · 🔥 벽난로 & 핫초코 테이블
 // DB: /roof_snowman { stage(0~6), by, at } — 다 같이 한 개의 눈사람을 완성해요
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { dbOn, dbSet } from '../db'
-import { ROOF_SPOTS, IGLOO, SNACK, FIRE, COCOA, POND } from './layout'
+import { ROOF_SPOTS, SNACK, FIRE, COCOA, POND } from './layout'
 import { ColorBulbs, GiftPile, XmasPine } from '../xmas'
 
 const FONT = '"Apple SD Gothic Neo","Malgun Gothic",sans-serif'
@@ -73,119 +72,7 @@ export function Steam({ n = 6, h = 0.45, w = 0.08, size = 0.05, speed = 0.5, opa
   )
 }
 
-/* ───────── ❄️ 이글루 아지트 ───────── */
-function iceBlockTex() {
-  return canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#eef6fd'
-    g.fillRect(0, 0, w, h)
-    g.strokeStyle = 'rgba(130,170,210,0.55)'
-    g.lineWidth = 3
-    for (let r = 0; r < 8; r++) {
-      const y = (r * h) / 8
-      g.beginPath()
-      g.moveTo(0, y)
-      g.lineTo(w, y)
-      g.stroke()
-      for (let c = 0; c < 4; c++) {
-        const x = ((c + (r % 2) * 0.5) * w) / 4
-        g.beginPath()
-        g.moveTo(x, y)
-        g.lineTo(x, y + h / 8)
-        g.stroke()
-      }
-    }
-  })
-}
-export function Igloo() {
-  const I = IGLOO
-  const tex = useMemo(() => {
-    const t = iceBlockTex()
-    t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.repeat.set(3, 1.5)
-    return t
-  }, [])
-  const mats = useRef([])
-  useFrame((_, dt) => {
-    // 안에 들어가면 지붕을 반투명하게 (위에서 내려다보는 카메라)
-    const p = live.player
-    const inside = useStore.getState().floor === 'rooftop' && Math.hypot(p.x - I.x, p.z - I.z) < I.r + 0.15
-    mats.current.forEach((m) => {
-      if (!m) return
-      m.opacity = THREE.MathUtils.damp(m.opacity, inside ? 0.28 : 1, 6, dt)
-      m.transparent = m.opacity < 0.99
-      m.depthWrite = m.opacity > 0.9
-    })
-  })
-  const gap = 0.5
-  return (
-    <group position={[I.x, 0, I.z]} onClick={approach('igloo')} {...ptr}>
-      {/* 윗부분 (문 없이 둥글게) */}
-      <mesh scale={[1, 1.45, 1]} castShadow receiveShadow>
-        <sphereGeometry args={[I.r, 28, 14, 0, Math.PI * 2, 0, 0.6]} />
-        <meshStandardMaterial ref={(m) => (mats.current[0] = m)} map={tex} roughness={0.35} color="#ffffff" side={THREE.DoubleSide} />
-      </mesh>
-      {/* 아랫부분 (북쪽 문만 뚫림) — three.js 구: phi=3π/2 가 -z */}
-      <mesh scale={[1, 1.45, 1]} castShadow receiveShadow>
-        <sphereGeometry args={[I.r, 28, 10, (3 * Math.PI) / 2 + gap, Math.PI * 2 - gap * 2, 0.6, Math.PI / 2 - 0.6]} />
-        <meshStandardMaterial ref={(m) => (mats.current[1] = m)} map={tex} roughness={0.35} color="#ffffff" side={THREE.DoubleSide} />
-      </mesh>
-      {/* 입구 아치 */}
-      <group position={[0, 0, -I.r + 0.05]} rotation={[0, 0, 0]}>
-        <mesh position={[0, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-          <torusGeometry args={[0.55, 0.12, 8, 18, Math.PI]} />
-          <meshStandardMaterial color="#e3f0fb" roughness={0.4} />
-        </mesh>
-      </group>
-      {/* 안: 털 러그 · 쿠션 · 따뜻한 랜턴 */}
-      <mesh position={[0, 0.02, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.7, 24]} />
-        <meshStandardMaterial color="#c9a37a" roughness={1} />
-      </mesh>
-      {[-0.4, 0.4].map((x) => (
-        <mesh key={x} position={[x, 0.12, 0.45]} scale={[1, 0.5, 1]}>
-          <sphereGeometry args={[0.2, 12, 8]} />
-          <meshStandardMaterial color={x < 0 ? '#c92a2a' : '#2b8a3e'} roughness={0.9} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.2, 0.62]}>
-        <cylinderGeometry args={[0.07, 0.08, 0.22, 10]} />
-        <meshStandardMaterial color="#ffe8a3" emissive="#ffb84d" emissiveIntensity={1.4} />
-      </mesh>
-      <pointLight position={[0, 0.7, 0.3]} intensity={2.2} distance={2.6} decay={1.6} color="#ffc46b" />
-      {/* 간판 */}
-      <IglooSign />
-    </group>
-  )
-}
-function IglooSign() {
-  const t = useMemo(
-    () =>
-      canvasTex(256, 96, (g, w, h) => {
-        g.fillStyle = '#1c7ed6'
-        g.fillRect(0, 0, w, h)
-        g.fillStyle = '#fff'
-        g.font = `900 34px ${FONT}`
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText('❄ 이글루 아지트', w / 2, h / 2 + 2)
-      }),
-    []
-  )
-  return (
-    <group position={[0.75, 0, -0.85]} rotation={[0, -0.4, 0]}>
-      <mesh position={[0, 0.45, 0]}>
-        <boxGeometry args={[0.04, 0.9, 0.04]} />
-        <meshStandardMaterial color="#8a5a32" />
-      </mesh>
-      <mesh position={[0, 0.9, 0.025]}>
-        <planeGeometry args={[0.6, 0.22]} />
-        <meshStandardMaterial map={t} />
-      </mesh>
-    </group>
-  )
-}
-
-/* ───────── 🏮 붕어빵 · 군고구마 포장마차 ───────── */
+/* ───────── 🏮 겨울 간식 포장마차 ───────── */
 export function SnackStall() {
   const S = SNACK
   const sign = useMemo(
@@ -676,77 +563,7 @@ export function SnowmanBuild() {
   )
 }
 
-/* ───────── 📸 2026 연말 포토존 ───────── */
-export function PhotoZone() {
-  const s = ROOF_SPOTS.photo
-  const tex = useMemo(
-    () =>
-      canvasTex(512, 160, (g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, w, 0)
-        gr.addColorStop(0, '#9c1c1c')
-        gr.addColorStop(1, '#c92a2a')
-        g.fillStyle = gr
-        g.fillRect(0, 0, w, h)
-        g.strokeStyle = '#f2c14e'
-        g.lineWidth = 8
-        g.strokeRect(6, 6, w - 12, h - 12)
-        g.textAlign = 'center'
-        g.fillStyle = '#fff7e0'
-        g.font = `900 56px ${FONT}`
-        g.fillText('2026 연말 포토존', w / 2, 74)
-        g.fillStyle = '#ffd43b'
-        g.font = `800 28px ${FONT}`
-        g.fillText('Merry Christmas & Happy New Year', w / 2, 124)
-      }),
-    []
-  )
-  const arch = useMemo(() => {
-    const pts = []
-    for (let i = 0; i <= 40; i++) {
-      const a = (i / 40) * Math.PI
-      pts.push([s.x - Math.cos(a) * 0.95, 1.6 + Math.sin(a) * 0.75 - 0.04, 3.95])
-    }
-    for (let i = 0; i <= 14; i++) pts.push([s.x - 0.97, 0.2 + i * 0.1, 4.0], [s.x + 0.97, 0.2 + i * 0.1, 4.0])
-    return pts
-  }, [s.x])
-  return (
-    <group>
-      <group position={[s.x, 0, 3.85]} onClick={approach('photo')} {...ptr}>
-        {[-0.95, 0.95].map((x) => (
-          <mesh key={x} position={[x, 0.85, 0]} castShadow>
-            <boxGeometry args={[0.12, 1.7, 0.12]} />
-            <meshStandardMaterial color="#f8f9fa" />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 1]}>
-          <torusGeometry args={[0.95, 0.07, 8, 32, Math.PI]} />
-          <meshStandardMaterial color="#2b8a3e" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 2.55, 0.02]}>
-          <planeGeometry args={[1.6, 0.5]} />
-          <meshStandardMaterial map={tex} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.25} side={THREE.DoubleSide} />
-        </mesh>
-        {/* 리본 */}
-        <mesh position={[0, 2.35, 0.06]}>
-          <torusGeometry args={[0.09, 0.03, 6, 12]} />
-          <meshStandardMaterial color="#f2c14e" />
-        </mesh>
-      </group>
-      <ColorBulbs pts={arch} size={0.045} />
-      <group position={[s.x + 1.55, 0, 3.75]}>
-        <XmasPine y0={0.1} h={1.5} r={0.55} seed={9} tiers={3} />
-      </group>
-      <GiftPile x={s.x - 1.45} z={3.8} n={4} seed={21} />
-      {/* 바닥 발자국 표시 (여기 서세요) */}
-      <mesh position={[s.stand.x, 0.06, s.stand.z - 0.55]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.32, 0.4, 24]} />
-        <meshBasicMaterial color="#f2c14e" transparent opacity={0.85} />
-      </mesh>
-    </group>
-  )
-}
 
-/* ───────── 🔥 벽난로 & 🍫 핫초코 테이블 ───────── */
 const EMBER_N = 40
 export function Fireplace() {
   const F = FIRE
@@ -939,7 +756,7 @@ function TableSign() {
   )
 }
 
-/* ───────── 화면: 빙어 낚시 결과 · 포토 모드 ───────── */
+/* ───────── 화면: 빙어 낚시 결과 ───────── */
 export function IceFishHUD() {
   const c = useStore((s) => s.iceCatch)
   if (!c) return <div className="rh-sub">찌가 흔들리면 자동으로 챔질해요… 🎣</div>
@@ -947,23 +764,5 @@ export function IceFishHUD() {
     <div className={'ice-catch' + (c.rare ? ' rare' : '')} key={c.at}>
       {c.emoji} <b>{c.name}</b>를(을) 낚았다! <span>오늘 {c.n}마리째</span>
     </div>
-  )
-}
-export function PhotoMode() {
-  const act = useStore((s) => s.roofAct)
-  const on = act === 'photo'
-  useEffect(() => {
-    document.body.classList.toggle('photo-mode', on)
-    if (!on) return
-    const esc = (e) => e.key === 'Escape' && window.dispatchEvent(new CustomEvent('stand-request'))
-    window.addEventListener('keydown', esc)
-    return () => (window.removeEventListener('keydown', esc), document.body.classList.remove('photo-mode'))
-  }, [on])
-  if (!on) return null
-  return createPortal(
-    <button className="photo-exit" onClick={() => window.dispatchEvent(new CustomEvent('stand-request'))} title="촬영 끝내기 (Esc)">
-      📸 촬영 끝 · Esc
-    </button>,
-    document.body
   )
 }
