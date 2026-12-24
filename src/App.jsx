@@ -36,6 +36,7 @@ export default function App() {
   const floor = useStore((s) => s.floor)
   const pantry = useStore((s) => s.pantry) // 🍬 게임 중엔 오피스 3D 렌더링을 멈춤
   const outside = useStore((s) => s.outside) // 🏘️ 동편마을 외출 중에도 멈춤
+  const kpiGame = useStore((s) => s.kpiGame) // 🏸⚾ 엑셀 스포츠 중에도 멈춤
   useEffect(() => {
     if (started) return
     started = true
@@ -48,7 +49,7 @@ export default function App() {
     <>
       <Canvas
         shadows
-        frameloop={pantry || outside ? 'never' : 'always'}
+        frameloop={pantry || outside || kpiGame ? 'never' : 'always'}
         dpr={[1, 2]}
         camera={{ fov: 45, position: [START.x, 14, START.z + 12], near: 0.1, far: 200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}

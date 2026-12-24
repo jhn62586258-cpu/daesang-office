@@ -10,8 +10,7 @@ import PunchGame from './PunchGame'
 import MoleGame from './MoleGame'
 import RhythmGame from './RhythmGame'
 import FishingGame from './FishingGame'
-import VolleyGame from './VolleyGame'
-import DerbyGame from './DerbyGame'
+import KpiSports from './KpiSports'
 import SpaceGame from './SpaceGame'
 
 /* ───────── 오브젝트에 도착 → 팝업 ───────── */
@@ -27,8 +26,8 @@ export const ARCADE_ACTIONS = {
   punch: { t: '🥊 펀치 머신', b: '🥊 한 방 날리기' },
   mole: { t: '🔨 두더지잡기', b: '🔨 두더지 잡기' },
   fish: { t: '🎣 옥상 낚시터', b: '🎣 낚싯대 드리우기' },
-  volley: { t: '🏐 점프 배구 게임기', b: '🏐 배구 한 판' },
-  derby: { t: '⚾ 홈런 더비 게임기', b: '⚾ 타석에 서기' },
+  volley: { t: '🏸 부서대항 배드민턴 게임기', b: '🏸 배드민턴 한 판' },
+  derby: { t: '⚾ 9회말 야구 게임기', b: '⚾ 마운드 · 타석에 서기' },
   space: { t: '🚀 스페이스 편대전 게임기', b: '🚀 출격하기' },
 }
 // 명예의 전당에서 [도전] → 해당 게임기로 걸어가기
@@ -71,20 +70,9 @@ export function ArcadeModals({ modal, onClose }) {
         <RhythmGame />
       </Sheet>
     )
-  if (modal === 'arcadeVolley')
-    return (
-      <Sheet onClose={onClose} wide className="ag-sheet vg-sheet">
-        <h2>🏐 점프 배구</h2>
-        <VolleyGame />
-      </Sheet>
-    )
-  if (modal === 'arcadeDerby')
-    return (
-      <Sheet onClose={onClose} wide className="ag-sheet vg-sheet">
-        <h2>⚾ 홈런 더비</h2>
-        <DerbyGame />
-      </Sheet>
-    )
+  // 🏸⚾ v40 엑셀 위장 3D 스포츠 (전체 화면)
+  if (modal === 'arcadeVolley') return <KpiSports sheet={1} onClose={onClose} />
+  if (modal === 'arcadeDerby') return <KpiSports sheet={2} onClose={onClose} />
   if (modal === 'arcadeSpace')
     return (
       <Sheet onClose={onClose} wide className="ag-sheet sg-sheet">
@@ -136,8 +124,8 @@ export function useFameSections() {
       { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
       { key: 'punchMash', e: '👊', l: '펀치 머신', sub: '연타', spot: 'punch', rows: rows('punchMash') },
       { key: 'fish', e: '🎣', l: '옥상 낚시터', sub: '대물', spot: 'fish', rows: rows('fish') },
-      { key: 'volley', e: '🏐', l: '점프 배구', sub: 'AI 대전', spot: 'volley', rows: rows('volley') },
-      { key: 'derby', e: '⚾', l: '홈런 더비', sub: '10아웃', spot: 'derby', rows: rows('derby') },
+      { key: 'badminton', e: '🏸', l: '부서대항 배드민턴', sub: '11점 선승', spot: 'volley', rows: rows('badminton') },
+      { key: 'baseball', e: '⚾', l: '9회말 야구', sub: '세이브 · 끝내기', spot: 'derby', rows: rows('baseball') },
       { key: 'space', e: '🚀', l: '스페이스 편대전', sub: '하이스코어', spot: 'space', rows: rows('space') },
       { key: 'pantry', e: '🍬', l: '탕비실 대작전', sub: '5분 팀전', spot: null, rows: rows('pantry') },
       { key: 'pantryClear', e: '🏁', l: '탕비실 대작전', sub: '100킬 클리어', spot: null, rows: rows('pantryClear') },

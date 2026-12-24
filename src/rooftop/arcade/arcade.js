@@ -25,6 +25,9 @@ const BOARDS = {
   // v25 새 게임기
   volley: { e: '🏐', l: '점프 배구', sub: 'AI 대전', unit: '점', spot: 'volley' },
   derby: { e: '⚾', l: '홈런 더비', sub: '10아웃', unit: '', spot: 'derby', fmt: (v) => `${Math.floor(v / 1000)}홈런 · ${Math.round(v % 1000)}m` },
+  // 🏸⚾ v40 엑셀 위장 3D 스포츠 (배구 · 홈런 더비 자리 교체)
+  badminton: { e: '🏸', l: '부서대항 배드민턴', sub: '11점 선승', unit: '', spot: 'volley', fmt: (v) => (v >= 10000 ? `🏆 ${['쉬움', '보통', '어려움'][Math.floor((v - 10000) / 1000)] || ''} 승리 · 스매시 ${v % 1000}km/h` : `스매시 ${v}km/h`) },
+  baseball: { e: '⚾', l: '9회말 야구', sub: '세이브 · 끝내기', unit: '', spot: 'derby', fmt: (v) => { const w = v >= 10000; const r = w ? v - 10000 : v; const lv = w ? Math.floor(r / 1000) : -1; const k = Math.floor((r % 1000) / 10); const m = r % 10 === 1 ? '세이브' : '끝내기'; return `${w ? `🏆 ${['쉬움', '보통', '어려움'][lv] || ''} ${m}` : `${m} 실패`} · ${k}K` } },
   space: { e: '🚀', l: '스페이스 편대전', sub: '하이스코어', unit: '점', spot: 'space' },
   pantry: { e: '🍬', l: '탕비실 대작전', sub: '5분 팀전', unit: '점', spot: null },
   // 🏁 v29 100킬 클리어: 점수 = (3000 - 클리어 시간(0.1초)) × 300 + (299 - 죽은 횟수) → 빠를수록 · 덜 죽을수록 높음

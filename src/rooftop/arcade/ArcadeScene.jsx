@@ -44,8 +44,8 @@ export function ArcadeScene({ approach, ptr }) {
       <FishingPond onClick={approach('fish')} ptr={ptr} />
       <ArcadeFloor />
       {/* v25 아케이드 2열 */}
-      <RetroCabinet id="volley" onClick={approach('volley')} ptr={ptr} body="#1971c2" accent="#ffd43b" title="🏐 점프 배구" screen={drawVolleyScreen} />
-      <RetroCabinet id="derby" onClick={approach('derby')} ptr={ptr} body="#2b8a3e" accent="#ffffff" title="⚾ 홈런 더비" screen={drawDerbyScreen} />
+      <RetroCabinet id="volley" onClick={approach('volley')} ptr={ptr} body="#1971c2" accent="#ffd43b" title="🏸 배드민턴" screen={drawVolleyScreen} />
+      <RetroCabinet id="derby" onClick={approach('derby')} ptr={ptr} body="#2b8a3e" accent="#ffffff" title="⚾ 9회말 야구" screen={drawDerbyScreen} />
       <RetroCabinet id="space" onClick={approach('space')} ptr={ptr} body="#212529" accent="#ff6b6b" title="🚀 편대전" screen={drawSpaceScreen} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.15, 0.055, 4.55]} receiveShadow>
         <planeGeometry args={[4.9, 1.9]} />
@@ -206,7 +206,7 @@ function FameBoard({ onClick, ptr }) {
   const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v + (r.vehE || '')).join(',')).join('|') + '#' + song.key + '#' + page
   const t = useMemo(() => {
     // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
-    const pick = (page ? ['volley', 'derby', 'space', 'punchMash', 'pantry'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
+    const pick = (page ? ['badminton', 'baseball', 'space', 'punchMash', 'pantry'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
     return canvasTex(1280, 720, (g, w, h) => {
       g.fillStyle = '#07061a'
       g.fillRect(0, 0, w, h)
@@ -734,8 +734,17 @@ function drawVolleyScreen(g, w, h) {
   g.fillRect(0, 0, w, h)
   g.fillStyle = '#f2d59b'
   g.fillRect(0, 160, w, 40)
+  g.fillStyle = '#2f9e44'
+  g.fillRect(0, 160, w, 40)
+  g.fillStyle = 'rgba(255,255,255,.9)'
+  g.fillRect(0, 162, w, 3)
   g.fillStyle = '#495057'
-  g.fillRect(w / 2 - 3, 100, 6, 60)
+  g.fillRect(w / 2 - 2, 82, 4, 78)
+  g.strokeStyle = 'rgba(33,37,41,.55)'
+  g.lineWidth = 1
+  for (let y = 86; y < 118; y += 6) (g.beginPath(), g.moveTo(w / 2 - 2, y), g.lineTo(w / 2 + 2, y), g.stroke())
+  g.fillStyle = '#212529'
+  g.fillRect(w / 2 - 2, 82, 4, 34)
   ;[[60, '#4dabf7'], [196, '#ff8787']].forEach(([x, c]) => {
     g.fillStyle = c
     g.beginPath()
@@ -746,10 +755,34 @@ function drawVolleyScreen(g, w, h) {
     g.arc(x, 128, 13, 0, Math.PI * 2)
     g.fill()
   })
+  // 셔틀콕
   g.fillStyle = '#fff'
   g.beginPath()
-  g.arc(110, 60, 11, 0, Math.PI * 2)
+  g.moveTo(104, 52)
+  g.lineTo(122, 44)
+  g.lineTo(126, 62)
+  g.closePath()
   g.fill()
+  g.fillStyle = '#ffd43b'
+  g.beginPath()
+  g.arc(103, 56, 6, 0, Math.PI * 2)
+  g.fill()
+  // 라켓
+  ;[[78, 112, 0.6], [178, 112, -0.6]].forEach(([x, y, a]) => {
+    g.save()
+    g.translate(x, y)
+    g.rotate(a)
+    g.strokeStyle = '#343a40'
+    g.lineWidth = 3
+    g.beginPath()
+    g.ellipse(0, -14, 8, 11, 0, 0, Math.PI * 2)
+    g.stroke()
+    g.beginPath()
+    g.moveTo(0, -3)
+    g.lineTo(0, 12)
+    g.stroke()
+    g.restore()
+  })
   g.font = `900 22px ${FONT}`
   g.textAlign = 'center'
   g.fillStyle = '#1c7ed6'
@@ -781,7 +814,7 @@ function drawDerbyScreen(g, w, h) {
   g.font = `900 26px ${FONT}`
   g.textAlign = 'center'
   g.fillStyle = '#fff'
-  g.fillText('HOME RUN!', w / 2, 38)
+  g.fillText('9회말 2아웃', w / 2, 38)
 }
 function drawSpaceScreen(g, w, h) {
   g.fillStyle = '#05050f'
