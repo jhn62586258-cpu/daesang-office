@@ -11,21 +11,21 @@ import MoleGame from './MoleGame'
 import RhythmGame from './RhythmGame'
 import FishingGame from './FishingGame'
 import KpiSports from './KpiSports'
+import GameFrame from './GameFrame'
+import { NEW_GAMES, GAME_BY_ID } from './games'
 import SpaceGame from './SpaceGame'
 
 /* ───────── 오브젝트에 도착 → 팝업 ───────── */
 export function arcadeArrive(id) {
-  const MAP = { rhythm: 'arcadeRhythm', fame: 'arcadeFame', punch: 'arcadePunch', mole: 'arcadeMole', fish: 'arcadeFish', volley: 'arcadeVolley', derby: 'arcadeDerby', space: 'arcadeSpace' }
+  if (GAME_BY_ID[id]) return useStore.getState().set({ modal: 'game:' + id }), true // 🎮 v43 새 게임기
+  const MAP = { fame: 'arcadeFame', volley: 'arcadeVolley', derby: 'arcadeDerby', space: 'arcadeSpace' }
   if (!MAP[id]) return false
   useStore.getState().set({ modal: MAP[id] })
   return true
 }
 export const ARCADE_ACTIONS = {
-  rhythm: { t: '🎵 리듬 스타 게임기', b: '🎵 리듬 게임 하기' },
   fame: { t: '🏆 옥상 명예의 전당', b: '🏆 랭킹 크게 보기' },
-  punch: { t: '🥊 펀치 머신', b: '🥊 한 방 날리기' },
-  mole: { t: '🔨 두더지잡기', b: '🔨 두더지 잡기' },
-  fish: { t: '🎣 옥상 낚시터', b: '🎣 낚싯대 드리우기' },
+  ...Object.fromEntries(NEW_GAMES.map((g) => [g.id, { t: `${g.e} ${g.t} 게임기`, b: `${g.e} 게임 시작`, sub: g.sub }])),
   volley: { t: '🏸 부서대항 배드민턴 게임기', b: '🏸 배드민턴 한 판' },
   derby: { t: '⚾ 9회말 야구 게임기', b: '⚾ 마운드 · 타석에 서기' },
   space: { t: '🚀 스페이스 편대전 게임기', b: '🚀 출격하기' },
@@ -49,6 +49,7 @@ export function ArcadeModals({ modal, onClose }) {
     if (d > 0.35 && d < 6) window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: sp.stand.x, z: sp.stand.z } }))
   }, [modal])
   if (modal === 'arcadeFame') return <FameModal onClose={onClose} />
+  if (typeof modal === 'string' && modal.startsWith('game:') && GAME_BY_ID[modal.slice(5)]) return <GameFrame game={GAME_BY_ID[modal.slice(5)]} onClose={onClose} />
   if (modal === 'arcadePunch')
     return (
       <Sheet onClose={onClose} wide className="ag-sheet">
@@ -119,11 +120,6 @@ export function useFameSections() {
     const rows = (b) => (best[b] || []).slice(0, 3).map((r) => ({ by: r.by, who: r.who, v: fmtScore(b, r.score), note: r.note }))
     const out = [
       { key: 'kart', e: '🛷', l: '눈썰매 레이싱', sub: '3바퀴', spot: 'kart', rows: kart.slice(0, 3).map((r) => ({ by: r.by, v: fmtMs(r.ms), vehE: r.sled && SLEDS[r.sled] ? SLEDS[r.sled].e : '', veh: r.sled && SLEDS[r.sled] ? `${SLEDS[r.sled].e} ${SLEDS[r.sled].name}` : '차량 기록 전 (v29 이전)', note: [r.sled && SLEDS[r.sled] ? `${SLEDS[r.sled].e} ${SLEDS[r.sled].name}` : '', r.lap ? `베스트 랩 ${fmtMs(r.lap)}` : ''].filter(Boolean).join(' · ') })) },
-      ...Object.entries(RHYTHM_TITLES).map(([id, t]) => ({ key: `rhythm_${id}`, e: '🎵', l: '리듬 스타', sub: t, spot: 'rhythm', rows: rows(`rhythm_${id}`) })),
-      { key: 'mole', e: '🔨', l: '두더지잡기', sub: '30초', spot: 'mole', rows: rows('mole') },
-      { key: 'punch', e: '🥊', l: '펀치 머신', sub: '타이밍', spot: 'punch', rows: rows('punch') },
-      { key: 'punchMash', e: '👊', l: '펀치 머신', sub: '연타', spot: 'punch', rows: rows('punchMash') },
-      { key: 'fish', e: '🎣', l: '옥상 낚시터', sub: '대물', spot: 'fish', rows: rows('fish') },
       { key: 'badminton', e: '🏸', l: '부서대항 배드민턴', sub: '11점 선승', spot: 'volley', rows: rows('badminton') },
       { key: 'baseball', e: '⚾', l: '9회말 야구', sub: '세이브 · 끝내기', spot: 'derby', rows: rows('baseball') },
       { key: 'space', e: '🚀', l: '스페이스 편대전', sub: '하이스코어', spot: 'space', rows: rows('space') },

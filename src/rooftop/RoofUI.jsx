@@ -9,7 +9,7 @@ import { SnowballHUD, initSnowball } from './Snowball'
 import { IceFishHUD } from './Winter'
 import { initHealing } from './healing'
 import { PetHUD, MallowGauge, StarSky } from './HealingUI'
-import { EyeTestModal, PlaneWriteModal, PlaneReadModal } from './RoofGames'
+import { EyeTestModal } from './RoofGames'
 import { ArcadeModals, arcadeArrive, ARCADE_ACTIONS } from './arcade/ArcadeUI'
 import { KartHUD, KartStartModal } from './Kart'
 
@@ -24,16 +24,15 @@ function onArrive(id) {
   if (id === 'board') return set('roofBoard')
   if (id === 'kart') return set('kartStart')
   // ❄️ v28 겨울 체험
-  if (id === 'fish') return act('icefish') // 🎣 빙어 낚시 (대물 낚시 게임은 패널의 두 번째 버튼)
   if (id === 'camp') return act('camp') // 🔥 v32 캠프파이어 & 마시멜로
   if (id === 'stars') return act('stargaze') // 🌠 v32 별똥별 소원 빌기
   if (id === 'snack') return
   if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
   if (id === 'drafting') return set('eye')
-  if (id === 'plane') return set('planeWrite')
   if (id === 'hammock') return act('hammock')
   if (id === 'pyeong') return act('pyeong')
   if (id === 'footbath') return (sfx.splash(), act('footbath'))
+  if (id.startsWith('onsen')) return (sfx.splash(), act('onsen')) // ♨️ v42 온천존
   if (id === 'swing') return act('swing')
   if (id === 'balloon') return act('balloon')
 }
@@ -41,20 +40,20 @@ const ACTIONS = {
   elevator: { t: '🛗 엘리베이터', b: '🔽 1층 버튼 누르기' },
   garden: { t: '🌱 우리 회사 반려 식물', b: '🌱 돌보러 가기' },
   hammock: { t: '🪢 해먹', b: '🪢 해먹에 눕기' },
-  footbath: { t: '♨️ 히노끼 노천 족욕탕', b: '♨️ 노천 족욕하기' },
+  onsenRock: { t: '🪨 바위 노천탕', b: '♨️ 온천욕 하기' },
+  onsenHinoki: { t: '🌲 히노끼탕', b: '♨️ 온천욕 하기' },
+  onsenYuzu: { t: '🍋 유자탕', b: '♨️ 온천욕 하기' },
   camp: { t: '🔥 캠프파이어 & 마시멜로', b: '🍡 통나무 의자에 앉아 마시멜로 굽기', extra: [{ b: '🍫 핫초코 들기', run: () => holdSnack('cocoa') }] },
   stars: { t: '🌠 별 보기 빈백 & 천체 망원경', b: '🌠 별똥별 보기 & 소원 빌기' },
   kart: { t: '🛷 눈썰매 레이싱 출발점', b: '🛷 눈썰매 타기' },
   drafting: { t: '📐 야외 제도 테이블', b: '📐 도면 눈대중 테스트' },
-  plane: { t: '✈️ 도면 이면지함', b: '✈️ 소원 종이비행기 접기' },
   swing: { t: '🪁 하늘 그네', b: '🪁 그네 타기' },
   board: { t: '🖍️ 낙서 칠판', b: '🖍️ 낙서하기' },
   balloon: { t: '🎈 풍선 다발', b: '🎈 풍선 들고 날아오르기' },
   ...ARCADE_ACTIONS,
   // ❄️ v28 겨울 체험
-  fish: { t: '🎣 얼음 빙판 낚시터', b: '🎣 빙어 낚시하기', extra: [{ b: '🎮 대물 낚시 게임', run: () => useStore.getState().set({ modal: 'arcadeFish' }) }] },
   snack: {
-    t: '🏮 겨울 간식 포장마차',
+    t: '🏮 붕어빵 포장마차',
     buttons: [
       { b: '🐟 붕어빵 들기', run: () => holdSnack('fishbread') },
       { b: '🍠 군고구마 들기', run: () => holdSnack('goguma') },
@@ -123,8 +122,6 @@ export function RooftopUI() {
       {modal === 'garden' && <GardenModal onClose={close} />}
       {modal === 'roofBoard' && <BoardModal onClose={close} />}
       {modal === 'eye' && <EyeTestModal onClose={close} />}
-      {modal === 'planeWrite' && <PlaneWriteModal onClose={close} />}
-      {modal === 'planeRead' && <PlaneReadModal onClose={close} />}
       <ArcadeModals modal={modal} onClose={close} />
     </>
   )
@@ -176,7 +173,7 @@ function RoofActions() {
     return (
       <div className="roof-hud">
         <div className="rh-title">{ACT_TITLE[roofAct] || '🛋️ 휴식 중'}</div>
-        {roofAct === 'footbath' && <FootbathTimer />}
+        {(roofAct === 'footbath' || roofAct === 'onsen') && <FootbathTimer />}
         {roofAct === 'camp' && <MallowGauge />}
         {roofAct === 'icefish' && <IceFishHUD />}
         <div className="rh-btns">
@@ -194,6 +191,7 @@ function RoofActions() {
   return (
     <div className="roof-hud">
       <div className="rh-title">{a.t}</div>
+      {a.sub && <div className="rh-sub">{a.sub}</div>}
       <div className="rh-btns">
         {a.buttons ? (
           a.buttons.map((x, i) => (
@@ -223,6 +221,7 @@ const ACT_TITLE = {
   swing: '🪁 하늘 그네 타는 중 ~',
   beanbag: '🛋️ 빈백에서 휴식 중',
   footbath: '♨️ 히노끼 노천탕에 발 담그고 노곤노곤…',
+  onsen: '♨️ 뜨끈한 온천에 몸 담그고 노곤노곤…',
   camp: '🔥 타닥타닥 모닥불 앞에서 마시멜로 굽는 중',
   icefish: '🎣 얼음 구멍에 낚싯줄 드리우는 중…',
   fire: '🔥 벽난로 앞에서 불멍 중… 따뜻해요',
@@ -236,7 +235,7 @@ function FootbathTimer() {
     return () => clearInterval(iv)
   }, [])
   const k = Math.min(1, t / 60)
-  const label = k < 0.25 ? '발끝이 따뜻해져요' : k < 0.6 ? '피로가 스르르 풀려요' : k < 1 ? '온몸이 노곤노곤…' : '완전 충전 완료! 🔋'
+  const label = k < 0.25 ? '몸이 따뜻해져요' : k < 0.6 ? '피로가 스르르 풀려요' : k < 1 ? '온몸이 노곤노곤…' : '완전 충전 완료! 🔋'
   return (
     <div className="fb-gauge">
       <i style={{ width: `${Math.round(k * 100)}%` }} />

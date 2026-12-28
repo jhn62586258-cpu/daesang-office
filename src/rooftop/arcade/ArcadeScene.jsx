@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../../store'
-import { ROOF_SPOTS, POND } from '../layout'
+import { ROOF_SPOTS, POND, BOOTH } from '../layout'
+import { NEW_GAMES, LED } from './games'
 import { useFameSections } from './ArcadeUI'
 import { MEDALS } from './arcade'
 import { fishLive } from './fishing'
@@ -37,22 +38,41 @@ const sinceFx = (k) => {
 export function ArcadeScene({ approach, ptr }) {
   return (
     <group>
-      <RhythmCabinet onClick={approach('rhythm')} ptr={ptr} />
       <FameBoard onClick={approach('fame')} ptr={ptr} />
-      <PunchMachine onClick={approach('punch')} ptr={ptr} />
-      <MoleCabinet onClick={approach('mole')} ptr={ptr} />
-      <FishingPond onClick={approach('fish')} ptr={ptr} />
-      <ArcadeFloor />
-      {/* v25 아케이드 2열 */}
+      {/* 🕹️ v44 오락실 부스: 우드 데크 · 스툴 · 게임기 10대 (5 + 5 등 맞대기) */}
+      <BoothDeck />
+      <Stools />
+      {NEW_GAMES.map((g) => (
+        <RetroCabinet key={g.id} id={g.id} onClick={approach(g.id)} ptr={ptr} body={g.body} accent={g.accent} title={`${g.e} ${g.t}`} screen={newGameScreen(g)} />
+      ))}
       <RetroCabinet id="volley" onClick={approach('volley')} ptr={ptr} body="#1971c2" accent="#ffd43b" title="🏸 배드민턴" screen={drawVolleyScreen} />
       <RetroCabinet id="derby" onClick={approach('derby')} ptr={ptr} body="#2b8a3e" accent="#ffffff" title="⚾ 9회말 야구" screen={drawDerbyScreen} />
       <RetroCabinet id="space" onClick={approach('space')} ptr={ptr} body="#212529" accent="#ff6b6b" title="🚀 편대전" screen={drawSpaceScreen} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.15, 0.055, 4.55]} receiveShadow>
-        <planeGeometry args={[4.9, 1.9]} />
-        <meshStandardMaterial color="#3b2d5c" roughness={0.9} transparent opacity={0.85} />
-      </mesh>
     </group>
   )
+}
+// 🎮 새 게임기 화면: 큰 이모지 + 제목 + 한 줄 설명
+function newGameScreen(gm) {
+  return (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h)
+    bg.addColorStop(0, '#0b1030')
+    bg.addColorStop(1, gm.body)
+    g.fillStyle = bg
+    g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`
+      g.fillRect(Math.random() * w, Math.random() * h * 0.6, 2, 2)
+    }
+    g.textAlign = 'center'
+    g.font = '64px sans-serif'
+    g.fillText(gm.e, w / 2, 92)
+    g.fillStyle = '#fff'
+    g.font = `900 ${gm.t.length > 6 ? 22 : 28}px ${FONT}`
+    g.fillText(gm.t, w / 2, 140)
+    g.fillStyle = gm.accent
+    g.font = `700 14px ${FONT}`
+    g.fillText('PRESS START', w / 2, 176)
+  }
 }
 
 /* ───────── 아케이드 코너 바닥 매트 (체크무늬) ───────── */
@@ -202,11 +222,11 @@ function FameBoard({ onClick, ptr }) {
   }, [])
   // 6초마다 페이지 전환: ① 카트·리듬·두더지·펀치·낚시 ② 배구·홈런 더비·편대전·연타·탕비실 대작전 · 리듬 곡도 돌아가며
   const page = si % 2
-  const song = songs[Math.floor(si / 2) % songs.length]
-  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v + (r.vehE || '')).join(',')).join('|') + '#' + song.key + '#' + page
+  const key = secs.map((x) => x.key + x.rows.map((r) => r.by + r.v + (r.vehE || '')).join(',')).join('|') + '#' + page
   const t = useMemo(() => {
     // 전광판에는 5칸: 카트 · 리듬(곡 순환) · 두더지 · 펀치(타이밍) · 낚시
-    const pick = (page ? ['badminton', 'baseball', 'space', 'punchMash', 'pantry'] : ['kart', song.key, 'mole', 'punch', 'fish']).map((k) => secs.find((x) => x.key === k))
+    // v43: 게임존 핵심 게임 + 눈썰매 + 탕비실 대작전
+    const pick = (page ? ['space', 'pantry', 'pantryClear', 'badminton', 'kart'] : ['kart', 'badminton', 'baseball', 'space', 'pantry']).map((k) => secs.find((x) => x.key === k))
     return canvasTex(1280, 720, (g, w, h) => {
       g.fillStyle = '#07061a'
       g.fillRect(0, 0, w, h)
@@ -659,17 +679,21 @@ function RetroCabinet({ id, onClick, ptr, body, accent, title, screen }) {
   const scr = useMemo(() => canvasTex(256, 200, screen), [])
   const marquee = useMemo(
     () =>
-      canvasTex(256, 64, (g, w, h) => {
-        g.fillStyle = body
+      canvasTex(256, 88, (g, w, h) => {
+        g.fillStyle = '#0b0b14'
         g.fillRect(0, 0, w, h)
-        g.strokeStyle = accent
+        g.fillStyle = 'rgba(255,255,255,.05)'
+        for (let x = 0; x < w; x += 4) for (let y = 0; y < h; y += 4) g.fillRect(x, y, 2, 2)
+        g.strokeStyle = (LED[id] && LED[id].c) || accent
         g.lineWidth = 4
         g.strokeRect(3, 3, w - 6, h - 6)
-        g.font = `900 30px ${FONT}`
+        g.shadowColor = (LED[id] && LED[id].c) || accent
+        g.shadowBlur = 14
+        g.font = `900 ${title.length > 10 ? 19 : title.length > 7 ? 24 : 30}px ${FONT}`
         g.textAlign = 'center'
         g.textBaseline = 'middle'
         g.fillStyle = '#fff'
-        g.fillText(title, w / 2, h / 2 + 2)
+        g.fillText(LED[id] ? `${LED[id].e} ${LED[id].t}` : title, w / 2, h / 2 + 2)
       }),
     []
   )
@@ -678,7 +702,7 @@ function RetroCabinet({ id, onClick, ptr, body, accent, title, screen }) {
     if (glow.current) glow.current.intensity = playing ? 0.8 + Math.sin(clock.elapsedTime * 8) * 0.4 : 0.2
   })
   return (
-    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+    <group position={[s.x, 0, s.z]} rotation={[0, s.rot || 0, 0]} onClick={onClick} {...ptr}>
       <mesh position={[0, 0.85, 0]} castShadow>
         <boxGeometry args={[0.95, 1.7, 0.72]} />
         <meshStandardMaterial color={body} roughness={0.5} />
@@ -713,15 +737,17 @@ function RetroCabinet({ id, onClick, ptr, body, accent, title, screen }) {
           <meshStandardMaterial color={i ? accent : '#4dabf7'} emissive={i ? accent : '#4dabf7'} emissiveIntensity={0.4} />
         </mesh>
       ))}
-      <mesh position={[0, 1.86, 0.2]}>
-        <boxGeometry args={[0.98, 0.26, 0.3]} />
+      {/* 💡 v44 커진 LED 마키 */}
+      <mesh position={[0, 1.9, 0.16]}>
+        <boxGeometry args={[0.98, 0.36, 0.4]} />
         <meshStandardMaterial color="#111" />
       </mesh>
-      <mesh position={[0, 1.86, 0.355]}>
-        <planeGeometry args={[0.92, 0.22]} />
+      <mesh position={[0, 1.9, 0.365]}>
+        <planeGeometry args={[0.94, 0.32]} />
         <meshBasicMaterial map={marquee} toneMapped={false} />
       </mesh>
       <pointLight ref={glow} position={[0, 1.5, 0.8]} distance={2.6} intensity={0.2} color={accent} />
+      {LED[id] && <LedTag id={id} north={(s.rot || 0) !== 0} />}
       <Hit args={[1.1, 2.1, 0.9]} y={1.05} />
     </group>
   )
@@ -790,6 +816,51 @@ function drawVolleyScreen(g, w, h) {
   g.fillStyle = '#e03131'
   g.fillText('5', 192, 30)
 }
+// 🎣 대물 낚시 게임기 화면
+function drawFishScreen(g, w, h) {
+  const sky = g.createLinearGradient(0, 0, 0, h)
+  sky.addColorStop(0, '#a5d8ff')
+  sky.addColorStop(0.35, '#d0ebff')
+  sky.addColorStop(0.36, '#1c7ed6')
+  sky.addColorStop(1, '#0b3d6e')
+  g.fillStyle = sky
+  g.fillRect(0, 0, w, h)
+  g.strokeStyle = '#495057'
+  g.lineWidth = 3
+  g.beginPath()
+  g.moveTo(20, 20)
+  g.quadraticCurveTo(120, 10, 170, 60)
+  g.stroke()
+  g.strokeStyle = 'rgba(255,255,255,.8)'
+  g.lineWidth = 1.5
+  g.beginPath()
+  g.moveTo(170, 60)
+  g.lineTo(170, 132)
+  g.stroke()
+  g.fillStyle = '#ff6b6b'
+  g.beginPath()
+  g.arc(170, 74, 5, 0, Math.PI * 2)
+  g.fill()
+  // 대물
+  g.fillStyle = '#ffd43b'
+  g.beginPath()
+  g.ellipse(150, 150, 46, 20, 0, 0, Math.PI * 2)
+  g.fill()
+  g.beginPath()
+  g.moveTo(104, 150)
+  g.lineTo(84, 134)
+  g.lineTo(84, 166)
+  g.closePath()
+  g.fill()
+  g.fillStyle = '#212529'
+  g.beginPath()
+  g.arc(182, 145, 4, 0, Math.PI * 2)
+  g.fill()
+  g.font = `900 22px ${FONT}`
+  g.textAlign = 'center'
+  g.fillStyle = '#fff'
+  g.fillText('BIG FISH!', w / 2, 40)
+}
 function drawDerbyScreen(g, w, h) {
   g.fillStyle = '#1b2a4a'
   g.fillRect(0, 0, w, h)
@@ -838,4 +909,189 @@ function drawSpaceScreen(g, w, h) {
   g.fillRect(w / 2 - 3, 158, 6, 10)
   g.fillStyle = '#ffec99'
   g.fillRect(w / 2 - 1, 120, 3, 12)
+}
+
+/* ───────── 💡 v44 게임기 머리 위 LED 이름표 (늘 카메라를 바라봄 · 반짝반짝) + 다가가면 흐르는 한 줄 설명 ───────── */
+function ledCanvas(text, color, w, h, phase) {
+  return canvasTex(w, h, (g) => {
+    g.fillStyle = '#05050c'
+    g.beginPath()
+    g.roundRect(2, 2, w - 4, h - 4, h * 0.22)
+    g.fill()
+    g.strokeStyle = color
+    g.lineWidth = 5
+    g.stroke()
+    // 테두리 전구 (번갈아 켜짐)
+    const n = Math.floor((w + h) / 18)
+    for (let i = 0; i < n * 2; i++) {
+      const on = (i + phase) % 2 === 0
+      const t = i / (n * 2)
+      const per = 2 * (w + h) - 40
+      let k = t * per
+      let x, y
+      if (k < w - 20) (x = 10 + k), (y = 9)
+      else if ((k -= w - 20) < h - 20) (x = w - 9), (y = 10 + k)
+      else if ((k -= h - 20) < w - 20) (x = w - 10 - k), (y = h - 9)
+      else (k -= w - 20), (x = 9), (y = h - 10 - k)
+      g.fillStyle = on ? '#fff3bf' : 'rgba(255,243,191,.18)'
+      g.beginPath()
+      g.arc(x, y, 3, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.fillStyle = 'rgba(255,255,255,.04)'
+    for (let x = 0; x < w; x += 5) for (let y = 0; y < h; y += 5) g.fillRect(x, y, 2.5, 2.5)
+    g.font = `900 ${Math.round(h * 0.5)}px ${FONT}`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.shadowColor = color
+    g.shadowBlur = 22
+    g.fillStyle = color
+    g.fillText(text, w / 2, h / 2 + 3)
+    g.shadowBlur = 6
+    g.fillStyle = '#ffffff'
+    g.fillText(text, w / 2, h / 2 + 3)
+  })
+}
+function LedTag({ id, north }) {
+  const L = LED[id]
+  const spr = useRef()
+  const desc = useRef()
+  const texA = useMemo(() => ledCanvas(`${L.e} ${L.t}`, L.c, 512, 128, 0), [])
+  const texB = useMemo(() => ledCanvas(`${L.e} ${L.t}`, L.c, 512, 128, 1), [])
+  const mat = useMemo(() => new THREE.SpriteMaterial({ map: texA, transparent: true, depthWrite: false, toneMapped: false }), [])
+  // 흐르는 한 줄 설명 (LED 전광판 글씨)
+  const scroll = useMemo(() => {
+    const text = `${L.e} ${L.d}     ★     `
+    const c = document.createElement('canvas')
+    const g0 = c.getContext('2d')
+    g0.font = `800 52px ${FONT}`
+    const tw = Math.ceil(g0.measureText(text).width) + 40
+    c.width = tw
+    c.height = 84
+    const g = c.getContext('2d')
+    g.fillStyle = '#05050c'
+    g.fillRect(0, 0, tw, 84)
+    g.fillStyle = 'rgba(255,255,255,.05)'
+    for (let x = 0; x < tw; x += 5) for (let y = 0; y < 84; y += 5) g.fillRect(x, y, 2.5, 2.5)
+    g.font = `800 52px ${FONT}`
+    g.textBaseline = 'middle'
+    g.shadowColor = '#ffd43b'
+    g.shadowBlur = 16
+    g.fillStyle = '#ffe066'
+    g.fillText(text, 20, 44)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = THREE.RepeatWrapping
+    const vis = 1100 // 화면에 보이는 글자 폭(px)
+    t.repeat.x = Math.min(1, vis / tw)
+    return { t, m: new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }), tw }
+  }, [])
+  const y = north ? 2.72 : 2.38
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (spr.current) {
+      mat.map = Math.floor(t / 0.35) % 2 ? texB : texA
+      const k = 0.88 + Math.sin(t * 5 + id.length) * 0.12
+      mat.color.setScalar(k)
+    }
+    if (desc.current) {
+      const on = useStore.getState().nearRoof === id && useStore.getState().floor === 'rooftop'
+      desc.current.visible = on
+      if (on) scroll.t.offset.x = (t * 0.12 * (1100 / scroll.tw)) % 1
+    }
+  })
+  return (
+    <group>
+      <sprite ref={spr} material={mat} position={[0, y, 0]} scale={[1.05, 0.26, 1]} renderOrder={5} />
+      <group ref={desc} visible={false}>
+        <sprite material={scroll.m} position={[0, 3.12, 0]} scale={[2.8, 0.22, 1]} renderOrder={10} />
+      </group>
+    </group>
+  )
+}
+
+/* ───────── 🪵 v44 오락실 부스 우드 데크 매트 · 🪑 오락실 스툴 ───────── */
+function BoothDeck() {
+  const t = useMemo(() => {
+    const tx = canvasTex(512, 512, (g, w, h) => {
+      for (let i = 0; i < 16; i++) {
+        const l = 52 + (i % 3) * 4 + Math.random() * 4
+        g.fillStyle = `hsl(28, 45%, ${l}%)`
+        g.fillRect(0, i * 32, w, 32)
+        g.fillStyle = 'rgba(70,40,15,.35)'
+        g.fillRect(0, i * 32, w, 2)
+        const off = (i * 137) % w
+        g.fillRect(off, i * 32, 2, 32)
+        g.strokeStyle = 'rgba(120,70,30,.18)'
+        for (let k = 0; k < 4; k++) {
+          g.beginPath()
+          g.moveTo(0, i * 32 + 6 + k * 6)
+          g.bezierCurveTo(w * 0.3, i * 32 + 4 + k * 6, w * 0.6, i * 32 + 10 + k * 6, w, i * 32 + 6 + k * 6)
+          g.stroke()
+        }
+      }
+    })
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping
+    tx.repeat.set(2.2, 1.4)
+    return tx
+  }, [])
+  const B = BOOTH
+  const w = B.gap * 5 + 0.9
+  const d = 3.7
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[B.x, 0.052, B.z]} receiveShadow>
+        <planeGeometry args={[w, d]} />
+        <meshStandardMaterial map={t} roughness={0.85} />
+      </mesh>
+      {/* 테두리 */}
+      {[
+        [0, -d / 2, w + 0.06, 0.06],
+        [0, d / 2, w + 0.06, 0.06],
+        [-w / 2, 0, 0.06, d],
+        [w / 2, 0, 0.06, d],
+      ].map(([x, z, ww, dd], i) => (
+        <mesh key={i} position={[B.x + x, 0.06, B.z + z]}>
+          <boxGeometry args={[ww, 0.04, dd]} />
+          <meshStandardMaterial color="#8a5a32" />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+function Stools() {
+  const ids = ['volley', 'derby', 'space', 'gWarr', 'gPlane', 'gBrawl', 'gFlower', 'gToegeun', 'gSnow', 'gJet']
+  return (
+    <group>
+      {ids.map((id, i) => {
+        const s = ROOF_SPOTS[id]
+        const dir = (s.rot || 0) === 0 ? 1 : -1
+        const red = i % 2 === 0
+        return (
+          <group key={id} position={[s.x, 0.05, s.z + dir * 0.9]}>
+            <mesh position={[0, 0.02, 0]}>
+              <cylinderGeometry args={[0.16, 0.18, 0.04, 16]} />
+              <meshStandardMaterial color="#495057" metalness={0.6} roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 0.25, 0]}>
+              <cylinderGeometry args={[0.03, 0.03, 0.44, 8]} />
+              <meshStandardMaterial color="#ced4da" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.12, 0.012, 6, 16]} />
+              <meshStandardMaterial color="#ced4da" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.5, 0]} castShadow>
+              <cylinderGeometry args={[0.18, 0.17, 0.09, 20]} />
+              <meshStandardMaterial color={red ? '#e03131' : '#212529'} roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.548, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.165, 0.018, 8, 24]} />
+              <meshStandardMaterial color={red ? '#212529' : '#e03131'} roughness={0.5} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
 }

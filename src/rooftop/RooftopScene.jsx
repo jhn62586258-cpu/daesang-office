@@ -12,8 +12,9 @@ import { W, D } from '../layout'
 import { GiftPile, TwinkleDriver, XmasPine, ColorBulbs, SnowFall, xmasSeason } from '../xmas'
 import { Wreath } from '../Extras'
 import { SnowballLayer } from './Snowball'
-import { SnackStall, IceFishLayer } from './Winter'
-import { Campfire, Pets, StarZone } from './Healing'
+import { SnackStall } from './Winter'
+import { Campfire, Pets, StarZone, PetCorner } from './Healing'
+import { Onsens } from './Onsen'
 import { FlyTrail } from './Flight'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH } from './layout'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
@@ -498,8 +499,10 @@ function Ground() {
       </mesh>
       {/* 🎄 v27: 새하얀 눈밭 + 따뜻한 원목 데크 (족욕 존 · 낚시터) */}
       <Area r={deck} y={0.035} map={maps.snow} rough={0.92} edge="#d9dee6" />
-      <Area r={{ x1: FOOTBATH.x - 1.75, x2: FOOTBATH.x + 1.75, z1: FOOTBATH.z - 1.2, z2: ROOF.z2 }} y={0.05} map={maps.spa} edge="#d6b887" />
-      <Area r={{ ...FISH_DECK, x1: 23.25 }} y={0.045} map={maps.bbq} edge="#b9875a" />
+      {/* ♨️ v42 온천존: 탕마다 히노끼 데크 */}
+      <Area r={{ x1: 1.75, x2: 6.95, z1: 6.45, z2: ROOF.z2 }} y={0.05} map={maps.spa} edge="#d6b887" />
+      {/* 🍢 v42 먹거리 힐링존: 포장마차 앞 나무 데크 */}
+      <Area r={{ x1: 20.9, x2: 23.9, z1: 6.6, z2: ROOF.z2 }} y={0.045} map={maps.bbq} edge="#b9875a" />
       <SnowDrifts />
       <StepStones />
       <Lanterns />
@@ -1810,7 +1813,7 @@ function BalloonPost() {
 function Decor() {
   return (
     <group>
-      {[[8.85, 3.5, 1.0, '#ffffff', '#5c9e46'], [9.35, 5.35, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
+      {[[9.35, 5.35, 0.8, '#ffffff', '#69a84f']].map(([x, z, s, pot, leaf], i) => (
         <group key={i} position={[x, 0, z]}>
           <mesh position={[0, 0.3, 0]} castShadow>
             <cylinderGeometry args={[0.38 * s, 0.3 * s, 0.6, 16]} />
@@ -1887,9 +1890,10 @@ export default function RooftopScene() {
       <Hammock />
       {/* ❄️ v28 겨울 체험: 포장마차 · 빙어 낚시 (v33: 협동 눈사람 · 벽난로 철거) */}
       <SnackStall />
-      <IceFishLayer />
       {/* 🌨️ v32 겨울 힐링: ♨️ 히노끼 노천 족욕탕 · 🔥 캠프파이어 · 🐶🐱 옥상 펫 · 🌠 별똥별 소원 */}
-      <FootBath />
+      <Onsens />
+      {/* 🐱🐶 v43 캣타워 & 낮잠 해먹 · 방석 코너 */}
+      <PetCorner />
       <Campfire />
       <Pets />
       <StarZone />
@@ -1901,8 +1905,6 @@ export default function RooftopScene() {
       {/* 🕹️ v22 아케이드: 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터 */}
       <ArcadeScene approach={approach} ptr={ptr} />
       <DraftingTable />
-      <PlaneBox />
-      <PaperPlanes />
       <BalloonPost />
       <Decor />
       <ZenCamera />

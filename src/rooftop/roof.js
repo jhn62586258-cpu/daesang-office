@@ -154,19 +154,7 @@ export function initRooftop() {
     },
     { last: 2000 }
   )
-  dbOn(
-    'rooftop_planes',
-    (v) => {
-      const weekAgo = Date.now() - 14 * 864e5
-      const list = Object.entries(v || {})
-        .map(([id, e]) => (e && typeof e.text === 'string' && e.text.trim() ? { id, by: s(e.by, 20), text: s(e.text, 40), c: Math.max(0, Math.min(5, n0(e.c) | 0)), at: n0(e.at) } : null))
-        .filter((e) => e && e.at > weekAgo)
-        .sort((a, b) => a.at - b.at)
-        .slice(-14)
-      useStore.getState().set({ planes: list })
-    },
-    { last: 40 }
-  )
+  // (v43: ✈️ 소원 종이비행기 철거 — /rooftop_planes 옛 데이터는 DB에 그대로 둠)
   dbOn('rooftop_eye', (v) => useStore.getState().set({ eyeRank: ranking(v, 100) }), { last: 300 })
   dbOn('rooftop_board', (v) => {
     const ok = v && typeof v.img === 'string' && v.img.startsWith('data:image/')

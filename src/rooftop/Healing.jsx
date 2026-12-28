@@ -3,8 +3,8 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
-import { CAMP, CAMP_SEATS, STARMAT, SCOPE } from './layout'
-import { petLive, petState, pathAt, catAt, DOG_PATH, CAT_CUSHION, mallowK } from './healing'
+import { CAMP, CAMP_SEATS, STARMAT, SCOPE, PETCORNER } from './layout'
+import { petLive, petState, catAt, dogAt, mallowK, TOWER_TOP, HAMMOCK_Y } from './healing'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 const ptr = {
@@ -195,11 +195,6 @@ export function Campfire() {
           </mesh>
         ))}
       </group>
-      {/* 🐱 호떡이 방석 */}
-      <mesh position={[CAT_CUSHION.x, 0.07, CAT_CUSHION.z]} scale={[1, 0.25, 1]} receiveShadow>
-        <sphereGeometry args={[0.28, 18, 10]} />
-        <meshStandardMaterial color="#f4e3c3" roughness={1} />
-      </mesh>
       {/* 장작 더미 */}
       <group position={[CAMP.x - 1.5, 0.04, CAMP.z - 0.55]}>
         {[[0, 0], [0.12, 0], [0.06, 0.1], [-0.12, 0], [-0.06, 0.1], [0, 0.2]].map(([x, y], i) => (
@@ -305,13 +300,26 @@ const walkToPet = (pet) => (e) => {
   window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: p.x + ((me.x - p.x) / d) * 0.8, z: p.z + ((me.z - p.z) / d) * 0.8 } }))
 }
 
+// 반응(쓰다듬기 · 간식) 중이면 나를 따라오고, 아니면 시간표 위치로 부드럽게
+function follow(s, ps, me, dt, near, onRoof, sp) {
+  const now = performance.now()
+  if (ps.follow > now && onRoof) {
+    const dx = s.x - me.x
+    const dz = s.z - me.z
+    const d = Math.hypot(dx, dz) || 1
+    return { tgt: d > near + 0.1 ? { x: me.x + (dx / d) * near, z: me.z + (dz / d) * near } : { x: s.x, z: s.z }, face: Math.atan2(me.x - s.x, me.z - s.z), max: sp }
+  }
+  return null
+}
+
 function Dog() {
   const root = useRef()
   const body = useRef()
   const head = useRef()
   const tail = useRef()
   const legs = useRef([])
-  const st = useRef({ x: DOG_PATH[0][0], z: DOG_PATH[0][1], rot: 0, ph: 0, sp: 0, jump: 0 })
+  const eyes = useRef([])
+  const st = useRef({ x: PETCORNER.cushion.x, z: PETCORNER.cushion.z, y: 0.08, rot: 0, ph: 0, sp: 0, jump: 0, sleep: 0, roll: 0 })
   const fur = '#e3a857'
   const furD = '#c98b3c'
   useFrame((_, dtRaw) => {
@@ -321,39 +329,24 @@ function Dog() {
     const now = performance.now()
     const me = live.player
     const onRoof = useStore.getState().floor === 'rooftop'
-    let tgt
-    let maxSp
-    let face = null
-    if (ps.follow > now && onRoof) {
-      // 🐾 나를 졸졸 따라오기 (뒤쪽 0.9m)
-      const dx = s.x - me.x
-      const dz = s.z - me.z
-      const d = Math.hypot(dx, dz) || 1
-      tgt = d > 1.05 ? { x: me.x + (dx / d) * 0.95, z: me.z + (dz / d) * 0.95 } : { x: s.x, z: s.z }
-      maxSp = 3.2
-      face = Math.atan2(me.x - s.x, me.z - s.z)
-    } else if (onRoof && Math.hypot(me.x - s.x, me.z - s.z) < 1.6) {
-      // 누군가 가까이 오면 멈춰 서서 바라봄 (쓰다듬기 쉽게)
-      tgt = { x: s.x, z: s.z }
-      maxSp = 0
-      face = Math.atan2(me.x - s.x, me.z - s.z)
-    } else {
-      const b = pathAt(DOG_PATH, 0.8, 3.5, Date.now() / 1000)
-      tgt = b
-      maxSp = 2.0
-      if (!b.moving && Math.hypot(b.x - s.x, b.z - s.z) < 0.05) face = b.rot
-    }
-    const nx = clampStep(s, tgt, maxSp * dt)
+    const sch = dogAt(Date.now() / 1000)
+    const f = follow(s, ps, me, dt, 0.95, onRoof, 3.2)
+    const happy = ps.react === 'happy' && ps.until > now
+    let tgt = f ? f.tgt : sch
+    const nx = clampStep(s, tgt, (f ? f.max : 1.6) * dt)
     const moved = Math.hypot(nx.x - s.x, nx.z - s.z)
-    const sp = moved / Math.max(dt, 1e-4)
-    s.sp = THREE.MathUtils.damp(s.sp, sp, 8, dt)
-    if (moved > 1e-4) s.rot = dampA(s.rot, Math.atan2(nx.x - s.x, nx.z - s.z), 9, dt)
-    else if (face !== null) s.rot = dampA(s.rot, face, 5, dt)
+    s.sp = THREE.MathUtils.damp(s.sp, moved / Math.max(dt, 1e-4), 8, dt)
+    if (moved > 1e-3) s.rot = dampA(s.rot, Math.atan2(nx.x - s.x, nx.z - s.z), 9, dt)
+    else s.rot = dampA(s.rot, f ? f.face : sch.rot, 3, dt)
     s.x = nx.x
     s.z = nx.z
+    const settled = !f && Math.hypot(sch.x - s.x, sch.z - s.z) < 0.05
+    const sleeping = settled && sch.state === 'sleep' && !happy
+    const rolling = settled && sch.state === 'roll' && !happy
+    s.sleep = THREE.MathUtils.damp(s.sleep, sleeping || (settled && sch.state === 'sit') ? 1 : 0, 3, dt)
+    s.roll = THREE.MathUtils.damp(s.roll, rolling ? 1 : 0, 4, dt)
+    s.y = THREE.MathUtils.damp(s.y, settled ? sch.y : 0, 6, dt)
     s.ph += dt * (4 + s.sp * 7)
-    const happy = ps.react === 'happy' && ps.until > now
-    // 신나면 콩콩 뛰기
     if (happy && s.jump <= 0 && Math.random() < dt * 2.5) s.jump = 0.35
     let hop = 0
     if (s.jump > 0) {
@@ -362,22 +355,32 @@ function Dog() {
     }
     Object.assign(petLive.dog, { x: s.x, z: s.z, rot: s.rot })
     if (root.current) {
-      root.current.position.set(s.x, 0.04 + hop, s.z)
+      root.current.position.set(s.x, 0.04 + s.y + hop, s.z)
       root.current.rotation.y = s.rot
     }
-    const walk = Math.min(1, s.sp / 0.6)
-    legs.current.forEach((l, i) => l && (l.rotation.x = Math.sin(s.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.55 * walk))
+    const walkK = Math.min(1, s.sp / 0.6)
+    const breathe = Math.sin(now / 900) * 0.012 * s.sleep
+    legs.current.forEach((l, i) => {
+      if (!l) return
+      l.rotation.x = Math.sin(s.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.55 * walkK
+      l.scale.y = 1 - s.sleep * 0.8
+      l.rotation.z = (i % 2 ? -1 : 1) * s.roll * 0.9 + Math.sin(now / 170 + i) * 0.5 * s.roll
+    })
+    if (body.current) {
+      body.current.position.y = 0.36 - s.sleep * 0.2 + Math.abs(Math.sin(s.ph)) * 0.02 * walkK + breathe
+      body.current.rotation.z = s.roll * Math.PI * 0.85 + Math.sin(now / 300) * 0.2 * s.roll // 배 보이며 뒹굴뒹굴
+    }
     if (tail.current) {
-      const w = happy ? 22 : 6 + walk * 4
-      tail.current.rotation.y = Math.sin(now / 1000 * w) * (happy ? 0.75 : 0.35)
-      tail.current.rotation.x = happy ? -0.9 : -0.55
+      // 잘 때도 꼬리는 탁탁 · 신나면 붕붕
+      const w = happy ? 22 : s.sleep > 0.5 ? 3 : 6 + walkK * 4
+      tail.current.rotation.y = Math.sin((now / 1000) * w) * (happy ? 0.75 : s.sleep > 0.5 ? 0.25 : 0.35)
+      tail.current.rotation.x = happy ? -0.9 : -0.55 + s.sleep * 0.5
     }
     if (head.current) {
-      const sniff = !happy && walk < 0.1 && ps.follow < now
-      head.current.rotation.x = sniff ? 0.35 + Math.sin(now / 160) * 0.06 : happy ? -0.25 : -0.05 + Math.sin(s.ph * 0.5) * 0.04
+      head.current.rotation.x = s.sleep > 0.5 ? 0.45 : happy ? -0.25 : -0.05 + Math.sin(s.ph * 0.5) * 0.04
       head.current.rotation.z = happy ? Math.sin(now / 220) * 0.18 : 0
     }
-    if (body.current) body.current.position.y = 0.36 + Math.abs(Math.sin(s.ph)) * 0.02 * walk
+    eyes.current.forEach((e) => e && (e.scale.y = s.sleep > 0.5 ? 0.15 : now % 3800 < 130 ? 0.15 : 1))
   })
   return (
     <group ref={root} onClick={walkToPet('dog')} {...ptr}>
@@ -386,19 +389,13 @@ function Dog() {
           <capsuleGeometry args={[0.15, 0.36, 6, 12]} />
           <primitive object={mat(fur)} attach="material" />
         </mesh>
-        {/* 가슴 털 */}
         <mesh position={[0, -0.02, 0.2]} scale={[0.9, 1, 0.8]}>
           <sphereGeometry args={[0.13, 12, 10]} />
           <primitive object={mat('#f0c27b')} attach="material" />
         </mesh>
-        {/* 🎄 빨간 목도리 + 방울 */}
         <mesh position={[0, 0.08, 0.27]} rotation={[Math.PI / 2.4, 0, 0]}>
           <torusGeometry args={[0.1, 0.03, 8, 16]} />
           <primitive object={mat('#d6336c')} attach="material" />
-        </mesh>
-        <mesh position={[0, 0.0, 0.36]}>
-          <sphereGeometry args={[0.025, 8, 8]} />
-          <meshStandardMaterial color="#ffd43b" metalness={0.7} roughness={0.3} />
         </mesh>
         <group ref={head} position={[0, 0.16, 0.33]}>
           <mesh castShadow>
@@ -415,21 +412,16 @@ function Dog() {
           </mesh>
           {[-1, 1].map((k) => (
             <group key={k}>
-              <mesh position={[k * 0.055, 0.04, 0.115]}>
+              <mesh ref={(m) => (eyes.current[k > 0 ? 1 : 0] = m)} position={[k * 0.055, 0.04, 0.115]}>
                 <sphereGeometry args={[0.019, 8, 8]} />
                 <primitive object={mat('#2b2220')} attach="material" />
               </mesh>
-              {/* 축 늘어진 귀 */}
               <mesh position={[k * 0.125, -0.02, -0.01]} rotation={[0, 0, k * 0.35]} scale={[0.45, 1, 0.8]}>
                 <sphereGeometry args={[0.085, 10, 8]} />
                 <primitive object={mat(furD)} attach="material" />
               </mesh>
             </group>
           ))}
-          <mesh position={[0, -0.085, 0.15]} rotation={[0.3, 0, 0]} scale={[1, 0.4, 1]}>
-            <sphereGeometry args={[0.03, 8, 6]} />
-            <primitive object={mat('#f783ac')} attach="material" />
-          </mesh>
         </group>
         <group ref={tail} position={[0, 0.06, -0.3]}>
           <mesh position={[0, 0, -0.14]} rotation={[Math.PI / 2, 0, 0]}>
@@ -451,7 +443,47 @@ function Dog() {
           </mesh>
         </group>
       ))}
+      <Zzz on={() => st.current.sleep > 0.6} y={0.75} />
       <Hearts state={petState.dog} />
+    </group>
+  )
+}
+
+// 💤 잠잘 때 머리 위 Z
+let zzzTex = null
+function Zzz({ on, y }) {
+  const ref = useRef()
+  const m = useMemo(() => {
+    zzzTex ||= tex(64, 64, (g) => {
+      g.font = '900 44px sans-serif'
+      g.fillStyle = '#ffffff'
+      g.strokeStyle = '#4c6ef5'
+      g.lineWidth = 6
+      g.textAlign = 'center'
+      g.strokeText('Z', 32, 48)
+      g.fillText('Z', 32, 48)
+    })
+    return new THREE.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })
+  }, [])
+  useFrame(() => {
+    if (!ref.current) return
+    const show = on()
+    ref.current.visible = show
+    if (!show) return
+    const t = performance.now() / 1000
+    ref.current.children.forEach((sp, i) => {
+      const k = (t * 0.35 + i / 3) % 1
+      sp.position.set(0.1 + k * 0.25, y + k * 0.5, 0)
+      const sc = 0.08 + k * 0.1
+      sp.scale.set(sc, sc, sc)
+      sp.material.opacity = Math.sin(k * Math.PI)
+    })
+  })
+  return (
+    <group ref={ref} visible={false}>
+      {[0, 1, 2].map((i) => (
+        <sprite key={i} material={m.clone()} />
+      ))}
     </group>
   )
 }
@@ -463,7 +495,7 @@ function Cat() {
   const tail = useRef()
   const legs = useRef([])
   const eyes = useRef([])
-  const st = useRef({ x: CAT_CUSHION.x, z: CAT_CUSHION.z, rot: 0, ph: 0, sp: 0, loaf: 0, roll: 0 })
+  const st = useRef({ x: PETCORNER.tower.x, z: PETCORNER.tower.z, y: TOWER_TOP, rot: 0, ph: 0, sp: 0, loaf: 0, roll: 0 })
   const fur = '#f2a65a'
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
@@ -471,61 +503,48 @@ function Cat() {
     const ps = petState.cat
     const now = performance.now()
     const me = live.player
+    const onRoof = useStore.getState().floor === 'rooftop'
     const reacting = ps.until > now
-    let tgt
-    let face = null
-    let loafing = false
-    if (ps.follow > now && useStore.getState().floor === 'rooftop') {
-      const dx = s.x - me.x
-      const dz = s.z - me.z
-      const d = Math.hypot(dx, dz) || 1
-      tgt = d > 0.55 ? { x: me.x + (dx / d) * 0.5, z: me.z + (dz / d) * 0.5 } : { x: s.x, z: s.z }
-      face = Math.atan2(me.x - s.x, me.z - s.z)
-    } else if (useStore.getState().floor === 'rooftop' && Math.hypot(me.x - s.x, me.z - s.z) < 1.5 && !catAt(Date.now() / 1000).loaf && !reacting) {
-      tgt = { x: s.x, z: s.z }
-      face = Math.atan2(me.x - s.x, me.z - s.z)
-    } else if (reacting && ps.react === 'loaf') {
-      tgt = { x: s.x, z: s.z }
-      loafing = true
-    } else {
-      const b = catAt(Date.now() / 1000)
-      tgt = b
-      if (!b.moving && Math.hypot(b.x - s.x, b.z - s.z) < 0.05) face = b.rot
-      loafing = !!b.loaf && Math.hypot(b.x - s.x, b.z - s.z) < 0.08 && !reacting
-    }
-    const nx = clampStep(s, tgt, (ps.follow > now ? 1.6 : 0.9) * dt)
+    const sch = catAt(Date.now() / 1000)
+    const f = follow(s, ps, me, dt, 0.5, onRoof, 1.6)
+    const tgt = f ? f.tgt : sch
+    const nx = clampStep(s, tgt, (f ? 1.6 : 1.2) * dt)
     const moved = Math.hypot(nx.x - s.x, nx.z - s.z)
     s.sp = THREE.MathUtils.damp(s.sp, moved / Math.max(dt, 1e-4), 8, dt)
-    if (moved > 1e-4) s.rot = dampA(s.rot, Math.atan2(nx.x - s.x, nx.z - s.z), 10, dt)
-    else if (face !== null) s.rot = dampA(s.rot, face, 5, dt)
+    if (moved > 1e-3) s.rot = dampA(s.rot, Math.atan2(nx.x - s.x, nx.z - s.z), 10, dt)
+    else s.rot = dampA(s.rot, f ? f.face : sch.rot, 4, dt)
     s.x = nx.x
     s.z = nx.z
+    s.y = THREE.MathUtils.damp(s.y, f ? 0 : sch.y, f ? 6 : 10, dt)
     s.ph += dt * (3 + s.sp * 12)
-    const aegyo = reacting && ps.react === 'aegyo' && ps.follow < now
-    s.loaf = THREE.MathUtils.damp(s.loaf, loafing || (reacting && ps.react === 'loaf') ? 1 : 0, 5, dt)
+    const settled = !f && Math.hypot(sch.x - s.x, sch.z - s.z) < 0.06
+    const loafing = (settled && sch.loaf && !reacting) || (reacting && ps.react === 'loaf')
+    const aegyo = (reacting && ps.react === 'aegyo' && ps.follow < now) || (settled && sch.state === 'roll' && !reacting)
+    s.loaf = THREE.MathUtils.damp(s.loaf, loafing ? 1 : 0, 5, dt)
     s.roll = THREE.MathUtils.damp(s.roll, aegyo ? 1 : 0, 6, dt)
+    // 해먹에서 살랑살랑 (해먹과 같은 박자)
+    const swing = settled && sch.state === 'hammock' ? Math.sin((Date.now() / 1000) * 1.4) * 0.12 : 0
     Object.assign(petLive.cat, { x: s.x, z: s.z, rot: s.rot })
     if (root.current) {
-      root.current.position.set(s.x, 0.04 + (loafing ? 0.05 : 0), s.z)
-      root.current.rotation.set(0, s.rot, 0)
+      root.current.position.set(s.x + swing * 0.35, 0.04 + s.y, s.z)
+      root.current.rotation.set(0, s.rot, swing)
     }
-    const walk = Math.min(1, s.sp / 0.3)
+    const walkK = Math.min(1, s.sp / 0.3)
     legs.current.forEach((l, i) => {
       if (!l) return
-      l.rotation.x = Math.sin(s.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.6 * walk
+      l.rotation.x = Math.sin(s.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.6 * walkK
       l.scale.y = 1 - s.loaf * 0.85
       l.rotation.z = (i % 2 ? -1 : 1) * s.roll * 0.9 + Math.sin(now / 150 + i) * 0.4 * s.roll
     })
     if (body.current) {
-      body.current.position.y = 0.2 - s.loaf * 0.11 + Math.sin(now / 700) * 0.004 * s.loaf
-      body.current.rotation.z = s.roll * Math.PI * 0.85 + Math.sin(now / 260) * 0.15 * s.roll // 발라당~
+      body.current.position.y = 0.2 - s.loaf * 0.11 + Math.sin(now / 700) * 0.006 * s.loaf
+      body.current.rotation.z = s.roll * Math.PI * 0.85 + Math.sin(now / 260) * 0.15 * s.roll
     }
     if (tail.current) {
       tail.current.rotation.x = -0.9 + s.loaf * 1.2
-      tail.current.rotation.y = Math.sin(now / 1000 * (aegyo ? 9 : 2.2)) * (0.35 + 0.2 * (1 - s.loaf))
+      tail.current.rotation.y = Math.sin((now / 1000) * (aegyo ? 9 : s.loaf > 0.5 ? 1.6 : 2.2)) * (0.35 + 0.2 * (1 - s.loaf)) // 꼬리 살랑
     }
     if (head.current) head.current.rotation.z = Math.sin(now / 480) * 0.12 * (aegyo ? 1 : 0.25)
-    // 식빵 구울 땐 눈을 지그시
     const close = s.loaf > 0.6 || aegyo
     eyes.current.forEach((e) => e && (e.scale.y = close ? 0.18 : now % 4200 < 140 ? 0.15 : 1))
   })
@@ -536,9 +555,8 @@ function Cat() {
           <capsuleGeometry args={[0.095, 0.2, 6, 12]} />
           <primitive object={mat(fur)} attach="material" />
         </mesh>
-        {/* 줄무늬 */}
         {[-0.07, 0.0, 0.07].map((z, i) => (
-          <mesh key={i} position={[0, 0.0, z]} rotation={[0, 0, 0]} scale={[1.02, 1.02, 0.18]}>
+          <mesh key={i} position={[0, 0.0, z]} scale={[1.02, 1.02, 0.18]}>
             <sphereGeometry args={[0.096, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
             <primitive object={mat('#d9792f')} attach="material" />
           </mesh>
@@ -597,6 +615,7 @@ function Cat() {
           </mesh>
         </group>
       ))}
+      <Zzz on={() => st.current.loaf > 0.6} y={0.42} />
       <Hearts state={petState.cat} />
     </group>
   )
@@ -606,6 +625,146 @@ export function Pets() {
     <group>
       <Dog />
       <Cat />
+    </group>
+  )
+}
+
+/* ───────────────────── 🐱🐶 v43 캣타워 & 낮잠 해먹 · 방석 코너 ───────────────────── */
+export function PetCorner() {
+  const P = PETCORNER
+  const sling = useRef()
+  const sign = useMemo(
+    () =>
+      tex(360, 120, (g, w, h) => {
+        g.fillStyle = '#fff4e6'
+        g.beginPath()
+        g.roundRect(4, 4, w - 8, h - 8, 20)
+        g.fill()
+        g.strokeStyle = '#e8590c'
+        g.lineWidth = 5
+        g.stroke()
+        g.fillStyle = '#7a4a12'
+        g.textAlign = 'center'
+        g.font = `900 34px ${FONT}`
+        g.fillText('🐾 낮잠 코너', w / 2, 56)
+        g.font = `700 22px ${FONT}`
+        g.fillStyle = '#e8590c'
+        g.fillText('호떡이 & 골디가 자고 있어요 · 쉿!', w / 2, 92)
+      }),
+    []
+  )
+  const rope = mat('#d8c3a5')
+  const wood = mat('#c08552')
+  useFrame(() => {
+    if (sling.current) sling.current.rotation.z = Math.sin((Date.now() / 1000) * 1.4) * 0.12
+  })
+  const T = P.tower
+  return (
+    <group>
+      {/* 🐱 캣타워: 받침 · 스크래처 기둥 · 층층이 선반 · 꼭대기 방석 · 흔들 장난감 */}
+      <group position={[T.x, 0.04, T.z]}>
+        <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.85, 0.1, 0.85]} />
+          <primitive object={mat('#e9d8c4')} attach="material" />
+        </mesh>
+        {[[-0.22, -0.2, 1.4], [0.24, 0.18, 0.95]].map(([x, z, h], i) => (
+          <mesh key={i} position={[x, h / 2 + 0.1, z]} castShadow>
+            <cylinderGeometry args={[0.07, 0.07, h, 10]} />
+            <primitive object={rope} attach="material" />
+          </mesh>
+        ))}
+        {[[0.18, 0.55, 0.12, 0.55, 0.45], [-0.1, 1.0, 0.1, 0.6, 0.5], [-0.15, TOWER_TOP - 0.06, -0.12, 0.62, 0.62]].map(([x, y, z, w, d], i) => (
+          <mesh key={'p' + i} position={[x, y, z]} castShadow receiveShadow>
+            <boxGeometry args={[w, 0.07, d]} />
+            <primitive object={mat('#f1e3d3')} attach="material" />
+          </mesh>
+        ))}
+        <mesh position={[-0.15, TOWER_TOP + 0.02, -0.12]} scale={[1, 0.25, 1]}>
+          <sphereGeometry args={[0.26, 16, 10]} />
+          <primitive object={mat('#ffc9c9')} attach="material" />
+        </mesh>
+        {/* 숨숨집 */}
+        <mesh position={[0.15, 0.32, 0.1]} castShadow>
+          <boxGeometry args={[0.5, 0.42, 0.42]} />
+          <primitive object={mat('#f1e3d3')} attach="material" />
+        </mesh>
+        <mesh position={[0.15, 0.3, 0.315]}>
+          <circleGeometry args={[0.13, 18]} />
+          <meshBasicMaterial color="#5c4033" />
+        </mesh>
+        <mesh position={[0.3, 0.42, 0.13]}>
+          <cylinderGeometry args={[0.004, 0.004, 0.22, 4]} />
+          <meshBasicMaterial color="#888" />
+        </mesh>
+        <mesh position={[0.3, 0.3, 0.13]}>
+          <sphereGeometry args={[0.04, 10, 8]} />
+          <meshStandardMaterial color="#e64980" />
+        </mesh>
+      </group>
+      {/* 🐱 낮잠 해먹: A자 나무 틀 + 살랑이는 천 */}
+      <group position={[P.hammock.x, 0.04, P.hammock.z]}>
+        {[-0.65, 0.65].map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            {[-0.18, 0.18].map((z) => (
+              <mesh key={z} position={[0, 0.42, z]} rotation={[z > 0 ? -0.4 : 0.4, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.025, 0.03, 0.88, 6]} />
+                <primitive object={wood} attach="material" />
+              </mesh>
+            ))}
+          </group>
+        ))}
+        <mesh position={[0, 0.82, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.025, 0.025, 1.4, 8]} />
+          <primitive object={wood} attach="material" />
+        </mesh>
+        <group ref={sling} position={[0, 0.82, 0]}>
+          {[-0.5, 0.5].map((x) => (
+            <mesh key={x} position={[x * 0.9, -0.15, 0]}>
+              <cylinderGeometry args={[0.006, 0.006, 0.3, 4]} />
+              <primitive object={rope} attach="material" />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.3, 0]} scale={[1, 0.28, 0.55]}>
+            <sphereGeometry args={[0.5, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+            <meshStandardMaterial color="#74c0fc" side={THREE.DoubleSide} roughness={0.9} />
+          </mesh>
+        </group>
+      </group>
+      {/* 🐶 골디 대형 방석 (빨간 체크) · 작은 뒹굴 방석 */}
+      <mesh position={[P.cushion.x, 0.1, P.cushion.z]} scale={[1, 0.22, 0.85]} receiveShadow>
+        <sphereGeometry args={[0.6, 20, 12]} />
+        <primitive object={mat('#e03131')} attach="material" />
+      </mesh>
+      <mesh position={[P.cushion.x, 0.12, P.cushion.z]} scale={[1, 0.18, 0.85]}>
+        <torusGeometry args={[0.5, 0.12, 10, 24]} />
+        <primitive object={mat('#fff5f5')} attach="material" />
+      </mesh>
+      <mesh position={[P.cushion2.x, 0.06, P.cushion2.z]} scale={[1, 0.25, 1]} receiveShadow>
+        <sphereGeometry args={[0.3, 16, 10]} />
+        <primitive object={mat('#96f2d7')} attach="material" />
+      </mesh>
+      {/* 밥그릇 · 물그릇 · 뼈다귀 장난감 */}
+      {[[P.cushion.x - 0.9, '#ffd43b'], [P.cushion.x - 0.62, '#74c0fc']].map(([x, c], i) => (
+        <mesh key={i} position={[x, 0.08, P.cushion.z + 0.55]}>
+          <cylinderGeometry args={[0.12, 0.09, 0.08, 14]} />
+          <meshStandardMaterial color={c} />
+        </mesh>
+      ))}
+      <mesh position={[P.cushion.x + 0.55, 0.07, P.cushion.z + 0.5]} rotation={[0, 0.6, Math.PI / 2]}>
+        <capsuleGeometry args={[0.03, 0.16, 4, 8]} />
+        <meshStandardMaterial color="#fff" />
+      </mesh>
+      {/* 안내 팻말 */}
+      <group position={[P.cushion2.x + 0.95, 0.04, P.cushion2.z - 0.35]}>
+        <mesh position={[0, 0.4, 0]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.8, 6]} />
+          <primitive object={wood} attach="material" />
+        </mesh>
+        <mesh position={[0, 0.86, 0]}>
+          <planeGeometry args={[0.9, 0.3]} />
+          <meshStandardMaterial map={sign} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
     </group>
   )
 }

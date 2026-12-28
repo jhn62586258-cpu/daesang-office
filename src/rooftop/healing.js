@@ -5,71 +5,66 @@
 //   (🐶 강아지 · 🐱 고양이는 시간 기준으로 모두에게 같은 길을 산책하고, 쓰다듬기 · 간식 반응은 내 화면에서만 보여요)
 import { useStore } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
-import { CAMP } from './layout'
+import { PETCORNER } from './layout'
 
 /* ───────── 🐶🐱 펫 ───────── */
 export const PET_NAMES = { dog: '골디', cat: '호떡이' }
 // 지금 위치 (3D 장면이 매 프레임 갱신 → HUD가 가까운지 판단)
 export const petLive = {
-  dog: { x: CAMP.x - 1.8, z: CAMP.z, rot: 0 },
-  cat: { x: CAMP.x + 1.25, z: CAMP.z + 1.0, rot: 0 },
+  dog: { x: PETCORNER.cushion.x, z: PETCORNER.cushion.z, rot: 0 },
+  cat: { x: PETCORNER.tower.x, z: PETCORNER.tower.z, rot: 0 },
 }
 // 반응 상태 (내 화면) — follow: 이 시각까지 나를 따라다님 · react: 'happy' | 'loaf' | 'aegyo'
 export const petState = {
   dog: { follow: 0, react: null, until: 0, hearts: 0 },
   cat: { follow: 0, react: null, until: 0, hearts: 0 },
 }
-// 🐶 골디: 캠프파이어 주변 눈밭을 빙글빙글 뛰어놀기 (v33)
-const C = CAMP
-export const DOG_PATH = [
-  [C.x - 1.85, C.z - 0.75],
-  [C.x - 1.7, C.z + 1.15],
-  [C.x - 0.2, C.z + 1.45],
-  [C.x + 1.9, C.z + 0.95],
-  [C.x + 2.45, C.z - 0.35],
-  [C.x + 1.3, C.z - 1.05],
-  [C.x - 0.5, C.z - 1.1],
-]
-// 🐱 호떡이: 캠프파이어 옆 방석에서 식빵 굽다가 가끔 산책
-export const CAT_CUSHION = { x: C.x + 1.25, z: C.z + 1.0 }
-export const CAT_PATH = [
-  [CAT_CUSHION.x, CAT_CUSHION.z],
-  [C.x + 2.2, C.z + 0.2],
-  [C.x + 1.6, C.z - 0.95],
-  [C.x + 2.3, C.z + 0.55],
-  [CAT_CUSHION.x, CAT_CUSHION.z],
-]
-// 길 위의 시간 t(초) → 위치 (각 지점에서 pause초 쉬어 감) · 모두에게 같은 시계(Date.now) 사용
-export function pathAt(pts, speed, pause, t) {
-  const segs = []
-  let total = 0
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i]
-    const b = pts[(i + 1) % pts.length]
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1])
-    segs.push({ a, b, L, walk: L / speed })
-    total += L / speed + pause
-  }
-  let k = ((t % total) + total) % total
-  for (const s of segs) {
-    if (k < s.walk) {
-      const f = k / s.walk
-      return { x: s.a[0] + (s.b[0] - s.a[0]) * f, z: s.a[1] + (s.b[1] - s.a[1]) * f, rot: Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]), moving: true }
-    }
-    k -= s.walk
-    if (k < pause) return { x: s.b[0], z: s.b[1], rot: Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]), moving: false, sniff: true }
-    k -= pause
-  }
-  const a = pts[0]
-  return { x: a[0], z: a[1], rot: 0, moving: false }
-}
-// 🐱 1분 주기: 0~38초 방석에서 식빵 · 나머지는 산책
+// 🐱🐶 v43 캣타워 & 낮잠 코너 — 버튼 없이도 모두에게 같은 시간표로 낮잠 · 뒹굴 · 산책 (Date.now 기준)
+const PC = PETCORNER
+export const TOWER_TOP = 1.45 // 캣타워 꼭대기 방석 높이
+export const HAMMOCK_Y = 0.52 // 낮잠 해먹 높이
+const lerp = (a, b, k) => a + (b - a) * k
+const ease = (k) => k * k * (3 - 2 * k)
+const walk = (a, b, k, y0 = 0, y1 = 0) => ({ x: lerp(a.x, b.x, ease(k)), z: lerp(a.z, b.z, ease(k)), y: lerp(y0, y1, ease(k)) + Math.sin(k * Math.PI) * (y0 !== y1 ? 0.25 : 0), rot: Math.atan2(b.x - a.x, b.z - a.z), moving: true, state: 'walk' })
+// 🐱 호떡이 72초: 캣타워 꼭대기 식빵 낮잠 → 해먹 낮잠(살랑) → 방석에서 발라당 뒹굴 → 다시 캣타워
 export function catAt(t) {
-  const c = ((t % 60) + 60) % 60
-  if (c < 38) return { x: CAT_CUSHION.x, z: CAT_CUSHION.z, rot: -Math.PI * 0.75, moving: false, loaf: true }
-  return pathAt(CAT_PATH, 0.45, 1.2, c - 38)
+  const c = ((t % 72) + 72) % 72
+  const T = PC.tower
+  const H = PC.hammock
+  const C2 = PC.cushion2
+  if (c < 22) return { x: T.x, z: T.z, y: TOWER_TOP, rot: 0.3, moving: false, loaf: true, state: 'loaf' }
+  if (c < 26) return walk(T, H, (c - 22) / 4, TOWER_TOP, HAMMOCK_Y)
+  if (c < 46) return { x: H.x, z: H.z, y: HAMMOCK_Y, rot: Math.PI / 2, moving: false, loaf: true, state: 'hammock' }
+  if (c < 50) return walk(H, C2, (c - 46) / 4, HAMMOCK_Y, 0.06)
+  if (c < 62) return { x: C2.x, z: C2.z, y: 0.06, rot: -0.6, moving: false, state: 'roll' }
+  return walk(C2, T, (c - 62) / 10, 0.06, TOWER_TOP)
 }
-
+// 🐶 골디 60초: 큰 방석에서 쿨쿨(꼬리 탁탁) → 배 보이며 뒹굴 → 코너 한 바퀴 산책 → 방석으로
+const DOG_LOOP = [
+  { x: PC.cushion.x, z: PC.cushion.z },
+  { x: PC.cushion.x + 1.2, z: 6.75 },
+  { x: 11.0, z: 6.6 },
+  { x: 9.0, z: 6.85 },
+  { x: 10.6, z: 7.0 },
+  { x: PC.cushion.x, z: PC.cushion.z },
+]
+export function dogAt(t) {
+  const c = ((t % 60) + 60) % 60
+  const D = PC.cushion
+  if (c < 28) return { x: D.x, z: D.z, y: 0.08, rot: -2.2, moving: false, state: 'sleep' }
+  if (c < 36) return { x: D.x, z: D.z, y: 0.08, rot: -2.2, moving: false, state: 'roll' }
+  if (c < 56) {
+    const k = (c - 36) / 20
+    const n = DOG_LOOP.length - 1
+    const f = k * n
+    const i = Math.min(n - 1, Math.floor(f))
+    const a = DOG_LOOP[i]
+    const b = DOG_LOOP[i + 1]
+    const kk = f - i
+    return { x: lerp(a.x, b.x, kk), z: lerp(a.z, b.z, kk), y: 0, rot: Math.atan2(b.x - a.x, b.z - a.z), moving: true, state: 'walk' }
+  }
+  return { x: D.x, z: D.z, y: 0.08, rot: -2.2 + (c - 56) * 1.6, moving: false, state: 'sit' } // 빙글 돌고 눕기
+}
 let petMsgT = null
 function petMsg(text) {
   useStore.getState().set({ petMsg: text })
@@ -88,7 +83,7 @@ export function petAct(pet, kind) {
     bark()
     petMsg(kind === 'treat' ? `🦴 ${PET_NAMES.dog}가 간식을 냠냠! 꼬리를 붕붕 흔들며 졸졸 따라와요` : `🐾 ${PET_NAMES.dog}가 꼬리를 살랑살랑~ 신나서 따라다녀요`)
   } else {
-    const loafing = s.react === 'loaf' || catAt(Date.now() / 1000).loaf
+    const loafing = s.react === 'loaf' || !!catAt(Date.now() / 1000).loaf
     s.react = kind === 'treat' || !loafing ? 'aegyo' : 'loaf'
     s.until = now + (s.react === 'aegyo' ? 3600 : 9000)
     s.hearts = now
@@ -99,7 +94,7 @@ export function petAct(pet, kind) {
         ? kind === 'treat'
           ? `🐟 ${PET_NAMES.cat}가 츄르를 먹고 발라당~ 애교 부려요`
           : `🐱 ${PET_NAMES.cat}가 머리를 부비부비~ 발라당 누워요`
-        : `🍞 ${PET_NAMES.cat}가 모닥불 옆에서 식빵을 구우며 골골송~`
+        : `🍞 ${PET_NAMES.cat}가 캣타워에서 식빵을 구우며 골골송~`
     )
   }
 }

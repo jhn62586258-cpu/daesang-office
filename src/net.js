@@ -173,7 +173,7 @@ function applyPeer(id, pr) {
     x: num(pr.x, 23),
     y: Math.max(0, Math.min(30, num(pr.y))), // v19 하늘 레일 카트까지
     floor: pr.fl === 'rooftop' ? 'rooftop' : 'office',
-    act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath', 'kart', 'igloo', 'icefish', 'fire', 'photo', 'camp', 'stargaze'].includes(pr.ra) ? pr.ra : null,
+    act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath', 'kart', 'igloo', 'icefish', 'fire', 'photo', 'camp', 'stargaze', 'onsen'].includes(pr.ra) ? pr.ra : null,
     sled: ['rudolph', 'santa', 'classic', 'penguin'].includes(pr.sk) ? pr.sk : null, // 🛷 v28 탈것
     z: num(pr.z, 8.8),
     jp: num(pr.jp),
