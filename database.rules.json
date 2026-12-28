@@ -983,7 +983,7 @@
         ".write": "auth != null",
         ".validate": "!newData.exists() || newData.hasChildren(['k','x','z','at'])",
         "k": {
-          ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text'"
+          ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text' || newData.val() === 'ball' || newData.val() === 'stroke'"
         },
         "x": {
           ".validate": "newData.isNumber()"
@@ -1005,6 +1005,18 @@
         },
         "$other": {
           ".validate": false
+        },
+        "s": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+        },
+        "b": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+        },
+        "h": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+        },
+        "p": {
+          ".validate": "newData.isString() && newData.val().length <= 4200"
         }
       }
     }

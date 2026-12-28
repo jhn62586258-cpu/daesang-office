@@ -1038,6 +1038,7 @@ export function CameraRig() {
   }, [gl])
   useFrame((_, dt) => {
     const p = live.player
+    if (live.camLock) return // ✍️ v48 눈밭에 글씨 쓰는 동안 카메라 고정
     if (useStore.getState().zen || useStore.getState().roofMode) return // 🌙 멍때리기 · 🏗️ 건축가 · 🏎️ 카트 모드는 옥상 장면이 카메라를 맡음
     let tx, ty, tz, lx, lz
     const fy = (p.activity && p.activity.kind === 'balloon') || p.flying ? p.y : 0 // 🎈 풍선 · 🪽 비행 높이 따라가기

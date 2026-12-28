@@ -1,4 +1,4 @@
-import { SnowPlayBar, makeDuck, makeSnowman, clearSnow } from './SnowPlay'
+import { SnowPlayBar, makeDuck, setSnowTool, clearSnow } from './SnowPlay'
 // 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 🕹️ 아케이드)
 // ※ 기본 UI·가이드 맵에는 옥상 안내를 넣지 않습니다. 1층 엘리베이터 문을 직접 눌러야만 열려요.
 import { useEffect, useRef, useState } from 'react'
@@ -47,7 +47,8 @@ const ACTIONS = {
     sub: '눈밭 어디서나 위쪽 ❄️ 눈놀이 버튼으로도 할 수 있어요',
     buttons: [
       { b: '🦆 눈오리 찍기', run: () => makeDuck() },
-      { b: '⛄ 눈사람 만들기', run: () => makeSnowman() },
+      { b: '⛄ 눈덩이 굴리기', run: () => setSnowTool('roll') },
+      { b: '✍️ 눈에 글씨 쓰기', run: () => setSnowTool('draw') },
       { b: '🧹 눈밭 정리', run: () => clearSnow() },
     ],
   },

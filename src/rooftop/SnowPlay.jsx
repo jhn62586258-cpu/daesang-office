@@ -24,17 +24,60 @@ export function initSnowPlay() {
     (v) => {
       const list = Object.entries(v || {})
         .map(([id, e]) =>
-          e && ['duck', 'man', 'text'].includes(e.k) && isFinite(e.x) && isFinite(e.z)
-            ? { id, k: e.k, x: +e.x, z: +e.z, r: +e.r || 0, t: typeof e.t === 'string' ? e.t.slice(0, 12) : '', by: typeof e.by === 'string' ? e.by.slice(0, 20) : '', at: +e.at || 0 }
+          e && ['duck', 'man', 'text', 'ball', 'stroke'].includes(e.k) && isFinite(e.x) && isFinite(e.z)
+            ? {
+                id,
+                k: e.k,
+                x: +e.x,
+                z: +e.z,
+                r: +e.r || 0,
+                t: typeof e.t === 'string' ? e.t.slice(0, 12) : '',
+                s: clampR(+e.s), // 눈덩이 반지름
+                b: +e.b ? clampR(+e.b) : 0, // 눈사람 몸통 반지름
+                h: +e.h ? clampR(+e.h) : 0, // 눈사람 머리 반지름
+                p: e.k === 'stroke' && typeof e.p === 'string' ? parseStroke(e.p) : null, // ✍️ 손글씨 궤적
+                by: typeof e.by === 'string' ? e.by.slice(0, 20) : '',
+                at: +e.at || 0,
+              }
             : null
         )
-        .filter(Boolean)
+        .filter((e) => e && (e.k !== 'stroke' || (e.p && e.p.length > 1)))
         .sort((a, b) => a.at - b.at)
-        .slice(-160)
+        .slice(-400)
       useStore.getState().set({ snowPlay: list })
     },
-    { last: 160 }
+    { last: 400 }
   )
+}
+const clampR = (v) => (isFinite(v) ? Math.min(0.5, Math.max(0.06, v)) : 0.1)
+function parseStroke(str) {
+  const out = []
+  for (const pair of str.split(';')) {
+    const [x, z] = pair.split(',').map(Number)
+    if (isFinite(x) && isFinite(z)) out.push([x, z])
+  }
+  return out.slice(0, 400)
+}
+const myName = () => {
+  const me = useStore.getState().me
+  return me ? `${me.name} ${me.title || ''}`.trim().slice(0, 20) : ''
+}
+const onSnow = (x, z, pad = 0.1) =>
+  x > ROOF.x1 + pad && x < ROOF.x2 - pad && z > ROOF.z1 + pad && z < ROOF.z2 - pad && !roofObstacles.some((o) => x > o.x1 - pad && x < o.x2 + pad && z > o.z1 - pad && z < o.z2 + pad) && Math.hypot(x - TRAMP.x, z - TRAMP.z) > TRAMP.r + 0.15
+// 지금 하고 있는 눈놀이 모드: null · 'draw'(✍️ 글씨) · 'roll'(⛄ 눈덩이 굴리기)
+export const snowLive = { stroke: null, ball: null, drawing: false }
+export function setSnowTool(tool) {
+  const st = useStore.getState()
+  if (st.snowTool === 'roll' && tool !== 'roll') dropBall()
+  if (tool === 'roll') {
+    const sp = frontSpot(0.55)
+    if (!sp) return toast('❄️ 앞이 막혀 있어요 — 빈 눈밭에서 눈덩이를 만들어 볼까요?')
+    snowLive.ball = { x: sp.x, z: sp.z, r: 0.09, spin: 0, ax: 1, az: 0 }
+    roll()
+    toast('⛄ WASD로 움직이면 눈덩이가 데굴데굴 커져요!')
+  }
+  if (tool === 'draw') toast('✍️ 눈밭을 마우스로 꾹 누른 채 드래그해서 써 보세요')
+  st.set({ snowTool: tool, ...(tool ? { snowMode: false } : {}) })
 }
 // 발 앞 0.65m 눈밭 (장애물 · 난간 밖이면 안 됨)
 function frontSpot(dist = 0.65) {
@@ -61,9 +104,74 @@ async function add(k, extra = {}) {
   return true
 }
 export const makeDuck = () => add('duck').then((ok) => ok && (pop(), toast('🦆 뿅! 눈오리 한 마리 완성')))
-export const makeSnowman = () => add('man').then((ok) => ok && (roll(), toast('⛄ 데굴데굴… 미니 눈사람을 만들고 있어요')))
 export const carveText = (t) => add('text', { t: String(t).trim().slice(0, 12) }).then((ok) => ok && toast('✍️ 눈 위에 꾹꾹 새겼어요'))
-export const clearSnow = () => (dbRemove('roof_snowplay'), toast('🧹 눈밭을 깨끗하게 정리했어요'))
+export function clearSnow() {
+  snowLive.stroke = null
+  snowLive.drawing = false
+  live.camLock = false
+  if (useStore.getState().snowTool === 'roll') snowLive.ball = { ...snowLive.ball, r: 0.09 } // 굴리던 눈덩이도 처음 크기로
+  useStore.getState().set({ snowPlay: [], snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
+  dbRemove('roof_snowplay')
+  toast('🧹 눈밭을 깨끗하게 정리했어요')
+}
+
+/* ───────── ⛄ 눈덩이 굴리기 → 두 덩이 합체 ───────── */
+// 굴리던 눈덩이를 내려놓기 (근처에 다른 눈덩이가 있으면 바로 합체)
+export async function dropBall() {
+  const b = snowLive.ball
+  snowLive.ball = null
+  if (useStore.getState().snowTool === 'roll') useStore.getState().set({ snowTool: null })
+  if (!b) return
+  if (tryMerge(b)) return
+  if (!onSnow(b.x, b.z, 0)) return
+  await dbSet(`roof_snowplay/${newKey()}`, { k: 'ball', x: r2(b.x), z: r2(b.z), s: r2(b.r), by: myName(), at: Date.now() })
+  tone(260, 0.12, 'triangle', 0.05, 160)
+}
+const r2 = (v) => Math.round(v * 100) / 100
+// 굴리는 눈덩이가 내려놓은 눈덩이에 닿으면 → 큰 쪽이 몸통 · 작은 쪽이 머리
+function tryMerge(b) {
+  const list = useStore.getState().snowPlay || []
+  const other = list.find((e) => e.k === 'ball' && Math.hypot(e.x - b.x, e.z - b.z) < e.s + b.r + 0.12)
+  if (!other) return false
+  const body = Math.max(other.s, b.r)
+  const head = Math.max(0.07, Math.min(other.s, b.r))
+  const at = Date.now()
+  dbRemove(`roof_snowplay/${other.id}`)
+  const p = live.player
+  dbSet(`roof_snowplay/${newKey()}`, { k: 'man', x: other.x, z: other.z, r: r2(Math.atan2(p.x - other.x, p.z - other.z)), b: r2(body), h: r2(Math.min(head, body * 0.72)), by: myName(), at })
+  snowLive.ball = null
+  useStore.getState().set({ snowTool: null })
+  pop()
+  setTimeout(pop, 120)
+  toast('⛄ 영차! 눈덩이 두 개가 합체해서 눈사람 완성!')
+  return true
+}
+// 매 프레임: 캐릭터가 움직인 만큼 눈덩이가 앞에서 굴러가며 커짐
+const lastP = { x: 0, z: 0, ok: false }
+function stepBall(dt) {
+  const b = snowLive.ball
+  const p = live.player
+  if (!b) return (lastP.ok = false)
+  if (!lastP.ok) (lastP.x = p.x), (lastP.z = p.z), (lastP.ok = true)
+  const moved = Math.hypot(p.x - lastP.x, p.z - lastP.z)
+  lastP.x = p.x
+  lastP.z = p.z
+  const fx = p.x + Math.sin(p.rot) * (0.38 + b.r)
+  const fz = p.z + Math.cos(p.rot) * (0.38 + b.r)
+  const k = 1 - Math.exp(-14 * dt)
+  const nx = b.x + (fx - b.x) * k
+  const nz = b.z + (fz - b.z) * k
+  const d = Math.hypot(nx - b.x, nz - b.z)
+  if (d > 1e-4) {
+    b.ax = (nz - b.z) / d // 굴러가는 축
+    b.az = -(nx - b.x) / d
+    b.spin += d / b.r
+  }
+  b.x = nx
+  b.z = nz
+  if (moved > 0 && moved < 1 && onSnow(b.x, b.z, 0)) b.r = Math.min(0.42, b.r + moved * 0.05 * (0.5 / (b.r + 0.2)))
+  if (b.r >= 0.12 && tryMerge(b)) return
+}
 
 /* ───────── 효과음 ───────── */
 let actx = null
@@ -212,12 +320,301 @@ function CarvedText({ e }) {
     </mesh>
   )
 }
+/* ───────── ⛄ 눈덩이 · 합체 눈사람 ───────── */
+let snowBumpTex = null
+const getSnowBump = () =>
+  (snowBumpTex ||= (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 128
+    const g = c.getContext('2d')
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 128, 128)
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(190,205,228,${0.15 + Math.random() * 0.25})`
+      g.beginPath()
+      g.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, Math.PI * 2)
+      g.fill()
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    return t
+  })())
+const BALL_MAT = () => new THREE.MeshStandardMaterial({ color: '#ffffff', map: getSnowBump(), roughness: 0.95 })
+let ballMat = null
+function SnowBall({ x, z, r, refFn }) {
+  ballMat ||= BALL_MAT()
+  return (
+    <mesh ref={refFn} position={[x, 0.035 + r * 0.92, z]} scale={r} material={ballMat} castShadow receiveShadow>
+      <sphereGeometry args={[1, 22, 16]} />
+    </mesh>
+  )
+}
+// 지금 굴리고 있는 내 눈덩이 (매 프레임 위치 · 크기 · 회전)
+function RollingBall() {
+  const tool = useStore((s) => s.snowTool)
+  const ref = useRef()
+  const q = useMemo(() => new THREE.Quaternion(), [])
+  const axis = useMemo(() => new THREE.Vector3(), [])
+  const last = useRef(0)
+  useFrame((_, dt) => {
+    stepBall(Math.min(dt, 0.05))
+    const b = snowLive.ball
+    const m = ref.current
+    if (!m) return
+    m.visible = !!b
+    if (!b) return
+    m.position.set(b.x, 0.035 + b.r * 0.92, b.z)
+    m.scale.setScalar(b.r)
+    const dSpin = b.spin - last.current
+    last.current = b.spin
+    if (dSpin > 0) {
+      axis.set(b.ax, 0, b.az).normalize()
+      q.setFromAxisAngle(axis, dSpin)
+      m.quaternion.premultiply(q)
+    }
+  })
+  if (tool !== 'roll') return null
+  ballMat ||= BALL_MAT()
+  return (
+    <mesh ref={ref} material={ballMat} castShadow>
+      <sphereGeometry args={[1, 22, 16]} />
+    </mesh>
+  )
+}
+// 두 눈덩이가 합쳐진 눈사람 (당근 코 · 숯 눈 · 단추 · 나뭇가지 팔)
+function BuiltSnowman({ e }) {
+  const ref = useRef()
+  const B = e.b
+  const H = e.h
+  const headY = B * 1.84 + H * 0.88
+  useFrame(() => {
+    if (!ref.current) return
+    const k = Math.min(1, (Date.now() - e.at) / 450)
+    const sq = k < 1 ? 1 + Math.sin(k * Math.PI) * 0.18 : 1 // 합체할 때 뿅 하고 출렁
+    ref.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq))
+  })
+  ballMat ||= BALL_MAT()
+  return (
+    <group position={[e.x, 0.035, e.z]} rotation={[0, e.r, 0]}>
+      <group ref={ref}>
+        <mesh position={[0, B * 0.92, 0]} scale={B} material={ballMat} castShadow receiveShadow>
+          <sphereGeometry args={[1, 22, 16]} />
+        </mesh>
+        <group position={[0, headY, 0]}>
+          <mesh scale={H} material={ballMat} castShadow>
+            <sphereGeometry args={[1, 20, 14]} />
+          </mesh>
+          {/* 🥕 당근 코 */}
+          <mesh position={[0, -H * 0.05, H * 0.98]} rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[H * 0.13, H * 0.7, 10]} />
+            <meshStandardMaterial color="#ff8a1e" roughness={0.6} />
+          </mesh>
+          {/* 숯 눈 · 웃는 입 */}
+          {[-1, 1].map((k) => (
+            <mesh key={k} position={[k * H * 0.33, H * 0.28, H * 0.88]}>
+              <sphereGeometry args={[H * 0.09, 8, 6]} />
+              <meshStandardMaterial color="#212529" roughness={0.9} />
+            </mesh>
+          ))}
+          {[-2, -1, 0, 1, 2].map((k) => (
+            <mesh key={'m' + k} position={[k * H * 0.15, -H * 0.38 + Math.abs(k) * H * 0.07, H * 0.86]}>
+              <sphereGeometry args={[H * 0.045, 6, 5]} />
+              <meshStandardMaterial color="#343a40" />
+            </mesh>
+          ))}
+          {/* 빨간 털모자 */}
+          <mesh position={[0, H * 0.72, 0]}>
+            <sphereGeometry args={[H * 0.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+            <meshStandardMaterial color="#e03131" roughness={1} />
+          </mesh>
+          <mesh position={[0, H * 1.45, 0]}>
+            <sphereGeometry args={[H * 0.2, 10, 8]} />
+            <meshStandardMaterial color="#fff" />
+          </mesh>
+        </group>
+        {/* 단추 */}
+        {[0.35, 0.7, 1.05].map((k) => (
+          <mesh key={k} position={[0, B * (0.6 + k * 0.6), Math.sqrt(Math.max(0, 1 - (k * 0.6 - 0.32) ** 2)) * B * 0.98]}>
+            <sphereGeometry args={[B * 0.07, 8, 6]} />
+            <meshStandardMaterial color="#212529" />
+          </mesh>
+        ))}
+        {/* 🌿 나뭇가지 팔 */}
+        {[-1, 1].map((k) => (
+          <group key={k} position={[k * B * 0.82, B * 1.25, 0]} rotation={[0, 0, k * -0.85]}>
+            <mesh position={[0, B * 0.45, 0]}>
+              <cylinderGeometry args={[B * 0.03, B * 0.045, B * 0.95, 6]} />
+              <meshStandardMaterial color="#6b4a2f" roughness={1} />
+            </mesh>
+            <mesh position={[k * B * 0.08, B * 0.72, 0]} rotation={[0, 0, k * -0.7]}>
+              <cylinderGeometry args={[B * 0.02, B * 0.025, B * 0.3, 5]} />
+              <meshStandardMaterial color="#6b4a2f" roughness={1} />
+            </mesh>
+          </group>
+        ))}
+        {/* 목도리 */}
+        <mesh position={[0, B * 1.84 - H * 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[H * 0.82, H * 0.16, 8, 20]} />
+          <meshStandardMaterial color="#4dabf7" roughness={1} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/* ───────── ✍️ 마우스 드래그 손글씨 (눈밭 전체 = 한 장의 캔버스) ───────── */
+const PPM = 72 // 1m 당 픽셀
+const CW = Math.round((ROOF.x2 - ROOF.x1) * PPM)
+const CH = Math.round((ROOF.z2 - ROOF.z1) * PPM)
+function grooveStroke(g, pts) {
+  if (!pts || pts.length < 2) return
+  const path = (dx, dy) => {
+    g.beginPath()
+    pts.forEach(([x, z], i) => {
+      const u = (x - ROOF.x1) * PPM + dx
+      const v = (z - ROOF.z1) * PPM + dy
+      i ? g.lineTo(u, v) : g.moveTo(u, v)
+    })
+  }
+  g.lineCap = g.lineJoin = 'round'
+  // 아래쪽(카메라 쪽) 벽은 밝게, 위쪽 벽은 그늘 → 움푹 파인 느낌
+  g.lineWidth = 9
+  g.strokeStyle = 'rgba(255,255,255,0.95)'
+  path(0, 2.5)
+  g.stroke()
+  g.strokeStyle = 'rgba(120,140,178,0.55)'
+  path(0, -2.5)
+  g.stroke()
+  g.lineWidth = 6.5
+  g.strokeStyle = 'rgba(178,196,224,0.95)'
+  path(0, 0)
+  g.stroke()
+  g.lineWidth = 2
+  g.strokeStyle = 'rgba(150,170,205,0.6)'
+  path(0, -0.8)
+  g.stroke()
+}
+function StrokeCanvas({ list }) {
+  const ver = useStore((s) => s.snowStrokeV)
+  const { tex, g } = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = CW
+    c.height = CH
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return { tex: t, g: c.getContext('2d') }
+  }, [])
+  const strokes = list.filter((e) => e.k === 'stroke')
+  const key = strokes.map((e) => e.id).join(',') + '#' + ver
+  const drawn = useRef(0)
+  useEffect(() => {
+    g.clearRect(0, 0, CW, CH)
+    strokes.forEach((e) => grooveStroke(g, e.p))
+    tex.needsUpdate = true
+    drawn.current = 0
+  }, [key])
+  // 그리는 중인 획은 실시간으로 덧그림
+  useFrame(() => {
+    const st = snowLive.stroke
+    if (!st || st.length < 2 || drawn.current === st.length) return
+    grooveStroke(g, st.slice(Math.max(0, drawn.current - 1)))
+    drawn.current = st.length
+    tex.needsUpdate = true
+  })
+  useEffect(() => {
+    if (!snowLive.stroke) drawn.current = 0
+  })
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(ROOF.x1 + ROOF.x2) / 2, 0.04, (ROOF.z1 + ROOF.z2) / 2]} renderOrder={1}>
+      <planeGeometry args={[ROOF.x2 - ROOF.x1, ROOF.z2 - ROOF.z1]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+    </mesh>
+  )
+}
+// 글씨 모드일 때만 눈밭 위에 투명한 '종이'를 깔아 드래그를 받음 (걷기 · 클릭 이동 · 카메라 잠금)
+function DrawSurface() {
+  const tool = useStore((s) => s.snowTool)
+  if (tool !== 'draw') return null
+  const add = (pt) => {
+    const st = snowLive.stroke
+    const x = pt.x
+    const z = pt.z
+    if (!onSnow(x, z, 0.02)) return
+    const last = st[st.length - 1]
+    if (last && Math.hypot(last[0] - x, last[1] - z) < 0.035) return
+    st.push([r2(x), r2(z)])
+    if (st.length >= 300) (finish(), (snowLive.stroke = [[r2(x), r2(z)]]), (snowLive.drawing = true)) // 너무 긴 획은 나눠서 저장
+  }
+  const finish = () => {
+    const st = snowLive.stroke
+    snowLive.drawing = false
+    live.camLock = false
+    if (!st || st.length < 2) return (snowLive.stroke = null)
+    const pts = st.slice()
+    const at = Date.now()
+    const id = newKey()
+    // 바로 내 목록에 넣어 깜빡임 없이 유지 → DB 저장
+    useStore.getState().set({ snowPlay: [...(useStore.getState().snowPlay || []), { id, k: 'stroke', x: pts[0][0], z: pts[0][1], p: pts, at }] })
+    snowLive.stroke = null
+    dbSet(`roof_snowplay/${id}`, { k: 'stroke', x: pts[0][0], z: pts[0][1], p: pts.map(([a, b]) => a + ',' + b).join(';'), by: myName(), at })
+  }
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[(ROOF.x1 + ROOF.x2) / 2, 0.09, (ROOF.z1 + ROOF.z2) / 2]}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.stopPropagation()
+        e.target.setPointerCapture?.(e.pointerId)
+        snowLive.stroke = []
+        snowLive.drawing = true
+        live.camLock = true
+        add(e.point)
+        scratch()
+      }}
+      onPointerMove={(e) => {
+        if (!snowLive.drawing) return
+        e.stopPropagation()
+        add(e.point)
+      }}
+      onPointerUp={(e) => {
+        e.stopPropagation()
+        e.target.releasePointerCapture?.(e.pointerId)
+        if (snowLive.drawing) finish()
+      }}
+      onPointerCancel={() => snowLive.drawing && finish()}
+      onClick={(e) => e.stopPropagation()}
+      onPointerOver={() => (document.body.style.cursor = 'crosshair')}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      <planeGeometry args={[ROOF.x2 - ROOF.x1, ROOF.z2 - ROOF.z1]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+    </mesh>
+  )
+}
+const scratch = () => tone(900, 0.06, 'triangle', 0.02, 600)
+
 export function SnowPlayLayer() {
   const list = useStore((s) => s.snowPlay) || []
   useEffect(() => initSnowPlay(), [])
   return (
     <group>
-      {list.map((e) => (e.k === 'duck' ? <SnowDuck key={e.id} e={e} /> : e.k === 'man' ? <MiniSnowman key={e.id} e={e} /> : <CarvedText key={e.id} e={e} />))}
+      {list.map((e) =>
+        e.k === 'duck' ? (
+          <SnowDuck key={e.id} e={e} />
+        ) : e.k === 'man' ? (
+          e.b ? <BuiltSnowman key={e.id} e={e} /> : <MiniSnowman key={e.id} e={e} />
+        ) : e.k === 'ball' ? (
+          <SnowBall key={e.id} x={e.x} z={e.z} r={e.s} />
+        ) : e.k === 'text' ? (
+          <CarvedText key={e.id} e={e} />
+        ) : null
+      )}
+      <StrokeCanvas list={list} />
+      <DrawSurface />
+      <RollingBall />
       <DuckStation />
     </group>
   )
@@ -365,9 +762,16 @@ export function Trampoline() {
 
 /* ───────── ❄️ 눈놀이 버튼 바 (옥상 눈밭 어디서나) ───────── */
 export function SnowPlayBar() {
-  const [writing, setWriting] = useState(false)
-  const [text, setText] = useState('')
+  const tool = useStore((s) => s.snowTool)
   const [busy, setBusy] = useState(false)
+  const [size, setSize] = useState(0)
+  useEffect(() => {
+    if (tool !== 'roll') return
+    const iv = setInterval(() => setSize(snowLive.ball ? snowLive.ball.r : 0), 150)
+    return () => clearInterval(iv)
+  }, [tool])
+  // 옥상을 떠나거나 활동을 시작하면 모드 해제
+  useEffect(() => () => (useStore.getState().snowTool && setSnowTool(null)), [])
   const once = (fn) => async () => {
     if (busy) return
     setBusy(true)
@@ -375,36 +779,34 @@ export function SnowPlayBar() {
     setTimeout(() => setBusy(false), 450)
   }
   return (
-    <div className="snowplay-bar">
-      {writing ? (
-        <div className="sp-write">
-          <input
-            autoFocus
-            maxLength={12}
-            value={text}
-            placeholder="눈 위에 새길 말 (12자)"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              e.stopPropagation()
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing && text.trim()) carveText(text).then(() => (setWriting(false), setText('')))
-              if (e.key === 'Escape') setWriting(false)
-            }}
-          />
-          <button className="go" disabled={!text.trim()} onClick={() => carveText(text).then(() => (setWriting(false), setText('')))}>
-            ✍️ 새기기
-          </button>
-          <button onClick={() => setWriting(false)}>취소</button>
+    <div className="snowplay-wrap">
+      <div className="snowplay-bar">
+        <span className="sp-t">❄️ 눈놀이</span>
+        <button onClick={once(makeDuck)}>🦆 눈오리 찍기</button>
+        <button className={tool === 'roll' ? 'on' : ''} onClick={() => setSnowTool(tool === 'roll' ? null : 'roll')}>
+          ⛄ 눈사람
+        </button>
+        <button className={tool === 'draw' ? 'on' : ''} onClick={() => setSnowTool(tool === 'draw' ? null : 'draw')}>
+          ✍️ 글씨
+        </button>
+        <button className="clear" onClick={once(clearSnow)}>
+          🧹 눈밭 정리
+        </button>
+      </div>
+      {tool === 'roll' && (
+        <div className="sp-hint">
+          <span>
+            ⛄ WASD로 굴려서 키우기 · 크기 <b>{Math.round(size * 200)}</b>cm
+          </span>
+          <button onClick={() => dropBall()}>⬇️ 내려놓기</button>
+          <em>큰 몸통을 내려놓고, 작은 머리를 굴려서 갖다 대면 합체!</em>
         </div>
-      ) : (
-        <>
-          <span className="sp-t">❄️ 눈놀이</span>
-          <button onClick={once(makeDuck)}>🦆 눈오리 찍기</button>
-          <button onClick={once(makeSnowman)}>⛄ 눈사람</button>
-          <button onClick={() => setWriting(true)}>✍️ 글씨</button>
-          <button className="clear" onClick={once(clearSnow)}>
-            🧹 눈밭 정리
-          </button>
-        </>
+      )}
+      {tool === 'draw' && (
+        <div className="sp-hint">
+          <span>✍️ 눈밭을 마우스로 꾹 누른 채 드래그해서 써 보세요 (카메라 고정)</span>
+          <button onClick={() => setSnowTool(null)}>✅ 다 썼어요</button>
+        </div>
       )}
     </div>
   )
