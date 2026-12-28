@@ -15,36 +15,65 @@ const ptr = {
 }
 
 /* ───────── 데이터 ───────── */
+// v49: 내가 만든 눈오리 · 눈덩이 · 눈사람 · 글씨는 '내 화면에 먼저' 올리고 DB 에도 저장
+//   (DB 응답이 늦거나 규칙 미배포로 거절돼도 내 눈밭에서 사라지지 않음)
 let started = false
+let dbItems = []
+const localItems = new Map() // id → item (DB 에서 아직 확인 안 된 것)
+const removedIds = new Set() // 합체 · 정리로 지운 것 (DB 반영 전 깜빡임 방지)
+function normalize(id, e) {
+  if (!(e && ['duck', 'man', 'text', 'ball', 'stroke'].includes(e.k) && isFinite(e.x) && isFinite(e.z))) return null
+  const it = {
+    id,
+    k: e.k,
+    x: +e.x,
+    z: +e.z,
+    r: +e.r || 0,
+    t: typeof e.t === 'string' ? e.t.slice(0, 12) : '',
+    s: clampR(+e.s), // 눈덩이 반지름
+    b: +e.b ? clampR(+e.b) : 0, // 눈사람 몸통 반지름
+    h: +e.h ? clampR(+e.h) : 0, // 눈사람 머리 반지름
+    p: e.k === 'stroke' ? (Array.isArray(e.p) ? e.p : typeof e.p === 'string' ? parseStroke(e.p) : null) : null, // ✍️ 손글씨 궤적
+    by: typeof e.by === 'string' ? e.by.slice(0, 20) : '',
+    at: +e.at || 0,
+  }
+  return it.k === 'stroke' && !(it.p && it.p.length > 1) ? null : it
+}
+function publish() {
+  const seen = new Set(dbItems.map((e) => e.id))
+  for (const id of seen) localItems.delete(id) // DB 에 올라왔으면 로컬 사본은 정리
+  const list = [...dbItems, ...localItems.values()].filter((e) => !removedIds.has(e.id)).sort((a, b) => a.at - b.at).slice(-400)
+  useStore.getState().set({ snowPlay: list })
+}
+// 새 물건: 화면에 즉시 → DB 저장 (실패해도 화면에는 남음)
+function putItem(raw) {
+  const id = newKey()
+  const it = normalize(id, raw)
+  if (!it) return null
+  localItems.set(id, it)
+  publish()
+  const data = { ...raw }
+  if (Array.isArray(data.p)) data.p = data.p.map(([a, b]) => a + ',' + b).join(';')
+  Promise.resolve(dbSet(`roof_snowplay/${id}`, data)).catch((err) => console.warn('[눈놀이] 저장 실패 — database.rules.json 의 roof_snowplay 규칙을 확인해 주세요', err))
+  return it
+}
+function dropItem(id) {
+  removedIds.add(id)
+  localItems.delete(id)
+  publish()
+  Promise.resolve(dbRemove(`roof_snowplay/${id}`)).catch(() => {})
+}
 export function initSnowPlay() {
   if (started) return
   started = true
   dbOn(
     'roof_snowplay',
     (v) => {
-      const list = Object.entries(v || {})
-        .map(([id, e]) =>
-          e && ['duck', 'man', 'text', 'ball', 'stroke'].includes(e.k) && isFinite(e.x) && isFinite(e.z)
-            ? {
-                id,
-                k: e.k,
-                x: +e.x,
-                z: +e.z,
-                r: +e.r || 0,
-                t: typeof e.t === 'string' ? e.t.slice(0, 12) : '',
-                s: clampR(+e.s), // 눈덩이 반지름
-                b: +e.b ? clampR(+e.b) : 0, // 눈사람 몸통 반지름
-                h: +e.h ? clampR(+e.h) : 0, // 눈사람 머리 반지름
-                p: e.k === 'stroke' && typeof e.p === 'string' ? parseStroke(e.p) : null, // ✍️ 손글씨 궤적
-                by: typeof e.by === 'string' ? e.by.slice(0, 20) : '',
-                at: +e.at || 0,
-              }
-            : null
-        )
-        .filter((e) => e && (e.k !== 'stroke' || (e.p && e.p.length > 1)))
-        .sort((a, b) => a.at - b.at)
-        .slice(-400)
-      useStore.getState().set({ snowPlay: list })
+      dbItems = Object.entries(v || {})
+        .map(([id, e]) => normalize(id, e))
+        .filter(Boolean)
+      for (const id of [...removedIds]) if (!dbItems.some((e) => e.id === id)) removedIds.delete(id)
+      publish()
     },
     { last: 400 }
   )
@@ -94,22 +123,33 @@ function toast(text) {
   clearTimeout(toast.t)
   toast.t = setTimeout(() => useStore.getState().set({ petMsg: null }), 2600)
 }
-async function add(k, extra = {}) {
+function add(k, extra = {}) {
   const st = useStore.getState()
   if (st.floor !== 'rooftop') return false
-  const sp = frontSpot(k === 'text' ? 1.1 : 0.65)
-  if (!sp) return toast('❄️ 여기는 눈밭이 아니에요 — 빈 눈밭에서 해 볼까요?'), false
-  const me = st.me
-  await dbSet(`roof_snowplay/${newKey()}`, { k, ...sp, ...extra, by: me ? `${me.name} ${me.title || ''}`.trim().slice(0, 20) : '', at: Date.now() })
-  return true
+  const sp = frontSpot(k === 'text' ? 1.1 : 0.6) || frontSpot(0.4) || frontSpot(0.85) // 바로 앞이 막혔으면 조금 가깝게 / 멀게
+  if (!sp) return toast('❄️ 앞이 막혀 있어요 — 빈 눈밭 쪽을 보고 다시 눌러 주세요'), false
+  // 같은 자리에 또 누르면 옆으로 한 칸씩 줄 세우기
+  const list = st.snowPlay || []
+  let { x, z } = sp
+  const p = live.player
+  const sx = Math.cos(p.rot) * 0.3
+  const sz = -Math.sin(p.rot) * 0.3
+  for (let n = 0; n < 8 && list.some((e) => (e.k === 'duck' || e.k === 'ball' || e.k === 'man') && Math.hypot(e.x - x, e.z - z) < 0.24); n++) (x = r2(x + sx)), (z = r2(z + sz))
+  return !!putItem({ k, x, z, r: sp.r, ...extra, by: myName(), at: Date.now() })
 }
-export const makeDuck = () => add('duck').then((ok) => ok && (pop(), toast('🦆 뿅! 눈오리 한 마리 완성')))
-export const carveText = (t) => add('text', { t: String(t).trim().slice(0, 12) }).then((ok) => ok && toast('✍️ 눈 위에 꾹꾹 새겼어요'))
+export const makeDuck = () => {
+  const ok = add('duck')
+  if (ok) pop(), toast('🦆 뿅! 눈오리 한 마리 완성')
+  return Promise.resolve(ok)
+}
+export const carveText = (t) => (add('text', { t: String(t).trim().slice(0, 12) }) && toast('✍️ 눈 위에 꾹꾹 새겼어요'), Promise.resolve())
 export function clearSnow() {
   snowLive.stroke = null
   snowLive.drawing = false
   live.camLock = false
   if (useStore.getState().snowTool === 'roll') snowLive.ball = { ...snowLive.ball, r: 0.09 } // 굴리던 눈덩이도 처음 크기로
+  localItems.clear()
+  dbItems = []
   useStore.getState().set({ snowPlay: [], snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
   dbRemove('roof_snowplay')
   toast('🧹 눈밭을 깨끗하게 정리했어요')
@@ -123,9 +163,12 @@ export async function dropBall() {
   if (useStore.getState().snowTool === 'roll') useStore.getState().set({ snowTool: null })
   if (!b) return
   if (tryMerge(b)) return
-  if (!onSnow(b.x, b.z, 0)) return
-  await dbSet(`roof_snowplay/${newKey()}`, { k: 'ball', x: r2(b.x), z: r2(b.z), s: r2(b.r), by: myName(), at: Date.now() })
+  // 굴린 크기 · 위치 그대로 눈밭에 고정 (바닥 밖이면 난간 안쪽으로만 살짝 당김)
+  const x = Math.min(ROOF.x2 - b.r - 0.05, Math.max(ROOF.x1 + b.r + 0.05, b.x))
+  const z = Math.min(ROOF.z2 - b.r - 0.05, Math.max(ROOF.z1 + b.r + 0.05, b.z))
+  putItem({ k: 'ball', x: r2(x), z: r2(z), s: r2(b.r), by: myName(), at: Date.now() })
   tone(260, 0.12, 'triangle', 0.05, 160)
+  toast('⬇️ 몸통 눈덩이를 내려놨어요 — [⛄ 눈사람]으로 머리를 굴려 와서 갖다 대 보세요!')
 }
 const r2 = (v) => Math.round(v * 100) / 100
 // 굴리는 눈덩이가 내려놓은 눈덩이에 닿으면 → 큰 쪽이 몸통 · 작은 쪽이 머리
@@ -136,9 +179,9 @@ function tryMerge(b) {
   const body = Math.max(other.s, b.r)
   const head = Math.max(0.07, Math.min(other.s, b.r))
   const at = Date.now()
-  dbRemove(`roof_snowplay/${other.id}`)
+  dropItem(other.id)
   const p = live.player
-  dbSet(`roof_snowplay/${newKey()}`, { k: 'man', x: other.x, z: other.z, r: r2(Math.atan2(p.x - other.x, p.z - other.z)), b: r2(body), h: r2(Math.min(head, body * 0.72)), by: myName(), at })
+  putItem({ k: 'man', x: other.x, z: other.z, r: r2(Math.atan2(p.x - other.x, p.z - other.z)), b: r2(body), h: r2(Math.min(head, body * 0.72)), by: myName(), at })
   snowLive.ball = null
   useStore.getState().set({ snowTool: null })
   pop()
@@ -169,8 +212,9 @@ function stepBall(dt) {
   }
   b.x = nx
   b.z = nz
+  if (moved > 0 && moved < 1) b.dist = (b.dist || 0) + moved
   if (moved > 0 && moved < 1 && onSnow(b.x, b.z, 0)) b.r = Math.min(0.42, b.r + moved * 0.05 * (0.5 / (b.r + 0.2)))
-  if (b.r >= 0.12 && tryMerge(b)) return
+  if (b.r >= 0.1 && (b.dist || 0) > 0.5 && tryMerge(b)) return // 조금이라도 굴린 뒤 갖다 대면 합체
 }
 
 /* ───────── 효과음 ───────── */
@@ -208,7 +252,7 @@ function SnowDuck({ e }) {
     ref.current.scale.setScalar(Math.max(0.01, s))
   })
   return (
-    <group position={[e.x, 0.05, e.z]} rotation={[0, e.r, 0]} scale={e.s || 1.35}>
+    <group position={[e.x, 0.05, e.z]} rotation={[0, e.r, 0]} scale={e.sc || 1.45}>
     <group ref={ref}>
       <mesh position={[0, 0.08, 0]} scale={[1, 0.75, 1.25]} material={SNOW} castShadow>
         <sphereGeometry args={[0.11, 14, 10]} />
@@ -217,8 +261,10 @@ function SnowDuck({ e }) {
         <sphereGeometry args={[0.065, 12, 10]} />
       </mesh>
       {/* 납작 부리 · 꼬리 */}
-      <mesh position={[0, 0.17, 0.17]} scale={[1, 0.4, 1]} material={SNOW2}>
-        <sphereGeometry args={[0.035, 8, 6]} />
+      {/* 🥕 당근 부리 */}
+      <mesh position={[0, 0.17, 0.185]} rotation={[Math.PI / 2, 0, 0]} scale={[1.25, 1, 0.6]}>
+        <coneGeometry args={[0.024, 0.07, 10]} />
+        <meshStandardMaterial color="#ff8a1e" roughness={0.6} />
       </mesh>
       <mesh position={[0, 0.13, -0.15]} rotation={[-0.6, 0, 0]} material={SNOW2}>
         <coneGeometry args={[0.035, 0.08, 6]} />
@@ -251,7 +297,7 @@ function MiniSnowman({ e }) {
     if (head.current) (head.current.visible = k3 > 0), (head.current.position.y = 0.47 + (1 - k3) * 0.4)
   })
   return (
-    <group position={[e.x, 0.05, e.z]} rotation={[0, e.r, 0]} scale={e.s || 1.5}>
+    <group position={[e.x, 0.05, e.z]} rotation={[0, e.r, 0]} scale={e.sc || 1.5}>
       <mesh ref={base} position={[0, 0.13, 0]} material={SNOW} castShadow>
         <sphereGeometry args={[0.15, 14, 12]} />
       </mesh>
@@ -554,11 +600,9 @@ function DrawSurface() {
     if (!st || st.length < 2) return (snowLive.stroke = null)
     const pts = st.slice()
     const at = Date.now()
-    const id = newKey()
     // 바로 내 목록에 넣어 깜빡임 없이 유지 → DB 저장
-    useStore.getState().set({ snowPlay: [...(useStore.getState().snowPlay || []), { id, k: 'stroke', x: pts[0][0], z: pts[0][1], p: pts, at }] })
     snowLive.stroke = null
-    dbSet(`roof_snowplay/${id}`, { k: 'stroke', x: pts[0][0], z: pts[0][1], p: pts.map(([a, b]) => a + ',' + b).join(';'), by: myName(), at })
+    putItem({ k: 'stroke', x: pts[0][0], z: pts[0][1], p: pts, by: myName(), at })
   }
   return (
     <mesh
@@ -668,12 +712,12 @@ function DuckStation() {
           </mesh>
         ))}
         {[-0.22, 0, 0.22].map((x, i) => (
-          <SnowDuck key={x} e={{ x, z: 0, r: 0.3 * (i - 1), at: 0, s: 1 }} />
+          <SnowDuck key={x} e={{ x, z: 0, r: 0.3 * (i - 1), at: 0, sc: 1 }} />
         ))}
         <group position={[0, 0.38, 0]}>
-          <SnowDuck e={{ x: -0.2, z: 0, r: 0, at: 0, s: 1 }} />
+          <SnowDuck e={{ x: -0.2, z: 0, r: 0, at: 0, sc: 1 }} />
           <group scale={0.65}>
-            <MiniSnowman e={{ x: 0.25, z: 0, r: 0, at: 0, s: 1 }} />
+            <MiniSnowman e={{ x: 0.25, z: 0, r: 0, at: 0, sc: 1 }} />
           </group>
         </group>
       </group>
