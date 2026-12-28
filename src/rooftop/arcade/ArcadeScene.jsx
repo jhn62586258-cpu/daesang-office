@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../../store'
-import { ROOF_SPOTS, POND, BOOTH } from '../layout'
+import { ROOF_SPOTS, POND, BOOTH, KIOSKS, TROPHY } from '../layout'
 import { NEW_GAMES, LED } from './games'
 import { useFameSections } from './ArcadeUI'
 import { MEDALS } from './arcade'
@@ -38,16 +38,247 @@ const sinceFx = (k) => {
 export function ArcadeScene({ approach, ptr }) {
   return (
     <group>
-      <FameBoard onClick={approach('fame')} ptr={ptr} />
-      {/* 🕹️ v44 오락실 부스: 우드 데크 · 스툴 · 게임기 10대 (5 + 5 등 맞대기) */}
-      <BoothDeck />
-      <Stools />
-      {NEW_GAMES.map((g) => (
-        <RetroCabinet key={g.id} id={g.id} onClick={approach(g.id)} ptr={ptr} body={g.body} accent={g.accent} title={`${g.e} ${g.t}`} screen={newGameScreen(g)} />
+      {/* 🕹️ v47 파스텔 레트로 게임기 딱 1대 (10종) + 🏆 실시간 LED 명예의 전당 */}
+      {KIOSKS.map((k) => (
+        <CuteCabinet key={k.id} k={k} onClick={approach(k.id)} ptr={ptr} />
       ))}
-      <RetroCabinet id="volley" onClick={approach('volley')} ptr={ptr} body="#1971c2" accent="#ffd43b" title="🏸 배드민턴" screen={drawVolleyScreen} />
-      <RetroCabinet id="derby" onClick={approach('derby')} ptr={ptr} body="#2b8a3e" accent="#ffffff" title="⚾ 9회말 야구" screen={drawDerbyScreen} />
-      <RetroCabinet id="space" onClick={approach('space')} ptr={ptr} body="#212529" accent="#ff6b6b" title="🚀 편대전" screen={drawSpaceScreen} />
+      <FameBoard onClick={approach('fame')} ptr={ptr} />
+    </group>
+  )
+}
+const POP_ITEMS = [{ e: '🚀', t: '편대전' }, { e: '⚾', t: '야구' }, { e: '🏸', t: '배드민턴' }]
+const NEW_ITEMS = NEW_GAMES.map((g) => ({ e: g.e, t: g.led || g.t }))
+const KIOSK_INFO = {
+  kiosk1: { title: '인기 게임', icon: '🕹️', items: POP_ITEMS },
+  kiosk2: { title: '신작 게임', icon: '✨', items: NEW_ITEMS },
+  kiosk3: { title: '옥상 오락실', icon: '🕹️', items: [...POP_ITEMS, ...NEW_ITEMS] },
+}
+function CuteCabinet({ k, onClick, ptr }) {
+  const info = KIOSK_INFO[k.id]
+  const screen = useMemo(
+    () =>
+      canvasTex(320, 256, (g, w, h) => {
+        const bg = g.createLinearGradient(0, 0, 0, h)
+        bg.addColorStop(0, '#1b2350')
+        bg.addColorStop(1, '#3b2d6e')
+        g.fillStyle = bg
+        g.fillRect(0, 0, w, h)
+        for (let i = 0; i < 30; i++) {
+          g.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`
+          g.fillRect(Math.random() * w, Math.random() * h, 2, 2)
+        }
+        const n = info.items.length
+        const cols = n > 6 ? 5 : n > 3 ? 4 : 3
+        const rows = Math.ceil(n / cols)
+        const cw = (w - 16) / cols
+        const ch = (h - 50) / rows
+        g.textAlign = 'center'
+        info.items.forEach((it, i) => {
+          const cx = 8 + (i % cols) * cw + cw / 2
+          const cy = 10 + Math.floor(i / cols) * ch + ch / 2
+          g.fillStyle = 'rgba(255,255,255,.12)'
+          g.beginPath()
+          g.arc(cx, cy, Math.min(cw, ch) * 0.42, 0, Math.PI * 2)
+          g.fill()
+          g.font = `${Math.min(cw, ch) * 0.5}px sans-serif`
+          g.fillText(it.e, cx, cy + Math.min(cw, ch) * 0.18)
+        })
+        g.fillStyle = k.color
+        g.font = `900 24px ${FONT}`
+        g.fillText('▶ PRESS START', w / 2, h - 14)
+      }),
+    []
+  )
+  const marquee = useMemo(
+    () =>
+      canvasTex(256, 80, (g, w, h) => {
+        g.fillStyle = '#ffffff'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = k.accent
+        g.font = `900 34px ${FONT}`
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.fillText(`${info.icon} ${info.title}`, w / 2, h / 2 + 2)
+      }),
+    []
+  )
+  const top = useRef()
+  const glow = useRef()
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + k.x
+    if (top.current) top.current.rotation.y = t * 0.8
+    if (glow.current) glow.current.intensity = 0.3 + Math.sin(t * 2.4) * 0.1
+  })
+  const body = k.color
+  const trim = '#ffffff'
+  return (
+    <group position={[k.x, 0.05, k.z]} onClick={onClick} {...ptr}>
+      {/* 동글동글 발 */}
+      {[[-0.24, -0.18], [0.24, -0.18], [-0.24, 0.18], [0.24, 0.18]].map(([x, z], i) => (
+        <mesh key={i} position={[x, 0.04, z]}>
+          <sphereGeometry args={[0.055, 10, 8]} />
+          <meshStandardMaterial color={trim} roughness={0.4} />
+        </mesh>
+      ))}
+      {/* 아랫몸 (파스텔) + 흰 테두리 */}
+      <mesh position={[0, 0.45, 0]} castShadow>
+        <boxGeometry args={[0.62, 0.72, 0.5]} />
+        <meshStandardMaterial color={body} roughness={0.45} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.315, 0.62, 0]} castShadow>
+          <boxGeometry args={[0.03, 1.12, 0.54]} />
+          <meshStandardMaterial color={trim} roughness={0.4} />
+        </mesh>
+      ))}
+      {/* 앞면 코인 투입구 · 하트 */}
+      <mesh position={[0, 0.33, 0.252]}>
+        <boxGeometry args={[0.16, 0.12, 0.01]} />
+        <meshStandardMaterial color={trim} />
+      </mesh>
+      <mesh position={[0, 0.33, 0.259]}>
+        <boxGeometry args={[0.02, 0.07, 0.006]} />
+        <meshStandardMaterial color={k.accent} emissive={k.accent} emissiveIntensity={0.6} />
+      </mesh>
+      {/* 조작판: 큰 조이스틱 공 + 알록달록 버튼 */}
+      <mesh position={[0, 0.86, 0.12]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.6, 0.06, 0.32]} />
+        <meshStandardMaterial color={trim} roughness={0.4} />
+      </mesh>
+      <mesh position={[-0.15, 0.94, 0.15]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.1]} />
+        <meshStandardMaterial color="#adb5bd" />
+      </mesh>
+      <mesh position={[-0.15, 1.0, 0.15]}>
+        <sphereGeometry args={[0.045, 14, 10]} />
+        <meshStandardMaterial color={k.accent} roughness={0.3} />
+      </mesh>
+      {['#ff8787', '#ffd43b', '#74c0fc'].map((c, i) => (
+        <mesh key={c} position={[0.04 + i * 0.09, 0.915, 0.15 + (i % 2) * 0.03]} rotation={[0.3, 0, 0]}>
+          <cylinderGeometry args={[0.032, 0.032, 0.03, 14]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.35} />
+        </mesh>
+      ))}
+      {/* 화면부 (살짝 뒤로 기울임) */}
+      <group position={[0, 1.13, -0.02]} rotation={[-0.12, 0, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.6, 0.48, 0.42]} />
+          <meshStandardMaterial color={body} roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 0, 0.212]}>
+          <boxGeometry args={[0.5, 0.38, 0.01]} />
+          <meshStandardMaterial color={trim} />
+        </mesh>
+        <mesh position={[0, 0, 0.219]}>
+          <planeGeometry args={[0.44, 0.33]} />
+          <meshBasicMaterial map={screen} toneMapped={false} />
+        </mesh>
+      </group>
+      {/* 동그란 머리 간판 */}
+      <mesh position={[0, 1.48, -0.04]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.13, 0.13, 0.62, 20, 1, false, 0, Math.PI]} />
+        <meshStandardMaterial color={trim} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.42, -0.04]} castShadow>
+        <boxGeometry args={[0.62, 0.12, 0.26]} />
+        <meshStandardMaterial color={trim} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 1.44, 0.092]}>
+        <planeGeometry args={[0.56, 0.17]} />
+        <meshBasicMaterial map={marquee} toneMapped={false} />
+      </mesh>
+      {/* 꼭대기에서 빙글 도는 별 */}
+      <group ref={top} position={[0, 1.7, -0.04]}>
+        <mesh>
+          <octahedronGeometry args={[0.07, 0]} />
+          <meshStandardMaterial color="#ffe066" emissive="#ffd43b" emissiveIntensity={0.9} />
+        </mesh>
+      </group>
+      <pointLight ref={glow} position={[0, 1.1, 0.6]} distance={1.8} intensity={0.3} color={k.accent} />
+      <Hit args={[0.75, 1.8, 0.7]} y={0.9} />
+    </group>
+  )
+}
+// 🏆 트로피 진열대: 화이트 · 원목 2단 선반 + 금 트로피 · 은 · 동 메달 + 명패
+function TrophyShelf({ onClick, ptr }) {
+  const cup = useRef()
+  const plate = useMemo(
+    () =>
+      canvasTex(256, 64, (g, w, h) => {
+        g.fillStyle = '#fff4d6'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#8a5a00'
+        g.font = `900 28px ${FONT}`
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.fillText('🏆 명예의 전당', w / 2, h / 2 + 2)
+      }),
+    []
+  )
+  useFrame(({ clock }) => {
+    if (cup.current) cup.current.rotation.y = clock.elapsedTime * 0.6
+  })
+  const gold = { color: '#f2c14e', metalness: 0.85, roughness: 0.22, emissive: '#7a5200', emissiveIntensity: 0.25 }
+  const oak = '#d6a46b'
+  return (
+    <group position={[TROPHY.x, 0.05, TROPHY.z]} onClick={onClick} {...ptr}>
+      {/* 2단 선반 */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.33, 0.42, 0]} castShadow>
+          <boxGeometry args={[0.04, 0.84, 0.36]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.4} />
+        </mesh>
+      ))}
+      {[0.06, 0.45, 0.84].map((y) => (
+        <mesh key={y} position={[0, y, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.7, 0.05, 0.38]} />
+          <meshStandardMaterial color={oak} roughness={0.7} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.25, 0.192]}>
+        <planeGeometry args={[0.5, 0.12]} />
+        <meshBasicMaterial map={plate} toneMapped={false} />
+      </mesh>
+      {/* 아래칸: 은 · 동 트로피 */}
+      {[[-0.16, '#ced4da'], [0.16, '#d9895b']].map(([x, c]) => (
+        <group key={x} position={[x, 0.5, 0]}>
+          <mesh position={[0, 0.03, 0]}>
+            <cylinderGeometry args={[0.05, 0.06, 0.05, 12]} />
+            <meshStandardMaterial color={c} metalness={0.8} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.13, 0]}>
+            <cylinderGeometry args={[0.08, 0.03, 0.14, 14, 1, true]} />
+            <meshStandardMaterial color={c} metalness={0.8} roughness={0.25} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ))}
+      {/* 맨 위: 빙글 도는 금 트로피 */}
+      <group ref={cup} position={[0, 0.87, 0]}>
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.09, 0.11, 0.07, 16]} />
+          <meshStandardMaterial {...gold} />
+        </mesh>
+        <mesh position={[0, 0.14, 0]}>
+          <cylinderGeometry args={[0.02, 0.035, 0.14, 10]} />
+          <meshStandardMaterial {...gold} />
+        </mesh>
+        <mesh position={[0, 0.3, 0]}>
+          <cylinderGeometry args={[0.13, 0.05, 0.2, 20, 1, true]} />
+          <meshStandardMaterial {...gold} side={THREE.DoubleSide} />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * 0.14, 0.32, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <torusGeometry args={[0.05, 0.011, 8, 16, Math.PI]} />
+            <meshStandardMaterial {...gold} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.45, 0]}>
+          <octahedronGeometry args={[0.035, 0]} />
+          <meshStandardMaterial color="#fff3bf" emissive="#ffd43b" emissiveIntensity={1.2} />
+        </mesh>
+      </group>
+      <pointLight position={[0, 1.3, 0.4]} distance={1.4} intensity={0.3} color="#ffd43b" />
+      <Hit args={[0.8, 1.4, 0.5]} y={0.65} />
     </group>
   )
 }
@@ -289,11 +520,11 @@ function FameBoard({ onClick, ptr }) {
     return out
   }, [])
   return (
-    <group position={[s.x, 0, s.z]} onClick={onClick} {...ptr}>
+    <group position={[s.x, 0, s.z]} scale={0.74} onClick={onClick} {...ptr}>
       {[-1.3, 1.3].map((x) => (
         <mesh key={x} position={[x, 1.25, -0.05]} castShadow>
           <boxGeometry args={[0.1, 2.5, 0.1]} />
-          <meshStandardMaterial color="#343a40" metalness={0.5} roughness={0.4} />
+          <meshStandardMaterial color="#f1f3f5" metalness={0.2} roughness={0.4} />
         </mesh>
       ))}
       <mesh position={[0, 1.85, -0.08]} castShadow>

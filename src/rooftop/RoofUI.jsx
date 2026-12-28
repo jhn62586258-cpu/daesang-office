@@ -1,3 +1,4 @@
+import { SnowPlayBar, makeDuck, makeSnowman, clearSnow } from './SnowPlay'
 // 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 🕹️ 아케이드)
 // ※ 기본 UI·가이드 맵에는 옥상 안내를 넣지 않습니다. 1층 엘리베이터 문을 직접 눌러야만 열려요.
 import { useEffect, useRef, useState } from 'react'
@@ -26,13 +27,13 @@ function onArrive(id) {
   // ❄️ v28 겨울 체험
   if (id === 'camp') return act('camp') // 🔥 v32 캠프파이어 & 마시멜로
   if (id === 'stars') return act('stargaze') // 🌠 v32 별똥별 소원 빌기
-  if (id === 'snack') return
+  if (id === 'snack' || id === 'snowplay' || id === 'tramp') return
   if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
   if (id === 'drafting') return set('eye')
   if (id === 'hammock') return act('hammock')
   if (id === 'pyeong') return act('pyeong')
   if (id === 'footbath') return (sfx.splash(), act('footbath'))
-  if (id.startsWith('onsen')) return (sfx.splash(), act('onsen')) // ♨️ v42 온천존
+  if (id.startsWith('onsen')) return (sfx.splash(), useStore.getState().set({ sheep: true }), act('onsen')) // ♨️ v47 대욕탕 입장 = 양머리 자동 착용
   if (id === 'swing') return act('swing')
   if (id === 'balloon') return act('balloon')
 }
@@ -40,7 +41,17 @@ const ACTIONS = {
   elevator: { t: '🛗 엘리베이터', b: '🔽 1층 버튼 누르기' },
   garden: { t: '🌱 우리 회사 반려 식물', b: '🌱 돌보러 가기' },
   hammock: { t: '🪢 해먹', b: '🪢 해먹에 눕기' },
-  onsenRock: { t: '🪨 바위 노천탕', b: '♨️ 온천욕 하기' },
+  onsenRock: { t: '🌲 편백나무 대욕탕', sub: '노란 오리들이 둥둥 · 들어가면 수건 양머리 착용!', b: '♨️ 온천욕 하기', extra: [{ b: '🐑 양머리 쓰기 / 벗기', run: () => toggleSheep() }] },
+  snowplay: {
+    t: '🦆 눈오리 메이커 & 눈놀이',
+    sub: '눈밭 어디서나 위쪽 ❄️ 눈놀이 버튼으로도 할 수 있어요',
+    buttons: [
+      { b: '🦆 눈오리 찍기', run: () => makeDuck() },
+      { b: '⛄ 눈사람 만들기', run: () => makeSnowman() },
+      { b: '🧹 눈밭 정리', run: () => clearSnow() },
+    ],
+  },
+  tramp: { t: '🤸 방방이 (트램펄린)', sub: '올라서면 자동으로 통통! 위에서 점프(Space)를 누르면 슈퍼 점프', buttons: [] },
   onsenHinoki: { t: '🌲 히노끼탕', b: '♨️ 온천욕 하기' },
   onsenYuzu: { t: '🍋 유자탕', b: '♨️ 온천욕 하기' },
   camp: { t: '🔥 캠프파이어 & 마시멜로', b: '🍡 통나무 의자에 앉아 마시멜로 굽기', extra: [{ b: '🍫 핫초코 들기', run: () => holdSnack('cocoa') }] },
@@ -59,6 +70,10 @@ const ACTIONS = {
       { b: '🍠 군고구마 들기', run: () => holdSnack('goguma') },
     ],
   },
+}
+export function toggleSheep() {
+  const st = useStore.getState()
+  st.set({ sheep: !st.sheep })
 }
 function holdSnack(kind) {
   useStore.getState().set({ holding: kind, holdUntil: Date.now() + 180000 })
@@ -109,6 +124,7 @@ export function RooftopUI() {
       {floor === 'rooftop' && !zen && !roofMode && <RoofActions />}
       {floor === 'rooftop' && !zen && !roofMode && roofAct !== 'stargaze' && <SnowballHUD />}
       {floor === 'rooftop' && !zen && !roofMode && !modal && <PetHUD />}
+      {floor === 'rooftop' && !zen && !roofMode && !modal && !roofAct && <SnowPlayBar />}
       {floor === 'rooftop' && roofAct === 'stargaze' && <StarSky />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (
@@ -174,6 +190,7 @@ function RoofActions() {
       <div className="roof-hud">
         <div className="rh-title">{ACT_TITLE[roofAct] || '🛋️ 휴식 중'}</div>
         {(roofAct === 'footbath' || roofAct === 'onsen') && <FootbathTimer />}
+        {roofAct === 'onsen' && <SheepBtn />}
         {roofAct === 'camp' && <MallowGauge />}
         {roofAct === 'icefish' && <IceFishHUD />}
         <div className="rh-btns">
@@ -221,12 +238,20 @@ const ACT_TITLE = {
   swing: '🪁 하늘 그네 타는 중 ~',
   beanbag: '🛋️ 빈백에서 휴식 중',
   footbath: '♨️ 히노끼 노천탕에 발 담그고 노곤노곤…',
-  onsen: '♨️ 뜨끈한 온천에 몸 담그고 노곤노곤…',
+  onsen: '♨️ 편백나무 대욕탕에서 노곤노곤…',
   camp: '🔥 타닥타닥 모닥불 앞에서 마시멜로 굽는 중',
   icefish: '🎣 얼음 구멍에 낚싯줄 드리우는 중…',
   fire: '🔥 벽난로 앞에서 불멍 중… 따뜻해요',
 }
 // ♨️ 족욕: 몸이 점점 따뜻해지는 게이지
+function SheepBtn() {
+  const sheep = useStore((s) => s.sheep)
+  return (
+    <button className={'sheep-btn' + (sheep ? ' on' : '')} onClick={toggleSheep}>
+      🐑 {sheep ? '양머리 벗기' : '양머리 쓰기'}
+    </button>
+  )
+}
 function FootbathTimer() {
   const [t, setT] = useState(0)
   useEffect(() => {

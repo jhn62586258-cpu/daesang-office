@@ -178,6 +178,7 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
           {hat === 'rudolph' && <RudolphBand />}
           {hat === 'beanie' && <Beanie />}
           {hat === 'party' && <PartyHat />}
+          {hat === 'sheep' && <SheepTowel />}
           {hair === 'long' && (
             <>
               <mesh position={[0, -0.18, -0.12]} scale={[1, 1.4, 0.7]} castShadow>
@@ -348,6 +349,47 @@ function Beanie() {
         <sphereGeometry args={[0.08, 12, 12]} />
         <meshStandardMaterial color="#edf2ff" roughness={1} />
       </mesh>
+    </group>
+  )
+}
+
+// 🐑 v47 찜질방 양머리 (온천에서 수건으로 돌돌 말아 쓰기)
+function SheepTowel() {
+  const towel = '#fff0f6'
+  const line = '#f783ac'
+  return (
+    <group position={[0, 0.1, -0.01]} rotation={[-0.1, 0, 0]}>
+      {/* 이마를 감싼 수건 띠 */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.33, 0.07, 10, 30]} />
+        <meshStandardMaterial color={towel} roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.31, 0.012, 6, 30]} />
+        <meshStandardMaterial color={line} roughness={1} />
+      </mesh>
+      {/* 정수리 덮개 */}
+      <mesh position={[0, 0.02, 0]}>
+        <sphereGeometry args={[0.32, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
+        <meshStandardMaterial color={towel} roughness={1} />
+      </mesh>
+      {/* 양쪽에 돌돌 말린 양 귀 */}
+      {[-1, 1].map((k) => (
+        <group key={k} position={[k * 0.3, 0.12, 0.02]} rotation={[0, k * 1.35, 0]}>
+          <mesh castShadow>
+            <torusGeometry args={[0.075, 0.045, 10, 18]} />
+            <meshStandardMaterial color={towel} roughness={1} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.04, 10, 8]} />
+            <meshStandardMaterial color={towel} roughness={1} />
+          </mesh>
+          <mesh rotation={[0, 0, 0]}>
+            <torusGeometry args={[0.04, 0.008, 6, 14]} />
+            <meshStandardMaterial color={line} roughness={1} />
+          </mesh>
+        </group>
+      ))}
     </group>
   )
 }

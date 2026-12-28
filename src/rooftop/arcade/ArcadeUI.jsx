@@ -18,26 +18,27 @@ import SpaceGame from './SpaceGame'
 /* ───────── 오브젝트에 도착 → 팝업 ───────── */
 export function arcadeArrive(id) {
   if (GAME_BY_ID[id]) return useStore.getState().set({ modal: 'game:' + id }), true // 🎮 v43 새 게임기
-  const MAP = { fame: 'arcadeFame', volley: 'arcadeVolley', derby: 'arcadeDerby', space: 'arcadeSpace' }
+  const MAP = { fame: 'arcadeFame', kiosk1: 'kiosk1', kiosk2: 'kiosk2', kiosk3: 'kiosk3', volley: 'arcadeVolley', derby: 'arcadeDerby', space: 'arcadeSpace' }
   if (!MAP[id]) return false
   useStore.getState().set({ modal: MAP[id] })
   return true
 }
 export const ARCADE_ACTIONS = {
-  fame: { t: '🏆 옥상 명예의 전당', b: '🏆 랭킹 크게 보기' },
-  ...Object.fromEntries(NEW_GAMES.map((g) => [g.id, { t: `${g.e} ${g.t} 게임기`, b: `${g.e} 게임 시작`, sub: g.sub }])),
-  volley: { t: '🏸 부서대항 배드민턴 게임기', b: '🏸 배드민턴 한 판' },
-  derby: { t: '⚾ 9회말 야구 게임기', b: '⚾ 마운드 · 타석에 서기' },
-  space: { t: '🚀 스페이스 편대전 게임기', b: '🚀 출격하기' },
+  fame: { t: '🏆 옥상 명예의 전당 (실시간 LED)', b: '🏆 전체 랭킹 보기' },
+  kiosk1: { t: '🕹️ 인기 게임기', b: '🕹️ 게임 고르기', sub: '스페이스 편대전 · 9회말 야구 · 부서대항 배드민턴' },
+  kiosk2: { t: '✨ 신작 게임기', b: '✨ 게임 고르기', sub: '와르르 수정 · 납품 비행 · 칼퇴 난투 · 도면꽃 외 3종' },
+  kiosk3: { t: '🕹️ 파스텔 오락기', b: '🕹️ 게임 고르기 (10종)', sub: '인기 3종 + 신작 7종 · 오늘의 랜덤 게임' },
 }
 // 명예의 전당에서 [도전] → 해당 게임기로 걸어가기
-const goTo = (id) => {
+const KIOSK_OF = { volley: 'kiosk3', derby: 'kiosk3', space: 'kiosk3', badminton: 'kiosk3', baseball: 'kiosk3', kiosk1: 'kiosk3', kiosk2: 'kiosk3' } // v47: 게임기 1대
+const goTo = (id0) => {
+  const id = KIOSK_OF[id0] || id0 // v45: 게임기 → 키오스크
   useStore.getState().set({ modal: null })
   setTimeout(() => window.dispatchEvent(new CustomEvent('roof-approach', { detail: { id } })), 50)
 }
 
 /* ───────── 팝업 묶음 ───────── */
-const MODAL_SPOT = { arcadeRhythm: 'rhythm', arcadePunch: 'punch', arcadeMole: 'mole', arcadeFish: 'fish', arcadeVolley: 'volley', arcadeDerby: 'derby', arcadeSpace: 'space' }
+const MODAL_SPOT = { kiosk1: 'kiosk1', kiosk2: 'kiosk2', kiosk3: 'kiosk3', arcadeFame: 'fame' }
 export function ArcadeModals({ modal, onClose }) {
   useEffect(() => initArcade(), [])
   // 게임기 앞 '서는 자리'까지 마저 걸어가기 (멀리서 바로 열었거나 길찾기가 조금 앞에서 멈춘 경우)
@@ -49,6 +50,7 @@ export function ArcadeModals({ modal, onClose }) {
     if (d > 0.35 && d < 6) window.dispatchEvent(new CustomEvent('floor-click', { detail: { x: sp.stand.x, z: sp.stand.z } }))
   }, [modal])
   if (modal === 'arcadeFame') return <FameModal onClose={onClose} />
+  if (modal === 'kiosk1' || modal === 'kiosk2' || modal === 'kiosk3') return <KioskMenu which={modal} onClose={onClose} />
   if (typeof modal === 'string' && modal.startsWith('game:') && GAME_BY_ID[modal.slice(5)]) return <GameFrame game={GAME_BY_ID[modal.slice(5)]} onClose={onClose} />
   if (modal === 'arcadePunch')
     return (
@@ -219,5 +221,41 @@ export function Burst() {
         <i key={i} style={{ '--a': b.a + 'deg', '--d': b.d + 'px' }} />
       ))}
     </div>
+  )
+}
+
+/* ───────── 🕹️ v45 아케이드 키오스크 메뉴 (게임 고르기) ───────── */
+const POPULAR = [
+  { e: '🚀', t: '스페이스 편대전', sub: '고전 편대 슈팅! 급강하하는 외계 편대를 모두 격추하라', modal: 'arcadeSpace', c: '#ff6b6b' },
+  { e: '⚾', t: '9회말 야구', sub: '9회말 2아웃 · 마무리 투수 또는 끝내기 타자로 승부', modal: 'arcadeDerby', c: '#51cf66' },
+  { e: '🏸', t: '부서대항 배드민턴', sub: '관리부 vs 설계부! 셔틀콕 스매시로 11점 먼저 내면 승리', modal: 'arcadeVolley', c: '#4dabf7' },
+]
+function KioskMenu({ which, onClose }) {
+  const NEWS = NEW_GAMES.map((g) => ({ e: g.e, t: g.t, sub: g.sub, modal: 'game:' + g.id, c: g.body }))
+  const list = which === 'kiosk1' ? POPULAR : which === 'kiosk2' ? NEWS : [...POPULAR, ...NEWS]
+  const pick = (m) => useStore.getState().set({ modal: m })
+  const random = () => pick(list[Math.floor(Math.random() * list.length)].modal)
+  return (
+    <Sheet onClose={onClose} wide className="kiosk-sheet">
+      <h2>{which === 'kiosk1' ? '🕹️ 인기 게임' : which === 'kiosk2' ? '✨ 신작 게임' : '🕹️ 옥상 오락실 · 게임 10종'}</h2>
+      <p className="ks-sub">
+        {which === 'kiosk1' ? '오래 사랑받은 옥상 인기 게임 3종' : which === 'kiosk2' ? '새로 들어온 게임 7종 — 골라서 바로 시작!' : '인기 3종 + 신작 7종 — 고민되면 랜덤!'}
+        {which === 'kiosk3' && (
+          <button className="ks-random" onClick={random}>
+            🎲 오늘의 랜덤 게임
+          </button>
+        )}
+      </p>
+      <div className={'ks-grid' + (list.length > 3 ? ' many' : '')}>
+        {list.map((g) => (
+          <button key={g.modal} className="ks-card" style={{ '--c': g.c }} onClick={() => pick(g.modal)}>
+            <span className="ks-e">{g.e}</span>
+            <b>{g.t}</b>
+            <small>{g.sub}</small>
+            <i>▶ 시작</i>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   )
 }

@@ -16,7 +16,9 @@ import { SnackStall } from './Winter'
 import { Campfire, Pets, StarZone, PetCorner } from './Healing'
 import { Onsens } from './Onsen'
 import { FlyTrail } from './Flight'
-import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH } from './layout'
+import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, MINI_TREE, STONE_PATHS } from './layout'
+import { Trampoline, SnowPlayLayer } from './SnowPlay'
+import { SnowFirs, GardenLamps } from './Garden2'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { ArcadeScene } from './arcade/ArcadeScene'
 import { SkyTrack, KartStation, KartDriver } from './Kart'
@@ -487,7 +489,14 @@ function Ground() {
     const snow = snowFieldTex()
     snow.wrapS = snow.wrapT = THREE.RepeatWrapping
     snow.repeat.set(W / 4, D / 4)
-    return { oak, spa, bbq, grass, snow }
+    // 🪵 v45 따뜻한 우드 데크 (왼쪽 가로로 긴 데크 · 오른쪽 넓은 테라스)
+    const deckL = plankTex(27, 46, 60)
+    deckL.wrapS = deckL.wrapT = THREE.RepeatWrapping
+    deckL.repeat.set(4.4, 0.85)
+    const deckR = plankTex(27, 46, 60)
+    deckR.wrapS = deckR.wrapT = THREE.RepeatWrapping
+    deckR.repeat.set(2.5, 2.7)
+    return { oak, spa, bbq, grass, snow, deckL, deckR }
   }, [])
   const deck = { x1: ROOF.x1 - 0.2, x2: ROOF.x2 + 0.2, z1: ROOF.z1 - 0.2, z2: ROOF.z2 + 0.2 }
   return (
@@ -500,9 +509,9 @@ function Ground() {
       {/* 🎄 v27: 새하얀 눈밭 + 따뜻한 원목 데크 (족욕 존 · 낚시터) */}
       <Area r={deck} y={0.035} map={maps.snow} rough={0.92} edge="#d9dee6" />
       {/* ♨️ v42 온천존: 탕마다 히노끼 데크 */}
-      <Area r={{ x1: 1.75, x2: 6.95, z1: 6.45, z2: ROOF.z2 }} y={0.05} map={maps.spa} edge="#d6b887" />
+
       {/* 🍢 v42 먹거리 힐링존: 포장마차 앞 나무 데크 */}
-      <Area r={{ x1: 20.9, x2: 23.9, z1: 6.6, z2: ROOF.z2 }} y={0.045} map={maps.bbq} edge="#b9875a" />
+
       <SnowDrifts />
       <StepStones />
       <Lanterns />
@@ -510,35 +519,45 @@ function Ground() {
   )
 }
 function StepStones() {
+  // 🪨 v46 구역 사이를 잇는 돌 징검다리 길 (STONE_PATHS)
   const stones = useMemo(() => {
     seed = 5
     const out = []
-    // 잔디 왼쪽 아래에서 텃밭 앞까지 S자로 이어지는 디딤돌 + 해먹 앞 갈래길
-    const pts = []
-    for (let i = 0; i <= 9; i++) {
-      const t = i / 9
-      pts.push([7.75 + Math.sin(t * Math.PI * 1.3) * 0.9 + t * 1.2, 8.55 - t * 3.9])
-    }
-    for (let i = 1; i <= 6; i++) pts.push([9.4 + i * 0.85, 4.75 + Math.sin(i * 0.9) * 0.1])
-    for (let i = 1; i <= 4; i++) pts.push([13.6 + i * 0.75, 6.55 + Math.sin(i) * 0.12])
-    pts.forEach(([x, z]) => out.push({ x, z, r: 0.22 + rnd() * 0.07, a: rnd() * 3 }))
+    for (const path of STONE_PATHS)
+      for (let i = 0; i < path.length - 1; i++) {
+        const [ax, az] = path[i]
+        const [bx, bz] = path[i + 1]
+        const L = Math.hypot(bx - ax, bz - az)
+        const nx = -(bz - az) / L
+        const nz = (bx - ax) / L
+        for (let t = i ? 0.55 : 0; t < L; t += 0.55) {
+          const k = t / L
+          const w = Math.sin(t * 2.1 + i) * 0.1
+          out.push({ x: ax + (bx - ax) * k + nx * w, z: az + (bz - az) * k + nz * w, r: 0.2 + rnd() * 0.07, a: rnd() * 3, c: rnd() < 0.5 ? '#c9c6c0' : '#b8b4ad' })
+        }
+      }
     return out
   }, [])
   return (
     <group>
       {stones.map((s, i) => (
-        <mesh key={i} position={[s.x, 0.05, s.z]} rotation={[0, s.a, 0]} scale={[1, 1, 0.72]} receiveShadow>
-          <cylinderGeometry args={[s.r, s.r * 1.05, 0.04, 9]} />
-          <meshStandardMaterial color="#c9c6c0" roughness={0.95} />
-        </mesh>
+        <group key={i} position={[s.x, 0.05, s.z]} rotation={[0, s.a, 0]}>
+          <mesh scale={[1, 1, 0.75]} receiveShadow>
+            <cylinderGeometry args={[s.r, s.r * 1.08, 0.05, 9]} />
+            <meshStandardMaterial color={s.c} roughness={0.95} flatShading />
+          </mesh>
+          {/* 돌 위에 살짝 남은 눈 */}
+          <mesh position={[0.04, 0.03, 0.02]} scale={[1, 0.25, 0.7]}>
+            <sphereGeometry args={[s.r * 0.45, 8, 6]} />
+            <meshStandardMaterial color="#ffffff" roughness={1} />
+          </mesh>
+        </group>
       ))}
     </group>
   )
 }
 // 잔디 가장자리 · 디딤돌 옆 작은 정원등
-const LANTERNS = [
-  [7.3, 7.2], [7.3, 5.0], [9.2, 6.2], [12.6, 6.4], [14.6, 6.4], [18.7, 7.0], [6.2, 6.3], [20.4, 5.6], [24.8, 5.5],
-]
+const LANTERNS = [] // v46: 작은 정원등 → 🌲 전나무 · 💡 가로등(Garden2.jsx)으로 교체
 function Lanterns() {
   const timeMode = useStore((s) => s.timeMode)
   const zen = useStore((s) => s.zen)
@@ -608,7 +627,6 @@ function Railings() {
           <meshStandardMaterial color="#4a4f55" metalness={0.5} roughness={0.4} />
         </mesh>
       ))}
-      <Planters />
     </group>
   )
 }
@@ -1876,18 +1894,19 @@ export default function RooftopScene() {
       <Railings />
       <StringLights />
       <ElevatorHut />
-      <Garden />
-      {TREES.map((t, i) => (
-        <Tree key={i} x={t.x} z={t.z} />
-      ))}
+      {/* 🎄 v45 구석의 아담한 트리 1그루 */}
+      <group position={[MINI_TREE.x, 0, MINI_TREE.z]} scale={MINI_TREE.s}>
+        <Tree x={0} z={0} />
+      </group>
       {/* 🎄 v26 나무 밑 선물 더미 + 전구 반짝임 */}
-      <GiftPile x={TREES[0].x - 0.8} z={TREES[0].z + 0.2} n={4} seed={11} />
-      <GiftPile x={TREES[1].x + 0.8} z={TREES[1].z + 0.2} n={4} seed={12} />
+      <GiftPile x={MINI_TREE.x - 0.55} z={MINI_TREE.z + 0.15} n={3} seed={11} />
+      {/* 🌲💡 v46 눈 쌓인 전나무 · 따뜻한 정원 가로등 */}
+      <SnowFirs />
+      <GardenLamps />
       <TwinkleDriver />
       <SnowballLayer />
       {/* ❄️ 은은하게 내리는 눈 */}
       <SnowFall x1={-4} x2={W + 4} z1={-4} z2={D + 4} top={10} n={1100} />
-      <Hammock />
       {/* ❄️ v28 겨울 체험: 포장마차 · 빙어 낚시 (v33: 협동 눈사람 · 벽난로 철거) */}
       <SnackStall />
       {/* 🌨️ v32 겨울 힐링: ♨️ 히노끼 노천 족욕탕 · 🔥 캠프파이어 · 🐶🐱 옥상 펫 · 🌠 별똥별 소원 */}
@@ -1899,14 +1918,13 @@ export default function RooftopScene() {
       <StarZone />
       {/* 🪽 v33 자유 비행 별가루 잔상 */}
       <FlyTrail />
-      <FlowerBed />
-      <Swing />
+      {/* 🤸 v47 방방이(트램펄린) — 옛 그네 자리 · ❄️ 눈오리 · 눈사람 · 눈 글씨 */}
+      <Trampoline />
+      <SnowPlayLayer />
       <Chalkboard />
       {/* 🕹️ v22 아케이드: 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터 */}
       <ArcadeScene approach={approach} ptr={ptr} />
-      <DraftingTable />
       <BalloonPost />
-      <Decor />
       <ZenCamera />
       {/* 🛷 하늘 레일 눈썰매 */}
       <SkyTrack />

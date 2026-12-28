@@ -6,6 +6,8 @@ import * as THREE from 'three'
 import Character from './Character'
 import { live, useStore } from './store'
 import { isFree, findPath, nearestFreePoint } from './nav'
+import { TRAMP } from './rooftop/layout'
+import { trampLive, boing } from './rooftop/SnowPlay'
 import { ROOF, ROOF_SPOTS, SWING, HAMMOCK, PYEONG, FOOTBATH, IGLOO, FIRE, CAMP_SEATS, STARMAT, ONSEN, onsenSeats, roofZone } from './rooftop/layout'
 import { Wings } from './rooftop/Flight'
 import { ICE_SEAT } from './rooftop/Winter'
@@ -120,7 +122,9 @@ export function Player() {
   const holdUntil = useStore((s) => s.holdUntil)
   const flying = useStore((s) => s.flying)
   const flyTilt = useRef(0)
-  const accessory = useStore((s) => s.accessory)
+  const accessory0 = useStore((s) => s.accessory)
+  const sheep = useStore((s) => s.sheep && s.floor === 'rooftop') // 🐑 v47 온천 양머리
+  const accessory = sheep ? 'sheep' : accessory0
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
   const outing = useStore((s) => s.outing)
@@ -409,6 +413,7 @@ export function Player() {
     //   v19: 🍼 유모차를 탄 채로도 점프! (유모차째 붕~ 살짝 더 높이)
     const jump = () => {
       const p = live.player
+      if (onTramp(p)) return void (p.trampBoost = true) // 🤸 방방이 위에서는 다음 착지 때 슈퍼 점프!
       if (p.flying || p.y > 0.001 || p.sitting || p.activity || glide.current) return
       p.vy = p.riding ? JUMP_V * 1.12 : JUMP_V
       if (p.riding) playBoing()
@@ -610,7 +615,20 @@ export function Player() {
     }
 
     // 🦘 점프 물리 (옥상 활동 중에는 높이를 활동이 직접 정함)
-    if (!p.activity && !p.flying && (p.y > 0 || p.vy > 0)) {
+    // 🤸 v47 방방이: 올라서면 자동으로 통통 · 점프 버튼이면 더 높이
+    if (onTramp(p)) {
+      p.vy = (p.vy || 0) - GRAVITY * 0.8 * dt
+      p.y += p.vy * dt
+      if (p.y <= TRAMP.h) {
+        const big = !!p.trampBoost
+        p.trampBoost = false
+        p.y = TRAMP.h
+        p.vy = big ? 7.2 : 4.4
+        trampLive.dip = 1
+        boing(big ? 1.35 : 0.9 + Math.random() * 0.2)
+        p.jumpCount = (p.jumpCount || 0) + 1
+      }
+    } else if (!p.activity && !p.flying && (p.y > 0 || p.vy > 0)) {
       p.vy -= GRAVITY * dt
       p.y = Math.max(0, p.y + p.vy * dt)
       if (p.y === 0) p.vy = 0
@@ -730,6 +748,9 @@ function starSeat() {
 }
 // ♨️ 족욕탕: 여러 명이 나란히 앉도록 내 자리 x를 정함 (이미 앉은 사람과 겹치지 않게)
 // ♨️ v42 온천: 고른 탕에서 다른 사람이 안 앉은 자리
+function onTramp(p) {
+  return useStore.getState().floor === 'rooftop' && !p.activity && !p.flying && !p.sitting && !p.riding && Math.hypot(p.x - TRAMP.x, p.z - TRAMP.z) < TRAMP.r - 0.12
+}
 function onsenSeat(spot) {
   const me = live.player
   const pool = ONSEN.find((o) => o.id === spot) || ONSEN.reduce((a, b) => (Math.hypot(me.x - a.x, me.z - a.z) <= Math.hypot(me.x - b.x, me.z - b.z) ? a : b))
@@ -788,7 +809,7 @@ function roofActivityFrame(p, dt) {
     a.tilt = -0.08 + Math.sin(t * 0.9) * 0.035
   } else if (a.kind === 'onsen') {
     // ♨️ 탕 안에 앉아 어깨까지 담그기 (물결 따라 살짝 일렁)
-    p.y = -0.3 + Math.sin(t * 1.1) * 0.012
+    p.y = -0.24 + Math.sin(t * 1.1) * 0.012
     p.rot = 0
     a.tilt = -0.1 + Math.sin(t * 0.7) * 0.03
   } else if (a.kind === 'camp') {
@@ -921,7 +942,7 @@ export function RemotePlayer({ r }) {
     } else if (r.act === 'onsen') {
       tilt = -0.1 + Math.sin(performance.now() / 1000 * 0.7) * 0.03
       p.rot = 0
-      actY = -0.3
+      actY = -0.24
     } else if (r.act === 'footbath') {
       tilt = -0.08 + Math.sin(performance.now() / 1000 * 0.9) * 0.035
       p.rot = 0

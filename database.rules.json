@@ -972,6 +972,41 @@
           ".validate": false
         }
       }
+    },
+    "roof_snowplay": {
+      ".read": "auth != null",
+      ".write": "auth != null && !newData.exists()",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "!newData.exists() || newData.hasChildren(['k','x','z','at'])",
+        "k": {
+          ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text'"
+        },
+        "x": {
+          ".validate": "newData.isNumber()"
+        },
+        "z": {
+          ".validate": "newData.isNumber()"
+        },
+        "r": {
+          ".validate": "newData.isNumber()"
+        },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

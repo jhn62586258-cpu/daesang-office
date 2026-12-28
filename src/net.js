@@ -130,7 +130,7 @@ function buildPresence() {
     mo: s.mood.e,
     st: s.status.e,
     sp: s.lastSpin,
-    ac: s.accessory, // 🎅 산타 모자 / 🦌 루돌프 머리띠
+    ac: s.sheep && s.floor === 'rooftop' ? 'sheep' : s.accessory, // 🐑 v47 온천 양머리 · 🎅 산타 모자 / 🦌 루돌프 머리띠
     og: s.status.e === '🚗' && s.outing ? { d: s.outing.dest, u: s.outing.until } : null, // 🚗 외근 행선지·복귀 시간
     cf: s.lastBrew, // ☕ 커피 뽑기 알림
     rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
@@ -187,7 +187,7 @@ function applyPeer(id, pr) {
     emote: pr.em && typeof pr.em === 'object' ? { kind: ['coffee', 'snack', 'fresh'].includes(pr.em.k) ? pr.em.k : 'snack', until: num(pr.em.u), key: num(pr.em.u) } : null,
     mood: str(pr.mo, 8),
     status: str(pr.st, 8),
-    accessory: ['santa', 'rudolph', 'beanie', 'party'].includes(pr.ac) ? pr.ac : null,
+    accessory: ['santa', 'rudolph', 'beanie', 'party', 'sheep'].includes(pr.ac) ? pr.ac : null,
     outing: pr.og && typeof pr.og.d === 'string' && pr.og.d ? { dest: str(pr.og.d, 20), until: /^\d{2}:\d{2}$/.test(pr.og.u || '') ? pr.og.u : '' } : null,
   })
 

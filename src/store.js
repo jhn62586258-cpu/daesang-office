@@ -131,6 +131,8 @@ export const useStore = create((set, get) => ({
   floor: 'office', // 'office' | 'rooftop'
   flying: false, // 🪽 v33 옥상 자유 비행
   outside: false, // 🏘️ v36 동편마을 외출 중
+  sheep: false, // 🐑 v47 온천 양머리
+  snowPlay: [], // ❄️ v47 눈오리 · 눈사람 · 글씨
   kpiGame: false, // 🏸⚾ v40 엑셀 위장 스포츠 중
   roofAct: null, // 옥상 활동 중: hammock | swing | balloon | pyeong | footbath | kart
   nearRoof: null, // 가까운 옥상 오브젝트
