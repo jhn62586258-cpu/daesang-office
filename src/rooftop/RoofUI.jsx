@@ -1,3 +1,4 @@
+import { IglooBar } from './Bamboo'
 import { SnowGalleryModal } from './SnowGallery'
 import { SnowDecorModal } from './SnowDecor'
 import { SnowPlayBar, makeDuck, setSnowTool, clearSnow } from './SnowPlay'
@@ -130,6 +131,7 @@ export function RooftopUI() {
       {floor === 'rooftop' && !zen && !roofMode && !modal && !roofAct && <SnowPlayBar />}
       {floor === 'rooftop' && <SnowDecorModal />}
       {floor === 'rooftop' && <SnowGalleryModal />}
+      {floor === 'rooftop' && !modal && <IglooBar />}
       {floor === 'rooftop' && roofAct === 'stargaze' && <StarSky />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (

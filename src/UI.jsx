@@ -36,7 +36,8 @@ import { isAdminDept, seatOf, ADMIN_ONLY_MSG } from './roles'
 import { openSideTab } from './SidePanels'
 import LeaveCalendar from './LeaveCalendar'
 import ProjectBoard from './ProjectBoard'
-import { PantryButton, XmasButton } from './PantryGame'
+import { goRooftop, goOffice } from './rooftop/roof'
+import { HANBOK } from './Character'
 import { live as liveState } from './store'
 import { canRide, standSpotFor, outingText } from './Player'
 import NiroLog from './NiroLog'
@@ -1353,12 +1354,7 @@ export function HUD() {
         <button className="tb-ic help" onClick={() => useStore.getState().set({ modal: 'guide', mePop: false, dressPop: false })} title="🧭 가상 오피스 가이드 맵 · 조작법">
           ?
         </button>
-        <XmasButton />
-        <PantryButton />
-        <button className={'pill bgm-btn' + (musicOn ? ' on' : '')} onClick={toggleMusic} title={musicOn ? '캐롤 BGM 끄기 (잔잔한 크리스마스 캐롤 로파이 재생 중)' : '캐롤 BGM 켜기 — 잔잔한 크리스마스 캐롤 로파이 (Web Audio 실시간 연주)'}>
-          🎵 캐롤 BGM {musicOn ? 'ON' : 'OFF'}
-          {musicOn && <i className="tb-eq" />}
-        </button>
+        <FloorShortcut />
       </div>
 
       {/* ───── 오른쪽 아래: 아이콘 메뉴 + 내 프로필 ───── */}
@@ -1477,16 +1473,49 @@ function WeatherIcon() {
     </span>
   )
 }
+/* ───── 🌿 v54 옥상 바로가기 ⇄ 🏢 1층 사무실로 ───── */
+function FloorShortcut() {
+  const floor = useStore((s) => s.floor)
+  const busy = useStore((s) => !!s.transition)
+  const onRoof = floor === 'rooftop'
+  const go = () => {
+    if (useStore.getState().transition) return
+    useStore.getState().set({ mePop: false, dressPop: false })
+    onRoof ? goOffice('elevator') : goRooftop()
+  }
+  return (
+    <button className={'pill floor-btn' + (onRoof ? ' roof' : '')} onClick={go} disabled={busy} title={onRoof ? '엘리베이터 타고 1층 사무실로 바로 내려가기' : '엘리베이터까지 걷지 않고 바로 옥상으로 올라가기'}>
+      {onRoof ? '🏢 1층 사무실로' : '🌿 옥상 바로가기'}
+    </button>
+  )
+}
 /* ───── 👕 꾸미기 ───── */
 function DressPop() {
   const acc = useStore((s) => s.accessory)
+  const outfit = useStore((s) => s.outfit)
+  const wear = (o) => {
+    useStore.getState().setOutfit(o)
+    sysMsg(o ? `👘 ${HANBOK[o].l} 한복으로 갈아입었어요! 새해 복 많이 받으세요 🎍` : '👔 평상복으로 갈아입었어요.')
+  }
   const pick = (k) => {
     useStore.getState().setAccessory(k)
     sysMsg(k ? `${ACCESSORIES.find((a) => a.k === k).e} ${ACCESSORIES.find((a) => a.k === k).l} 착용!` : '👕 머리 소품을 벗었어요.')
   }
   return (
     <div className="dress-pop">
-      <div className="mp-title">👕 꾸미기 · 머리 소품</div>
+      <div className="mp-title">👘 꾸미기 · 의상 선택</div>
+      <div className="dress-grid outfit">
+        <button className={!outfit ? 'on' : ''} onClick={() => wear(null)}>
+          <span>👔</span>평상복
+        </button>
+        {Object.entries(HANBOK).map(([k, h]) => (
+          <button key={k} className={outfit === k ? 'on' : ''} onClick={() => wear(k)}>
+            <span className="hb-sw" style={{ background: `linear-gradient(180deg, ${h.jeogori} 0 45%, ${h.lower} 45% 100%)`, boxShadow: `inset 0 0 0 2px ${h.collar}` }} />
+            {h.l}
+          </button>
+        ))}
+      </div>
+      <div className="mp-title">🎍 머리 소품</div>
       <div className="dress-grid">
         <button className={!acc ? 'on' : ''} onClick={() => pick(null)}>
           <span>🙂</span>없음
@@ -1525,7 +1554,7 @@ function SettingsModal({ onClose }) {
       <div className="set-sec">
         <div className="set-title">일반</div>
         <div className="set-row">
-          <span>🎵 배경음악 (🎄 캐롤 오르골)</span>
+          <span>🎵 배경음악 (잔잔한 오르골)</span>
           <button className={'set-tg' + (musicOn ? ' on' : '')} onClick={toggleMusic}>
             {musicOn ? 'ON' : 'OFF'}
           </button>

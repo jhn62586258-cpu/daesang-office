@@ -13,7 +13,11 @@ function M({ c, ...p }) {
 
 // 귀여운 2등신 회사원 캐릭터 (셔츠 + 슬랙스 + 사원증)
 // anim: { moving: bool } 을 담은 ref 객체
-export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', hair = 'short', hairColor = '#2b2220', holding = null, accessory = null, name = '' }) {
+export default function Character({ anim, shirt: shirt0 = '#a8d0e6', pants: pants0 = '#2f3e55', hair = 'short', hairColor = '#2b2220', holding = null, accessory = null, name = '', outfit = null }) {
+  // 👘 v54 설빔 한복: 저고리 · 치마(긴 머리) / 바지(짧은 머리)
+  const hb = HANBOK[outfit] || null
+  const shirt = hb ? hb.jeogori : shirt0
+  const pants = hb ? hb.lower : pants0
   // 🎄 v26 크리스마스 한정 복장 (상단 [🎄 복장 ON/OFF])
   const xmas = useStore((s) => s.xmasOutfit)
   const look = xmasLook(name)
@@ -101,6 +105,8 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
           <capsuleGeometry args={[0.2, 0.22, 6, 16]} />
           <M c={shirt} />
         </mesh>
+        {!hb && (
+        <>
         {/* 벨트 */}
         <mesh position={[0, 0.55, 0]}>
           <cylinderGeometry args={[0.205, 0.205, 0.05, 20]} />
@@ -136,7 +142,10 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
             <M c="#1f6feb" />
           </mesh>
         </group>
-        {xmas && <XmasWear look={look} />}
+        </>
+        )}
+        {hb && <HanbokWear hb={hb} skirt={hair === 'long'} />}
+        {xmas && !hb && <XmasWear look={look} />}
         {/* 팔 */}
         {[
           [armL, -0.26, false],
@@ -151,6 +160,12 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
               <sphereGeometry args={[0.06, 12, 12]} />
               <M c={SKIN} />
             </mesh>
+            {hb && (
+              <mesh position={[x > 0 ? 0.025 : -0.025, -0.255, 0]} rotation={[0, 0, x > 0 ? 0.12 : -0.12]}>
+                <cylinderGeometry args={[0.066, 0.066, 0.06, 14]} />
+                <M c={hb.cuff} />
+              </mesh>
+            )}
             {right && holding && <HeldItem kind={holding} />}
           </group>
         ))}
@@ -179,6 +194,9 @@ export default function Character({ anim, shirt = '#a8d0e6', pants = '#2f3e55', 
           {hat === 'beanie' && <Beanie />}
           {hat === 'party' && <PartyHat />}
           {hat === 'sheep' && <SheepTowel />}
+          {hat === 'bok' && <BokPin />}
+          {hat === 'gat' && <Gat />}
+          {hat === 'ayam' && <Ayam />}
           {hair === 'long' && (
             <>
               <mesh position={[0, -0.18, -0.12]} scale={[1, 1.4, 0.7]} castShadow>
@@ -303,6 +321,179 @@ function Steam() {
       <meshBasicMaterial color="#ffffff" transparent opacity={0.4} depthWrite={false} />
     </mesh>
   ))
+}
+
+// ───────── 👘 v54 설빔 한복 ─────────
+export const HANBOK = {
+  'hb-pink': { l: '분홍 설빔', jeogori: '#ffe3ec', lower: '#ff9fbd', cuff: '#ff6f9c', collar: '#f06595', ribbon: '#d6336c' },
+  'hb-sky': { l: '하늘 설빔', jeogori: '#e3f2ff', lower: '#8ec5f7', cuff: '#5aa6ee', collar: '#4c8ee0', ribbon: '#1c64c2' },
+  'hb-green': { l: '연두 설빔', jeogori: '#effadf', lower: '#a9e28f', cuff: '#79c35b', collar: '#5fae45', ribbon: '#2f8a2f' },
+  'hb-yellow': { l: '노랑 설빔', jeogori: '#fff8d6', lower: '#ffcf5c', cuff: '#ffb02e', collar: '#f59f00', ribbon: '#e8590c' },
+}
+function HanbokWear({ hb, skirt }) {
+  return (
+    <group>
+      {/* 동정(흰 깃) + 색 깃 — 오른쪽 섶이 위로 겹치는 V자 */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <mesh position={[k * 0.06, 0.875, 0.165]} rotation={[0.35, 0, k * 0.62]}>
+            <boxGeometry args={[0.045, 0.22, 0.03]} />
+            <M c={hb.collar} />
+          </mesh>
+          <mesh position={[k * 0.075, 0.905, 0.172]} rotation={[0.35, 0, k * 0.62]}>
+            <boxGeometry args={[0.022, 0.16, 0.03]} />
+            <M c="#ffffff" />
+          </mesh>
+        </group>
+      ))}
+      {/* 저고리 밑단 선 */}
+      <mesh position={[0, 0.6, 0]}>
+        <cylinderGeometry args={[0.212, 0.212, 0.035, 22]} />
+        <M c={hb.collar} />
+      </mesh>
+      {/* 고름 (매듭 + 길게 늘어진 두 가닥) */}
+      <group position={[0.05, 0.74, 0.2]}>
+        <mesh scale={[1.3, 1, 0.6]}>
+          <sphereGeometry args={[0.03, 10, 8]} />
+          <M c={hb.ribbon} />
+        </mesh>
+        <mesh position={[-0.008, -0.11, 0.008]} rotation={[0.1, 0, 0.12]}>
+          <boxGeometry args={[0.045, 0.2, 0.012]} />
+          <M c={hb.ribbon} />
+        </mesh>
+        <mesh position={[0.035, -0.09, 0.012]} rotation={[0.1, 0, -0.18]}>
+          <boxGeometry args={[0.04, 0.16, 0.012]} />
+          <M c={hb.ribbon} />
+        </mesh>
+      </group>
+      {skirt ? (
+        <>
+          {/* 치마: 가슴 아래부터 풍성하게 */}
+          <mesh position={[0, 0.3, 0]} castShadow>
+            <cylinderGeometry args={[0.215, 0.33, 0.6, 26, 1, true]} />
+            <M c={hb.lower} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.2, 0.33, 26]} />
+            <M c={hb.lower} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.06, 0]}>
+            <cylinderGeometry args={[0.325, 0.332, 0.05, 26, 1, true]} />
+            <M c={hb.cuff} side={THREE.DoubleSide} />
+          </mesh>
+        </>
+      ) : (
+        /* 바지 허리띠 */
+        <mesh position={[0, 0.55, 0]}>
+          <cylinderGeometry args={[0.208, 0.208, 0.05, 20]} />
+          <M c={hb.cuff} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
+// 🧧 복주머니 머리핀 (옆머리)
+function BokPin() {
+  return (
+    <group position={[0.24, 0.16, 0.1]} rotation={[0, 0, -0.5]} scale={0.9}>
+      <mesh position={[0, -0.02, 0]} scale={[1, 0.95, 0.8]} castShadow>
+        <sphereGeometry args={[0.075, 14, 12]} />
+        <meshStandardMaterial color="#e03131" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.055, 0]}>
+        <cylinderGeometry args={[0.03, 0.05, 0.04, 12]} />
+        <meshStandardMaterial color="#e03131" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.045, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.04, 0.01, 6, 16]} />
+        <meshStandardMaterial color="#fcc419" metalness={0.5} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, -0.01, 0.06]}>
+        <circleGeometry args={[0.03, 16]} />
+        <meshStandardMaterial color="#fcc419" metalness={0.4} roughness={0.3} />
+      </mesh>
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * 0.03, -0.1, 0]} rotation={[0, 0, k * 0.2]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.08, 5]} />
+          <meshStandardMaterial color="#fcc419" />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+// 🎩 갓 (선비 모자) — 반투명 검은 챙 + 높은 모자 + 갓끈
+function Gat() {
+  return (
+    <group position={[0, 0.22, -0.01]} rotation={[-0.08, 0, 0]}>
+      <mesh position={[0, 0.02, 0]}>
+        <cylinderGeometry args={[0.58, 0.58, 0.012, 40]} />
+        <meshStandardMaterial color="#1a1a1a" transparent opacity={0.72} roughness={0.4} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.58, 0.008, 6, 48]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      <mesh position={[0, 0.17, 0]} castShadow>
+        <cylinderGeometry args={[0.16, 0.19, 0.3, 24]} />
+        <meshStandardMaterial color="#141414" transparent opacity={0.88} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.322, 0]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.01, 24]} />
+        <meshStandardMaterial color="#0d0d0d" />
+      </mesh>
+      {/* 갓끈 (구슬) */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <mesh key={i} position={[k * (0.3 - i * 0.012), -0.04 - i * 0.07, 0.12 + i * 0.02]}>
+              <sphereGeometry args={[0.014, 6, 6]} />
+              <meshStandardMaterial color={i % 2 ? '#e9c46a' : '#c0392b'} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  )
+}
+// 🎀 아얌 (전통 털모자 · 뒤로 늘어진 붉은 드림)
+function Ayam() {
+  return (
+    <group position={[0, 0.1, -0.02]} rotation={[-0.15, 0, 0]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.31, 0.07, 12, 32]} />
+        <meshStandardMaterial color="#3b2b24" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.29, 0.045, 10, 32]} />
+        <meshStandardMaterial color="#8b1e3f" roughness={0.6} />
+      </mesh>
+      {/* 앞 · 뒤 산호 술 장식 */}
+      {[0.3, -0.3].map((z, i) => (
+        <mesh key={z} position={[0, 0.1, z]}>
+          <sphereGeometry args={[0.035, 10, 8]} />
+          <meshStandardMaterial color={i ? '#e03131' : '#ff6b6b'} roughness={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.13, 0.29]}>
+        <sphereGeometry args={[0.022, 8, 6]} />
+        <meshStandardMaterial color="#fcc419" metalness={0.4} />
+      </mesh>
+      {/* 뒤로 늘어진 드림 2가닥 */}
+      {[-1, 1].map((k) => (
+        <group key={k} position={[k * 0.06, 0.02, -0.3]} rotation={[0.25, 0, k * 0.05]}>
+          <mesh position={[0, -0.25, 0]}>
+            <boxGeometry args={[0.09, 0.5, 0.012]} />
+            <meshStandardMaterial color="#b02a37" roughness={0.6} />
+          </mesh>
+          <mesh position={[0, -0.47, 0.007]}>
+            <boxGeometry args={[0.09, 0.05, 0.012]} />
+            <meshStandardMaterial color="#fcc419" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
 }
 
 // 🎅 산타 모자

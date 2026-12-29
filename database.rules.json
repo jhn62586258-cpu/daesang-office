@@ -1051,6 +1051,119 @@
           ".validate": "newData.isBoolean()"
         }
       }
+    },
+    "roof_pets": {
+      ".read": "auth != null",
+      "dog": {
+        ".write": "auth != null",
+        "full": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "clean": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "mood": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "xp": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "eat": {
+          ".validate": "newData.isNumber()"
+        },
+        "pat": {
+          ".validate": "newData.isNumber()"
+        },
+        "walk": {
+          "sk": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "until": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "cat": {
+        ".write": "auth != null",
+        "full": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "clean": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "mood": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "xp": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+        },
+        "eat": {
+          ".validate": "newData.isNumber()"
+        },
+        "pat": {
+          ".validate": "newData.isNumber()"
+        },
+        "walk": {
+          "sk": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "until": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 120000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "poop": {
+        "$id": {
+          ".write": "auth != null",
+          ".validate": "!newData.exists() || (newData.child('at').isNumber() && newData.child('by').isString() && newData.child('by').val().length <= 20)"
+        }
+      },
+      "log": {
+        "$slot": {
+          ".write": "auth != null && $slot.matches(/^l[0-9]{1,2}$/)",
+          ".validate": "newData.hasChildren(['t','at']) && newData.child('t').isString() && newData.child('t').val().length <= 80 && newData.child('at').isNumber()"
+        }
+      }
+    },
+    "igloo_live": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "!newData.exists() || (newData.hasChildren(['t','at']) && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 60 && newData.child('at').isNumber())",
+        "t": {
+          ".validate": true
+        },
+        "at": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

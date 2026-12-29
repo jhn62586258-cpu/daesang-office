@@ -125,6 +125,7 @@ export function Player() {
   const accessory0 = useStore((s) => s.accessory)
   const sheep = useStore((s) => s.sheep && s.floor === 'rooftop') // 🐑 v47 온천 양머리
   const accessory = sheep ? 'sheep' : accessory0
+  const outfit = useStore((s) => s.outfit) // 👘 v54
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
   const outing = useStore((s) => s.outing)
@@ -687,7 +688,7 @@ export function Player() {
     st.setIf('inPantry', p.x > PANTRY.x1 && p.z > PANTRY.z1)
     st.setIf('nearBoard', p.x > 6.9 && p.x < 10.1 && p.z > 2.6 && p.z < 4.7)
     st.setIf('nearRoulette', Math.hypot(p.x - ROULETTE.x, p.z - ROULETTE.z) < 1.6)
-    st.setIf('nearTree', Math.hypot(p.x - TREE.x, p.z - TREE.z) < 1.7)
+    st.setIf('nearTree', false) // v54: 🎄 트리 철거
     st.setIf('nearCoffee', Math.hypot(p.x - COFFEE.x, p.z - COFFEE.z) < 1.35)
     st.setIf('nearDday', p.x > 20.2 && p.x < 23.4 && p.z < 2.7)
     st.setIf('nearStroller', !p.riding && Math.hypot(p.x - STROLLER.x, p.z - STROLLER.z) < 1.5)
@@ -718,11 +719,11 @@ export function Player() {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} />
+            <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} outfit={outfit} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} />
+        <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} outfit={outfit} />
       )}
       </Bonkable>
       {roofAct === 'balloon' && <Balloons />}
@@ -986,11 +987,11 @@ export function RemotePlayer({ r }) {
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} />
+            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} outfit={r.outfit} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} />
+        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} outfit={r.outfit} />
       )}
       </Bonkable>
       {r.act === 'balloon' && <Balloons />}

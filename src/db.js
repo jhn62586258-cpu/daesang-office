@@ -2,7 +2,7 @@
 // ▸ Firebase 모드: Realtime Database (firebase.js 설정값 사용)
 // ▸ 로컬 모드: 같은 경로 구조를 localStorage에 저장하고 BroadcastChannel로 같은 브라우저의 탭끼리 실시간 공유
 //   → 모든 기능 코드는 이 파일의 dbOn / dbSet / dbPush / dbUpdate / dbRemove 만 사용합니다.
-import { ref, onValue, set, push, update, remove, query, orderByChild, limitToLast } from 'firebase/database'
+import { ref, onValue, set, push, update, remove, query, orderByChild, limitToLast, onDisconnect } from 'firebase/database'
 import { firebaseReady } from './firebase'
 
 let fb = null
@@ -183,4 +183,15 @@ export async function dbRemove(path) {
   loadTree()
   setAt(path, null)
   localChanged(path)
+}
+
+// v54: 접속이 끊기면 서버가 알아서 지우는 '일회성' 기록 (🎋 대나무숲 외침)
+export async function dbSetEphemeral(path, value) {
+  await ready
+  if (fb) {
+    const r = ref(fb.db, path)
+    await onDisconnect(r).remove()
+    return set(r, value)
+  }
+  return dbSet(path, value)
 }

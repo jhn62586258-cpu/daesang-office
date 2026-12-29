@@ -43,8 +43,6 @@ export const furniture = [
   // 탕비실
   { type: 'counter', x: 27.0, z: 9.3, w: 2.7, d: 0.55 },
   { type: 'fridge', x: 28.15, z: 8.1, w: 0.65, d: 0.65 },
-  // 🎄 크리스마스 트리 — 다목적실 가운데 (렌더링은 XmasTree)
-  { type: 'xmasTree', x: 25.95, z: 5.45, w: 0.9, d: 0.9 },
   // 🚗 니로 키박스 스탠드 (렌더링은 NiroKiosk)
   { type: 'niroKiosk', x: 21.72, z: 9.2, w: 0.5, d: 0.3 },
   // 📦 택배·비품 보관함 (렌더링은 ParcelShelf)

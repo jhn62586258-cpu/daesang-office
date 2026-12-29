@@ -18,6 +18,7 @@ import { Onsens } from './Onsen'
 import { FlyTrail } from './Flight'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, MINI_TREE, STONE_PATHS } from './layout'
 import { Trampoline, SnowPlayLayer } from './SnowPlay'
+import { BambooIgloo } from './Bamboo'
 import { SnowFirs, GardenLamps } from './Garden2'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { ArcadeScene } from './arcade/ArcadeScene'
@@ -717,8 +718,6 @@ function StringLights() {
       <instancedMesh ref={inst} args={[null, null, bulbs.length]} material={material}>
         <sphereGeometry args={[0.05, 8, 6]} />
       </instancedMesh>
-      {/* 🎄 v27 알록달록 반짝이 알전구 */}
-      <ColorBulbs pts={colorPts} />
       {on && (
         <>
           <pointLight position={[6, 2.1, D / 2]} intensity={5} distance={11} decay={1.6} color="#ffcf8a" />
@@ -1894,12 +1893,8 @@ export default function RooftopScene() {
       <Railings />
       <StringLights />
       <ElevatorHut />
-      {/* 🎄 v45 구석의 아담한 트리 1그루 */}
-      <group position={[MINI_TREE.x, 0, MINI_TREE.z]} scale={MINI_TREE.s}>
-        <Tree x={0} z={0} />
-      </group>
-      {/* 🎄 v26 나무 밑 선물 더미 + 전구 반짝임 */}
-      <GiftPile x={MINI_TREE.x - 0.55} z={MINI_TREE.z + 0.15} n={3} seed={11} />
+      {/* v54: 🎄 구석 트리 · 선물 더미 철거 → 🎋 대나무숲 이글루 */}
+      <BambooIgloo />
       {/* 🌲💡 v46 눈 쌓인 전나무 · 따뜻한 정원 가로등 */}
       <SnowFirs />
       <GardenLamps />

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { walls, seats, roomLabels, W, D, WALL_H } from './layout'
-import { TreeDecor, GiftPile, TwinkleDriver, PLANT_BLOBS } from './xmas'
 import { Board3D, Roulette3D, DeskNotes3D, VoteBox3D, XmasTree, StoryFrame, Garlands, Wreath, Weather3D, DdayBoard, HomeStroller, NiroKiosk, NotionSign, DeskStatusSign, BirthdayCake, StockSign, ParcelShelf } from './Extras'
 import { activeAtt, ATT, birthdayState } from './people'
 import { TREE, DDAY, STROLLER, NIRO, STORY, NOTION, PARCEL } from './furniture'
@@ -76,9 +75,9 @@ function Floors() {
   return (
     <group>
       <FloorPatch x1={0} z1={0} x2={W} z2={D} map={t.wood} />
-      {/* 출입구 매트 (크리스마스 레드) */}
-      <FloorPatch x1={22.5} z1={8.7} x2={23.9} z2={D - 0.12} color="#8f2a2a" y={0.006} />
-      <FloorPatch x1={6.35} z1={8.85} x2={7.25} z2={D - 0.12} color="#8f2a2a" y={0.006} />
+      {/* 출입구 매트 (v54: 평소 회색 매트) */}
+      <FloorPatch x1={22.5} z1={8.7} x2={23.9} z2={D - 0.12} color="#5f6670" y={0.006} />
+      <FloorPatch x1={6.35} z1={8.85} x2={7.25} z2={D - 0.12} color="#5f6670" y={0.006} />
     </group>
   )
 }
@@ -482,8 +481,6 @@ function DeskLamp({ x, z, flip, on }) {
 function Plant({ x, z, scale = 1 }) {
   return (
     <group position={[x, 0, z]} scale={scale}>
-      {/* 🎄 v26 오너먼트 · 반짝이 전구 · 눈 장식 */}
-      <TreeDecor blobs={PLANT_BLOBS} seed={x * 3.1 + z} orn={scale < 0.8 ? 1 : 2} bulbs={scale < 0.8 ? 2 : 3} size={scale < 0.8 ? 1.3 : 0.8} />
       <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.2, 0.15, 0.44, 16]} />
         <meshStandardMaterial color="#e8e1d6" roughness={0.6} />
@@ -1039,25 +1036,7 @@ export default function Office() {
       <Board3D />
       <Roulette3D />
       <VoteBox3D />
-      {/* 🎄 다목적실 초록 소파 옆, 탕비실 앞 */}
-      <XmasTree x={TREE.x} z={TREE.z} />
-      {/* ✨ 연말 데코: 전구 줄 · 리스 · 창밖 눈 */}
-      <Garlands />
-      <TwinkleDriver />
-      {/* 🎁 선물 더미 (모서리 · 출입구 옆) */}
-      <GiftPile x={27.85} z={0.7} n={5} seed={1} />
-      <GiftPile x={21.25} z={0.7} n={3} seed={2} />
-      <GiftPile x={0.7} z={8.9} n={4} seed={3} />
-      <GiftPile x={3.5} z={0.7} n={3} seed={4} />
-      <GiftPile x={27.85} z={6.9} n={3} seed={5} />
-      <GiftPile x={24.25} z={9.0} n={3} seed={6} />
-      <GiftPile x={5.5} z={9.0} n={3} seed={7} />
-      <Wreath p={[21.75, 1.65, D + 0.14]} />
-      <Wreath p={[24.65, 1.65, D + 0.14]} />
-      <Wreath p={[5.75, 1.65, D + 0.14]} />
-      <Wreath p={[7.85, 1.65, D + 0.14]} />
-      <Wreath p={[4.79, 1.75, 4.75]} ry={Math.PI / 2} />
-      <Wreath p={[25.8, 1.7, 7.79]} s={0.8} />
+      {/* v54: 🎄 트리 · 전구 줄 · 리스 · 선물 더미 철거 → 평소 사무실 */}
       {/* 🌤️ 과천 실시간 날씨: 눈/비 */}
       <Weather3D W={W} D={D} />
       {/* 🍼 하린이 유모차 · 🚗 니로 키박스 */}

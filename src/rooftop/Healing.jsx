@@ -1,10 +1,11 @@
 // 🌨️ v32 겨울 힐링 공간 3D — 🔥 캠프파이어 & 마시멜로 · 🐶🐱 옥상 펫 · 🌠 별 보기 구역
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { CAMP, CAMP_SEATS, STARMAT, SCOPE, PETCORNER } from './layout'
 import { petLive, petState, catAt, dogAt, mallowK, TOWER_TOP, HAMMOCK_Y } from './healing'
+import { sharedDrive, petStats, levelOf, poopsAt, cleanPoop, initPets } from './pets'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 const ptr = {
@@ -293,6 +294,7 @@ const dampA = (a, b, k, dt) => {
 const walkToPet = (pet) => (e) => {
   e.stopPropagation()
   if (!useStore.getState().joined || useStore.getState().zen) return
+  useStore.getState().set({ petPanel: pet }) // 🐾 v54 상태창 열기
   const p = petLive[pet]
   const me = live.player
   const d = Math.hypot(me.x - p.x, me.z - p.z)
@@ -301,8 +303,24 @@ const walkToPet = (pet) => (e) => {
 }
 
 // 반응(쓰다듬기 · 간식) 중이면 나를 따라오고, 아니면 시간표 위치로 부드럽게
-function follow(s, ps, me, dt, near, onRoof, sp) {
+function follow(s, ps, me, dt, near, onRoof, sp, pet) {
   const now = performance.now()
+  // 🐾 v54 공동 육성: 산책(1분 동안 졸졸) · 밥 먹으러 밥그릇으로
+  const drv = pet && onRoof ? sharedDrive(pet, ps) : null
+  if (drv && drv.walk) {
+    const tg = drv.walk === 'me' ? me : drv.walk
+    const dx = s.x - tg.x
+    const dz = s.z - tg.z
+    const d = Math.hypot(dx, dz) || 1
+    const nn = near + 0.25
+    return { tgt: d > nn + 0.1 ? { x: tg.x + (dx / d) * nn, z: tg.z + (dz / d) * nn } : { x: s.x, z: s.z }, face: Math.atan2(tg.x - s.x, tg.z - s.z), max: sp * 1.15 }
+  }
+  if (drv && drv.eat) {
+    const b = drv.eat
+    const at = { x: b.x, z: b.z - 0.42 }
+    const d = Math.hypot(s.x - at.x, s.z - at.z)
+    return { tgt: d > 0.05 ? at : { x: s.x, z: s.z }, face: Math.atan2(b.x - s.x, b.z - s.z), max: sp, eat: d < 0.15 }
+  }
   if (ps.follow > now && onRoof) {
     const dx = s.x - me.x
     const dz = s.z - me.z
@@ -330,7 +348,7 @@ function Dog() {
     const me = live.player
     const onRoof = useStore.getState().floor === 'rooftop'
     const sch = dogAt(Date.now() / 1000)
-    const f = follow(s, ps, me, dt, 0.95, onRoof, 3.2)
+    const f = follow(s, ps, me, dt, 0.95, onRoof, 3.2, 'dog')
     const happy = ps.react === 'happy' && ps.until > now
     let tgt = f ? f.tgt : sch
     const nx = clampStep(s, tgt, (f ? f.max : 1.6) * dt)
@@ -377,7 +395,7 @@ function Dog() {
       tail.current.rotation.x = happy ? -0.9 : -0.55 + s.sleep * 0.5
     }
     if (head.current) {
-      head.current.rotation.x = s.sleep > 0.5 ? 0.45 : happy ? -0.25 : -0.05 + Math.sin(s.ph * 0.5) * 0.04
+      head.current.rotation.x = f && f.eat ? 0.55 + Math.abs(Math.sin(now / 160)) * 0.18 : s.sleep > 0.5 ? 0.45 : happy ? -0.25 : -0.05 + Math.sin(s.ph * 0.5) * 0.04
       head.current.rotation.z = happy ? Math.sin(now / 220) * 0.18 : 0
     }
     eyes.current.forEach((e) => e && (e.scale.y = s.sleep > 0.5 ? 0.15 : now % 3800 < 130 ? 0.15 : 1))
@@ -445,6 +463,7 @@ function Dog() {
       ))}
       <Zzz on={() => st.current.sleep > 0.6} y={0.75} />
       <Hearts state={petState.dog} />
+      <LevelLook pet="dog" crownAt={[0, 0.72, 0.33]} />
     </group>
   )
 }
@@ -506,7 +525,7 @@ function Cat() {
     const onRoof = useStore.getState().floor === 'rooftop'
     const reacting = ps.until > now
     const sch = catAt(Date.now() / 1000)
-    const f = follow(s, ps, me, dt, 0.5, onRoof, 1.6)
+    const f = follow(s, ps, me, dt, 0.5, onRoof, 1.6, 'cat')
     const tgt = f ? f.tgt : sch
     const nx = clampStep(s, tgt, (f ? 1.6 : 1.2) * dt)
     const moved = Math.hypot(nx.x - s.x, nx.z - s.z)
@@ -544,7 +563,10 @@ function Cat() {
       tail.current.rotation.x = -0.9 + s.loaf * 1.2
       tail.current.rotation.y = Math.sin((now / 1000) * (aegyo ? 9 : s.loaf > 0.5 ? 1.6 : 2.2)) * (0.35 + 0.2 * (1 - s.loaf)) // 꼬리 살랑
     }
-    if (head.current) head.current.rotation.z = Math.sin(now / 480) * 0.12 * (aegyo ? 1 : 0.25)
+    if (head.current) {
+      head.current.rotation.z = Math.sin(now / 480) * 0.12 * (aegyo ? 1 : 0.25)
+      head.current.rotation.x = f && f.eat ? 0.5 + Math.abs(Math.sin(now / 170)) * 0.15 : 0 // 냠냠
+    }
     const close = s.loaf > 0.6 || aegyo
     eyes.current.forEach((e) => e && (e.scale.y = close ? 0.18 : now % 4200 < 140 ? 0.15 : 1))
   })
@@ -617,14 +639,148 @@ function Cat() {
       ))}
       <Zzz on={() => st.current.loaf > 0.6} y={0.42} />
       <Hearts state={petState.cat} />
+      <LevelLook pet="cat" crownAt={[0, 0.48, 0.2]} />
     </group>
   )
 }
 export function Pets() {
+  useEffect(() => initPets(), [])
   return (
     <group>
       <Dog />
       <Cat />
+      <Poops />
+      <BowlFood />
+    </group>
+  )
+}
+
+// 👑 v54 성장 레벨: Lv.1 아기(작게) → Lv.2 쑥쑥이 → Lv.3 왕관 쓴 대장
+function LevelLook({ pet, crownAt }) {
+  const xp = useStore((s) => Math.max(0, +(s.petsDb?.[pet]?.xp || 0)))
+  const lv = levelOf(xp).lv
+  const ref = useRef()
+  useFrame(() => {
+    const p = ref.current?.parent
+    if (p) p.scale.setScalar(lv === 1 ? 0.85 : lv === 2 ? 1 : 1.12)
+  })
+  return (
+    <group ref={ref}>
+      {lv === 3 && (
+        <group position={crownAt} scale={pet === 'dog' ? 1 : 0.75}>
+          <mesh>
+            <cylinderGeometry args={[0.085, 0.075, 0.06, 10, 1, true]} />
+            <meshStandardMaterial color="#fcc419" metalness={0.7} roughness={0.25} side={THREE.DoubleSide} />
+          </mesh>
+          {Array.from({ length: 5 }, (_, i) => {
+            const a = (i / 5) * Math.PI * 2
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.075, 0.055, Math.sin(a) * 0.075]}>
+                <coneGeometry args={[0.022, 0.06, 6]} />
+                <meshStandardMaterial color="#fcc419" metalness={0.7} roughness={0.25} />
+              </mesh>
+            )
+          })}
+          <mesh position={[0, 0.0, 0.078]}>
+            <sphereGeometry args={[0.014, 8, 6]} />
+            <meshStandardMaterial color="#e03131" />
+          </mesh>
+        </group>
+      )}
+    </group>
+  )
+}
+
+// 💩 v54 응가 — 클릭해서 치우기 (청결도 ↑ · 모두에게 알림)
+function Poops() {
+  const db = useStore((s) => s.petsDb)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const iv = setInterval(() => tick((n) => n + 1), 20000)
+    return () => clearInterval(iv)
+  }, [])
+  const list = useMemo(() => poopsAt(Date.now(), db?.poop || {}), [db, tick])
+  return (
+    <group>
+      {list.map((p) => (
+        <Poop key={p.id} p={p} />
+      ))}
+    </group>
+  )
+}
+function Poop({ p }) {
+  const ref = useRef()
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.scale.y = 0.8 * (1 + Math.sin(clock.elapsedTime * 3 + p.x) * 0.06)
+  })
+  const brown = '#8d5a33'
+  return (
+    <group
+      ref={ref}
+      position={[p.x, 0.04, p.z]}
+      scale={0.8}
+      onClick={(e) => {
+        e.stopPropagation()
+        cleanPoop(p)
+      }}
+      onPointerOver={(e) => (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      {[
+        [0.0, 0.045, 0.085],
+        [0.0, 0.1, 0.065],
+        [0.0, 0.148, 0.042],
+      ].map(([x, y, r], i) => (
+        <mesh key={i} position={[x, y, 0]} scale={[1, 0.62, 1]} castShadow>
+          <sphereGeometry args={[r, 14, 10]} />
+          <meshStandardMaterial color={brown} roughness={0.55} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.185, 0]} rotation={[0, 0, 0.3]}>
+        <coneGeometry args={[0.02, 0.05, 8]} />
+        <meshStandardMaterial color={brown} roughness={0.55} />
+      </mesh>
+      {[-1, 1].map((k) => (
+        <group key={k} position={[k * 0.03, 0.105, 0.058]}>
+          <mesh>
+            <sphereGeometry args={[0.016, 8, 6]} />
+            <meshBasicMaterial color="#fff" />
+          </mesh>
+          <mesh position={[0, 0, 0.012]}>
+            <sphereGeometry args={[0.008, 6, 6]} />
+            <meshBasicMaterial color="#222" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.07, 0.072]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.014, 0.004, 6, 10, Math.PI]} />
+        <meshBasicMaterial color="#3b2210" />
+      </mesh>
+    </group>
+  )
+}
+// 🍖 밥을 주면 1분 동안 밥그릇에 사료 가득
+function BowlFood() {
+  const db = useStore((s) => s.petsDb)
+  const ref = useRef()
+  const eats = [db?.dog?.eat || 0, db?.cat?.eat || 0]
+  useFrame(() => {
+    const now = Date.now()
+    ref.current?.children.forEach((m, i) => {
+      const k = Math.max(0, 1 - (now - eats[i]) / 60000)
+      m.visible = k > 0
+      m.scale.set(1, 0.25 + k * 0.75, 1)
+    })
+  })
+  const P = PETCORNER
+  return (
+    <group ref={ref}>
+      {[[P.cushion.x - 0.9, '#b5651d'], [P.cushion.x - 0.62, '#e8a05c']].map(([x, c], i) => (
+        <mesh key={i} position={[x, 0.12, P.cushion.z + 0.55]} visible={false}>
+          <sphereGeometry args={[0.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color={c} roughness={0.9} />
+        </mesh>
+      ))}
     </group>
   )
 }

@@ -19,8 +19,9 @@ export const MOODS = [
 ]
 // 👕 꾸미기 (머리 소품)
 export const ACCESSORIES = [
-  { k: 'santa', e: '🎅', l: '산타 모자' },
-  { k: 'rudolph', e: '🦌', l: '루돌프 머리띠' },
+  { k: 'bok', e: '🧧', l: '복주머니 머리핀' }, // 🎍 v54 새해 머리 소품
+  { k: 'gat', e: '🎩', l: '갓 (선비 모자)' },
+  { k: 'ayam', e: '🎀', l: '아얌 (전통 털모자)' },
   { k: 'beanie', e: '🧶', l: '털모자' },
   { k: 'party', e: '🥳', l: '파티 모자' },
 ]
@@ -83,6 +84,22 @@ export const useStore = create((set, get) => ({
       return null
     }
   })(), // 🎅 null | 'santa' | 'rudolph'
+  // 👘 v54 의상: null(평상복) | 'hb-pink' | 'hb-sky' | 'hb-green' | 'hb-yellow'
+  outfit: (() => {
+    try {
+      const o = localStorage.getItem('archi-office-3d-outfit')
+      return /^hb-(pink|sky|green|yellow)$/.test(o || '') ? o : null
+    } catch {
+      return null
+    }
+  })(),
+  setOutfit: (o) => {
+    const next = /^hb-(pink|sky|green|yellow)$/.test(o || '') ? o : null
+    try {
+      localStorage.setItem('archi-office-3d-outfit', next || '')
+    } catch {}
+    set({ outfit: next })
+  },
   holdUntil: 0, // 커피잔을 들고 있는 시간
   lastBrew: null, // ☕ 커피 뽑기 알림 (presence로 전달) { id, at }
   coffeeToasts: [], // 동료의 커피 알림 배너
@@ -134,6 +151,10 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  inIgloo: false, // 🎋 v54 대나무숲 이글루 안
+  iglooShouts: [],
+  petsDb: null, // 🐶🐱 v54 다마고치 공동 육성
+  petPanel: null,
   snowLikes: {}, // ❤️ v52 눈사람 좋아요
   snowBest: null, // 👑 베스트 눈사람 id
   snowFocus: null, // 📍 찾아간 눈사람 표시
@@ -166,13 +187,7 @@ export const useStore = create((set, get) => ({
   iceCatch: null, // 🎣 v28 빙어 낚시 결과
   snowHits: 0,
   snowToast: null,
-  xmasOutfit: (() => {
-    try {
-      return localStorage.getItem('archi-office-3d-xmas') !== '0' // 🎄 v26 크리스마스 복장 (기본 ON)
-    } catch {
-      return true
-    }
-  })(),
+  xmasOutfit: false, // v54: 🎄 크리스마스 복장 종료
   arcadeBest: {}, // 🕹️ v22 아케이드 기록 { board: [{ who, by, score, note, at }] (좋은 순) }
   arcadeFx: null, // 🕹️ 3D 게임기 연출 { k, v, at }
   react: (e) => set({ reaction: { e, key: Date.now(), until: Date.now() + 3000 } }), // 오른쪽 아래 '오늘의 상태/기분' 팝업

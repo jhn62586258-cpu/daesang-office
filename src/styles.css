@@ -2565,3 +2565,53 @@ body.sb-open .door-portal { margin-left: calc(var(--sbw) / -2); }
 .sd-name input { width: 230px; border: 2px solid #a5d8ff; border-radius: 14px; padding: 7px 12px; font: inherit; font-weight: 800; color: #1864ab; outline: none; background: #fff; }
 .sd-name input:focus { border-color: #1c7ed6; box-shadow: 0 0 0 3px rgba(28,126,214,.15); }
 .sg-title { font-weight: 900; font-size: 14px; color: #1864ab; margin-bottom: -4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 🌿 v54 옥상 바로가기 */
+.topbar .floor-btn { border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 12.5px; color: #fff; background: linear-gradient(135deg,#51cf66,#2b8a3e); box-shadow: 0 3px 10px rgba(43,138,62,.3); }
+.topbar .floor-btn.roof { background: linear-gradient(135deg,#748ffc,#4263eb); box-shadow: 0 3px 10px rgba(66,99,235,.3); }
+.topbar .floor-btn:hover { filter: brightness(1.06); }
+.topbar .floor-btn:disabled { opacity: .6; cursor: default; }
+
+/* 👘 v54 의상 선택 */
+.dress-grid.outfit { margin-bottom: 10px; }
+.dress-grid .hb-sw { display: inline-block; width: 22px; height: 22px; border-radius: 7px; }
+
+/* 🐶🐱 v54 다마고치 상태창 */
+.pet-care { position: fixed; right: 16px; bottom: 100px; width: 310px; max-width: 92vw; background: rgba(255,253,248,.97); backdrop-filter: blur(10px); border-radius: 20px; padding: 11px 13px 10px; box-shadow: 0 12px 32px rgba(0,0,0,.2); border: 2px solid #ffe8cc; animation: pop .2s ease-out; font-size: 12px; color: #5d4a35; }
+.pc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.pc-name { font-weight: 900; font-size: 14px; color: #6b4422; display: flex; align-items: center; gap: 6px; flex: 1; }
+.pc-lv { font-size: 10.5px; font-weight: 900; border-radius: 99px; padding: 2px 8px; background: #fff4e6; color: #d9480f; }
+.pc-lv.lv2 { background: #e6fcf5; color: #0ca678; }
+.pc-lv.lv3 { background: linear-gradient(135deg,#ffe066,#fab005); color: #5c3c00; }
+.pc-sw { border: 0; background: #f8f1e7; color: #8a5a2b; border-radius: 99px; padding: 4px 9px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.pc-x { border: 0; background: #f1f3f5; color: #868e96; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: 900; }
+.pc-xp { position: relative; height: 16px; border-radius: 99px; background: #f1ebe2; overflow: hidden; margin-bottom: 7px; }
+.pc-xp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg,#ffd43b,#fab005); border-radius: 99px; transition: width .4s; }
+.pc-xp span { position: relative; display: block; text-align: center; font-size: 10.5px; font-weight: 900; line-height: 16px; color: #6b4422; }
+.pc-g { display: grid; grid-template-columns: 64px 1fr 26px; align-items: center; gap: 6px; margin: 3px 0; }
+.pc-gl { font-weight: 800; font-size: 11.5px; }
+.pc-bar { height: 10px; border-radius: 99px; background: #f1ebe2; overflow: hidden; }
+.pc-bar i { display: block; height: 100%; border-radius: 99px; transition: width .4s; }
+.pc-g b { font-size: 11px; text-align: right; color: #8a6a4a; }
+.pc-poop { margin: 6px 0 2px; background: #fff4e6; border-radius: 10px; padding: 5px 8px; font-weight: 800; font-size: 11px; color: #a0522d; }
+.pc-btns { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 5px; margin: 8px 0 7px; }
+.pc-btns button { border: 0; border-radius: 12px; padding: 8px 4px; font: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer; background: #fff0e0; color: #a0522d; }
+.pc-btns button:hover { background: #ffe3c4; }
+.pc-btns button.on { background: #51cf66; color: #fff; }
+.pc-btns button:disabled { opacity: .55; cursor: default; }
+.pc-log { background: #faf6ef; border-radius: 12px; padding: 6px 9px; font-size: 11px; line-height: 1.6; color: #6b5a48; }
+.pc-log-t { font-weight: 900; color: #8a5a2b; margin-bottom: 1px; }
+.pc-empty { color: #b0a090; }
+
+/* 🎋 v54 대나무숲 이글루 */
+.igloo-bar { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; width: min(560px, 94vw); background: rgba(244,252,227,.97); border: 2.5px solid #8ce99a; border-radius: 20px; padding: 9px 12px 10px; box-shadow: 0 12px 30px rgba(43,138,62,.22); animation: pop .2s ease-out; }
+body.sb-open .igloo-bar { margin-left: calc(var(--sbw) / -2); }
+.ib-t { font-size: 11.5px; font-weight: 800; color: #2b8a3e; margin-bottom: 6px; text-align: center; }
+.ib-row { display: flex; gap: 6px; }
+.ib-row input { flex: 1; border: 2px solid #b2f2bb; border-radius: 14px; padding: 9px 12px; font: inherit; font-size: 13.5px; outline: none; background: #fff; color: #1b4d2a; }
+.ib-row input:focus { border-color: #40c057; }
+.ib-row button { border: 0; border-radius: 14px; padding: 0 16px; background: linear-gradient(135deg,#69db7c,#2f9e44); color: #fff; font: inherit; font-weight: 900; font-size: 13.5px; cursor: pointer; }
+.ib-row button:disabled { opacity: .5; cursor: default; }
+
+body.sb-open .pet-care { right: calc(var(--sbw) + 16px); }
+@media (max-width: 640px) { .pet-care { right: 50%; transform: translateX(50%); bottom: 160px; } }

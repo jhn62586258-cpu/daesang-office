@@ -25,6 +25,7 @@ export const FISH_DECK = { x1: 20.2, x2: 27.8, z1: 5.2, z2: 8.85 } // 🎣 낚�
 // 🕹️ v47 파스텔 레트로 게임기 딱 1대 (10종 선택 팝업) + 옆에 LED 명예의 전당
 export const KIOSKS = [{ id: 'kiosk3', x: 4.35, z: 1.25, color: '#ffc9de', accent: '#f06595' }]
 export const TROPHY = { x: 8.25, z: 1.2 } // (v46 진열대 · 호환용 값)
+export const BAMBOO = { x: 19.95, z: 7.85, r: 0.78 } // 🎋 v54 대나무숲 이글루 (익명 외침 · 걸어 들어갈 수 있음)
 export const TRAMP = { x: 16.6, z: 2.2, r: 1.05, h: 0.3 } // 🤸 방방이 (반지름 · 매트 높이)
 export const SNOWPLAY = { x: 10.6, z: 1.15 } // 🦆 눈오리 메이커 스테이션
 // 🌲 v46 눈 쌓인 아담한 전나무 (구석 · 구역 사이) — s: 크기
@@ -139,11 +140,11 @@ export const roofObstacles = [
   R(11.75, 8.05, 1.5, 0.6), // 🐱 낮잠 해먹 틀
   R(19.5, 0.95, 0.35, 0.35), // 풍선 말뚝
   R(10.6, 1.15, 1.2, 0.6), // 🦆 눈오리 메이커 스테이션
+  R(BAMBOO.x + 1.1, BAMBOO.z, 0.55, 0.95), // 🎋 대나무 (이글루 안은 걸어 들어갈 수 있음)
   R(6.75, 0.85, 2.0, 0.3), // 🏆 LED 명예의 전당 (작게)
   ...KIOSKS.map((k) => R(k.x, k.z, 0.9, 0.75)), // 🕹️ 파스텔 게임기
   ...FIRS.map((f) => R(f.x, f.z, 0.6 * f.s, 0.6 * f.s)), // 🌲 전나무
   ...LAMPS.map(([x, z]) => R(x, z, 0.25, 0.25)), // 💡 정원등
-  R(MINI_TREE.x, MINI_TREE.z, 0.6, 0.6), // 🎄 아담한 트리
   R(SNACK.x, SNACK.z, SNACK.w, SNACK.d), // 🏮 포장마차
   ...ONSEN.map((p) => R(p.x, p.z, p.w + 0.15, p.d + 0.15)), // ♨️ 온천
   R(1.15, 7.4, 0.6, 2.7), // 족욕 존 나무 벤치(서쪽)
@@ -154,6 +155,7 @@ export const roofObstacles = [
 ]
 
 export function roofZone(x, z) {
+  if (Math.hypot(x - BAMBOO.x, z - BAMBOO.z) < BAMBOO.r + 0.5) return '🎋 옥상 · 대나무숲 이글루'
   const inR = (r) => x > r.x1 && x < r.x2 && z > r.z1 && z < r.z2
   for (const p of ONSEN) if (Math.abs(x - p.x) < p.w / 2 + 0.8 && Math.abs(z - p.z) < p.d / 2 + 0.9) return `♨️ 옥상 · ${{ rock: '바위 노천탕', hinoki: '히노끼탕', yuzu: '유자탕', grand: '편백나무 대욕탕' }[p.style]}`
   if (x > 20.0) {

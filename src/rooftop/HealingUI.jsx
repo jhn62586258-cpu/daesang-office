@@ -1,44 +1,113 @@
 // 🌨️ v32 겨울 힐링 공간 화면 — 🐾 펫 버튼 · 🍡 마시멜로 게이지 · 🌠 별똥별 밤하늘
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore, live } from '../store'
-import { petLive, petAct, PET_NAMES, mallowK, MALLOW_CYCLE, crackle, makeWish, chime, sparkleSfx } from './healing'
+import { petLive, PET_NAMES, mallowK, MALLOW_CYCLE, crackle, makeWish, chime, sparkleSfx } from './healing'
+import { petStats, levelOf, LEVELS, feedPet, walkPet, patPet } from './pets'
+import { getSessionKey } from '../net'
 
-/* ───────── 🐾 펫 가까이 가면 버튼 ───────── */
+/* ───────── 🐾 v54 다마고치 상태창: 가까이 가거나 펫을 클릭하면 ───────── */
 export function PetHUD() {
   const roofAct = useStore((s) => s.roofAct)
   const msg = useStore((s) => s.petMsg)
+  const panel = useStore((s) => s.petPanel)
   const [near, setNear] = useState(null)
   useEffect(() => {
     const iv = setInterval(() => {
       const p = live.player
       let best = null
-      let bd = 1.45
+      let bd = 1.6
       for (const k of ['dog', 'cat']) {
         const d = Math.hypot(p.x - petLive[k].x, p.z - petLive[k].z)
         if (d < bd) (bd = d), (best = k)
       }
       setNear(best)
-    }, 200)
+      // 클릭으로 연 상태창은 펫 구역에서 멀어지면 닫힘
+      const pp = useStore.getState().petPanel
+      if (pp && Math.hypot(p.x - petLive[pp].x, p.z - petLive[pp].z) > 5.5 && !walkingMine(pp)) useStore.getState().set({ petPanel: null })
+    }, 250)
     return () => clearInterval(iv)
   }, [])
-  const show = near && !roofAct
+  const pet = panel || near
+  const show = pet && !roofAct
   if (!show && !msg) return null
   return (
     <div className="pet-hud">
       {msg && <div className="pet-msg">{msg}</div>}
-      {show && (
-        <div className="pet-card">
-          <div className="pet-name">{near === 'dog' ? `🐶 골든리트리버 ${PET_NAMES.dog}` : `🐱 아기 고양이 ${PET_NAMES.cat}`}</div>
-          <div className="rh-btns">
-            <button className="main" onClick={() => petAct(near, 'pat')}>
-              🐾 쓰다듬기
-            </button>
-            <button className="treat" onClick={() => petAct(near, 'treat')}>
-              {near === 'dog' ? '🦴 간식 주기' : '🐟 츄르 주기'}
-            </button>
-          </div>
+      {show && <PetCare pet={pet} />}
+    </div>
+  )
+}
+function walkingMine(pet) {
+  const w = useStore.getState().petsDb?.[pet]?.walk
+  return !!(w && w.until > Date.now() && w.sk === getSessionKey())
+}
+function Gauge({ e, l, v, c }) {
+  return (
+    <div className="pc-g">
+      <span className="pc-gl">
+        {e} {l}
+      </span>
+      <div className="pc-bar">
+        <i style={{ width: `${Math.round(v)}%`, background: v < 25 ? '#fa5252' : c }} />
+      </div>
+      <b>{Math.round(v)}</b>
+    </div>
+  )
+}
+function PetCare({ pet }) {
+  const db = useStore((s) => s.petsDb)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const iv = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(iv)
+  }, [])
+  const s = petStats(db, pet)
+  const lv = levelOf(s.xp)
+  const next = LEVELS.find((x) => x.lv === lv.lv + 1)
+  const prog = next ? (s.xp - lv.need) / (next.need - lv.need) : 1
+  const logs = Object.values(db?.log || {})
+    .filter((e) => e && e.t)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 3)
+  const walking = s.walk
+  const mine = walking && walking.sk === getSessionKey()
+  const left = walking ? Math.max(0, Math.ceil((walking.until - Date.now()) / 1000)) : 0
+  const other = pet === 'dog' ? 'cat' : 'dog'
+  return (
+    <div className="pet-care">
+      <div className="pc-head">
+        <div className="pc-name">
+          {pet === 'dog' ? '🐶' : '🐱'} {PET_NAMES[pet]}
+          <span className={'pc-lv lv' + lv.lv}>
+            {lv.lv === 3 ? '👑 ' : ''}Lv.{lv.lv} {lv.name}
+          </span>
         </div>
-      )}
+        <button className="pc-sw" onClick={() => useStore.getState().set({ petPanel: other })} title="다른 펫 보기">
+          {other === 'dog' ? '🐶' : '🐱'} {PET_NAMES[other]} ›
+        </button>
+        <button className="pc-x" onClick={() => useStore.getState().set({ petPanel: null })} aria-label="닫기">
+          ✕
+        </button>
+      </div>
+      <div className="pc-xp" title={next ? `다음 레벨까지 ${next.need - s.xp} 경험치` : '최고 레벨!'}>
+        <i style={{ width: `${Math.round(prog * 100)}%` }} />
+        <span>{next ? `성장 ${s.xp} / ${next.need}` : `성장 ${s.xp} · 최고 레벨 달성!`}</span>
+      </div>
+      <Gauge e="🍖" l="포만감" v={s.full} c="#ffa94d" />
+      <Gauge e="🫧" l="청결도" v={s.clean} c="#4dabf7" />
+      <Gauge e="💗" l="기분" v={s.mood} c="#f783ac" />
+      {s.poops > 0 && <div className="pc-poop">💩 응가 {s.poops}개가 있어요 — 바닥의 응가를 클릭해서 치워 주세요!</div>}
+      <div className="pc-btns">
+        <button onClick={() => feedPet(pet)}>{pet === 'dog' ? '🍖 밥/간식' : '🐟 밥/츄르'}</button>
+        <button className={mine ? 'on' : ''} disabled={walking && !mine} onClick={() => walkPet(pet)} title={walking && !mine ? `${walking.by}님과 산책 중` : ''}>
+          {mine ? `🦮 산책 중 ${left}초 · 그만` : walking ? `🦮 ${walking.by.split(' ')[0]}님과 산책 중` : '🦮 옥상 산책'}
+        </button>
+        <button onClick={() => patPet(pet)}>👋 쓰다듬기</button>
+      </div>
+      <div className="pc-log">
+        <div className="pc-log-t">📒 최근 돌봄 일지</div>
+        {logs.length ? logs.map((e, i) => <div key={i}>{e.t}</div>) : <div className="pc-empty">아직 기록이 없어요 — 첫 돌봄을 해 주세요!</div>}
+      </div>
     </div>
   )
 }
