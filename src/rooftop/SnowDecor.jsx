@@ -40,6 +40,7 @@ function Editor({ man }) {
     fp: man.dv ? man.fp : 'carrot',
     hd: man.dv ? man.hd : 'stick',
     f: man.dv ? man.f : '',
+    nm: man.nm || '',
   }))
   // 3D 눈사람 즉시 미리보기
   useEffect(() => {
@@ -125,6 +126,18 @@ function Editor({ man }) {
         </button>
         <h2>🎨 나만의 눈사람 꾸미기</h2>
         <p className="sd-owner">⛄ {owner}의 눈사람</p>
+        {mine && (
+          <label className="sd-name">
+            🏷️ 이름
+            <input
+              value={d.nm}
+              maxLength={12}
+              placeholder="예: 눈송이, 칼퇴요정 (12자)"
+              onChange={(ev) => setD((o) => ({ ...o, nm: ev.target.value }))}
+              onKeyDown={(ev) => ev.stopPropagation()}
+            />
+          </label>
+        )}
         <div className="sd-body">
           {/* 왼쪽: 얼굴 그리기 */}
           <section className="sd-left">

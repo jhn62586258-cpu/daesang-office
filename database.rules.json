@@ -1037,6 +1037,9 @@
         },
         "u": {
           ".validate": "newData.val() === auth.uid"
+        },
+        "nm": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
         }
       }
     },

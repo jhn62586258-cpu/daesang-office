@@ -59,6 +59,7 @@ function Gallery() {
                 <div key={e.id} data-id={e.id} className={'sg-card' + (e.id === best ? ' best' : '') + (e.id === focus ? ' focus' : '')}>
                   {e.id === best && <span className="sg-crown">👑 베스트 눈사람</span>}
                   <Snapshot e={e} />
+                  {e.nm && <div className="sg-title">“{e.nm}”</div>}
                   <div className="sg-name">
                     {e.by || '이름 없는 직원'}
                     {isMine(e) && <em>내 눈사람</em>}

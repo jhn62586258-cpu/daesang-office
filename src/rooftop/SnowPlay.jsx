@@ -45,6 +45,7 @@ function normalize(id, e) {
     it.scf = DECOR.scf.some((o) => o.id === e.scf) ? e.scf : 'red'
     it.fp = DECOR.fp.some((o) => o.id === e.fp) ? e.fp : 'basic'
     it.hd = DECOR.hd.some((o) => o.id === e.hd) ? e.hd : 'stick'
+    it.nm = typeof e.nm === 'string' ? e.nm.replace(/[\n\r]/g, ' ').trim().slice(0, 12) : '' // 🏷️ v53 눈사람 이름
     it.f = typeof e.f === 'string' && e.f.startsWith('data:image/') && e.f.length < 80000 ? e.f : ''
   }
   return it.k === 'stroke' && !(it.p && it.p.length > 1) ? null : it
@@ -85,7 +86,7 @@ function shareFail(what, err) {
 }
 // 🎨 눈사람 꾸미기 저장: 내 화면 즉시 → DB
 export function decorateSnowman(id, d) {
-  const patch = { hat: d.hat, scf: d.scf, fp: d.fp, hd: d.hd, f: d.f || '', dv: Date.now() }
+  const patch = { hat: d.hat, scf: d.scf, fp: d.fp, hd: d.hd, f: d.f || '', nm: String(d.nm || '').trim().slice(0, 12), dv: Date.now() }
   localPatches.set(id, patch)
   publish()
   Promise.resolve(dbUpdate(`roof_snowplay/${id}`, patch)).catch((err) => shareFail('꾸미기 저장', err))
@@ -584,14 +585,14 @@ function faceTex(url) {
   return t
 }
 const nameTexCache = new Map()
-function nameTex(by, crown) {
-  const key = (crown ? '👑' : '') + by
+function nameTex(by, crown, nm) {
+  const key = (crown ? '👑' : '') + by + '|' + (nm || '')
   if (nameTexCache.has(key)) return nameTexCache.get(key)
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 96
   const g = c.getContext('2d')
-  const txt = `${crown ? '👑 ' : '⛄ '}${by}의 눈사람`
+  const txt = nm ? `${crown ? '👑 ' : '⛄ '}${nm} · ${by}` : `${crown ? '👑 ' : '⛄ '}${by}의 눈사람`
   g.font = `800 38px ${FONT}`
   const w = Math.min(500, g.measureText(txt).width + 44)
   g.fillStyle = crown ? 'rgba(255,249,219,0.97)' : 'rgba(255,255,255,0.94)'
@@ -607,6 +608,7 @@ function nameTex(by, crown) {
   g.fillText(txt, 256, 49, 470)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
+  if (nameTexCache.size > 80) nameTexCache.delete(nameTexCache.keys().next().value)
   nameTexCache.set(key, t)
   return t
 }
@@ -790,7 +792,7 @@ function BuiltSnowman({ e }) {
       {/* 🏷️ 만든 사람 이름표 */}
       {e.by && (
         <sprite position={[0, headY + H * hatTop + 0.17, 0]} scale={[1.05, 0.2, 1]} renderOrder={5}>
-          <spriteMaterial map={nameTex(e.by, best)} transparent depthWrite={false} />
+          <spriteMaterial map={nameTex(e.by, best, (draft ? draft.nm : e.nm) || '')} transparent depthWrite={false} />
         </sprite>
       )}
       {focus && <FocusArrow y={headY + H * hatTop + 0.45} />}
