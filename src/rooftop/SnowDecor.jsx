@@ -2,7 +2,7 @@
 //   고르는 즉시 옥상 3D 눈사람에 미리보기 → [완성하기]로 저장 (모두에게 보임)
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { DECOR, decorateSnowman } from './SnowPlay'
+import { DECOR, decorateSnowman, deleteSnowman, isMine } from './SnowPlay'
 
 const SIZE = 256 // 얼굴 그림 해상도 (저장 용량을 작게)
 const BRUSHES = [
@@ -32,6 +32,8 @@ function Editor({ man }) {
   const drawing = useRef(null)
   const [brush, setBrush] = useState('coal')
   const [eraser, setEraser] = useState(false)
+  const [askDel, setAskDel] = useState(false)
+  const mine = isMine(man)
   const [d, setD] = useState(() => ({
     hat: man.dv ? man.hat : 'santa',
     scf: man.dv ? man.scf : 'red',
@@ -163,6 +165,22 @@ function Editor({ man }) {
           </section>
         </div>
         <div className="sd-foot">
+          {mine &&
+            (askDel ? (
+              <span className="sd-del-ask">
+                정말 녹일까요?
+                <button className="sd-del yes" onClick={() => (deleteSnowman(man.id), close())}>
+                  🗑️ 삭제
+                </button>
+                <button className="sd-del no" onClick={() => setAskDel(false)}>
+                  아니요
+                </button>
+              </span>
+            ) : (
+              <button className="sd-del" onClick={() => setAskDel(true)}>
+                🗑️ 내 눈사람 삭제하기
+              </button>
+            ))}
           <button className="sd-cancel" onClick={close}>
             취소
           </button>

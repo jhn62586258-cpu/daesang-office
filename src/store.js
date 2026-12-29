@@ -134,6 +134,10 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  snowLikes: {}, // ❤️ v52 눈사람 좋아요
+  snowBest: null, // 👑 베스트 눈사람 id
+  snowFocus: null, // 📍 찾아간 눈사람 표시
+  snowGalleryFocus: null,
   snowDecor: null, // 🎨 v51 꾸미는 눈사람 id
   snowDecorDraft: null, // 🎨 꾸미기 미리보기
   snowShareErr: null, // 🔒 v50 눈밭 공유 실패 (Firebase 규칙 미게시)

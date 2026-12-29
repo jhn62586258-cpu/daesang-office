@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
-import { dbOn, dbSet, dbRemove, dbUpdate, newKey } from '../db'
+import { dbOn, dbSet, dbRemove, dbUpdate, newKey, myUid } from '../db'
 import { ROOF, TRAMP, SNOWPLAY, roofObstacles } from './layout'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
@@ -35,6 +35,7 @@ function normalize(id, e) {
     h: +e.h ? clampR(+e.h) : 0, // 눈사람 머리 반지름
     p: e.k === 'stroke' ? (Array.isArray(e.p) ? e.p : typeof e.p === 'string' ? parseStroke(e.p) : null) : null, // ✍️ 손글씨 궤적
     by: typeof e.by === 'string' ? e.by.slice(0, 20) : '',
+    u: typeof e.u === 'string' ? e.u.slice(0, 64) : '', // v52 만든 사람 uid (내 것만 정리 · 삭제)
     at: +e.at || 0,
   }
   if (e.k === 'man' && +e.dv) {
@@ -58,7 +59,11 @@ function publish() {
   useStore.getState().set({ snowPlay: list })
 }
 // 새 물건: 화면에 즉시 → DB 저장 (실패해도 화면에는 남음)
+// 👤 v52 내 것인지: uid 로 판단 (예전 물건은 이름으로)
+export const isMine = (e) => (e.u ? e.u === myUid() : !!e.by && e.by === myName())
 function putItem(raw) {
+  raw = { ...raw, u: myUid() || undefined }
+  if (!raw.u) delete raw.u
   const id = newKey()
   const it = normalize(id, raw)
   if (!it) return null
@@ -204,12 +209,88 @@ export function clearSnow() {
   snowLive.drawing = false
   live.camLock = false
   if (useStore.getState().snowTool === 'roll') snowLive.ball = { ...snowLive.ball, r: 0.09 } // 굴리던 눈덩이도 처음 크기로
-  localItems.clear()
-  localPatches.clear()
-  dbItems = []
-  useStore.getState().set({ snowPlay: [], snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
-  dbRemove('roof_snowplay')
-  toast('🧹 눈밭을 깨끗하게 정리했어요')
+  // v52: 내가 만든 것(눈글씨 · 눈오리 · 눈덩이 · 눈사람) + 주인 없는 예전 글씨/눈오리만 정리 — 남의 눈사람은 보호
+  const list = useStore.getState().snowPlay || []
+  const mine = list.filter((e) => isMine(e) || (!e.u && !e.by && e.k !== 'man'))
+  const kept = list.length - mine.length
+  for (const e of mine) {
+    removedIds.add(e.id)
+    localItems.delete(e.id)
+    localPatches.delete(e.id)
+    Promise.resolve(dbRemove(`roof_snowplay/${e.id}`)).catch((err) => shareFail('정리', err))
+  }
+  publish()
+  useStore.getState().set({ snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
+  toast(mine.length ? `🧹 내가 만든 ${mine.length}개를 정리했어요${kept ? ` (다른 사람 것 ${kept}개는 그대로)` : ''}` : '🧹 정리할 내 눈놀이가 없어요')
+}
+// 🗑️ 내 눈사람 하나만 삭제
+export function deleteSnowman(id) {
+  const e = (useStore.getState().snowPlay || []).find((x) => x.id === id)
+  if (!e || !isMine(e)) return toast('🔒 내가 만든 눈사람만 지울 수 있어요')
+  dropItem(id)
+  toast('🗑️ 눈사람을 녹였어요… 안녕 ⛄')
+}
+
+/* ───────── ❤️ 눈사람 좋아요 (roof_snowlikes/{눈사람id}/{uid}: true) ───────── */
+let likesStarted = false
+const likePatch = new Map() // 'man|uid' → true/false (DB 반영 전 내 화면 우선)
+let likesDb = {}
+function publishLikes() {
+  const out = {}
+  for (const [m, v] of Object.entries(likesDb || {})) out[m] = { ...(v || {}) }
+  for (const [k, v] of likePatch) {
+    const [m, u] = k.split('|')
+    out[m] ||= {}
+    if (v) out[m][u] = true
+    else delete out[m][u]
+  }
+  useStore.getState().set({ snowLikes: out })
+}
+export function initSnowLikes() {
+  if (likesStarted) return
+  likesStarted = true
+  dbOn('roof_snowlikes', (v) => {
+    likesDb = v && typeof v === 'object' ? v : {}
+    for (const [k, val] of [...likePatch]) {
+      const [m, u] = k.split('|')
+      if (!!likesDb?.[m]?.[u] === val) likePatch.delete(k)
+    }
+    publishLikes()
+  })
+}
+export function toggleLike(manId) {
+  const u = myUid()
+  if (!u) return
+  const on = !useStore.getState().snowLikes?.[manId]?.[u]
+  likePatch.set(manId + '|' + u, on)
+  publishLikes()
+  if (on) pop()
+  Promise.resolve(on ? dbSet(`roof_snowlikes/${manId}/${u}`, true) : dbRemove(`roof_snowlikes/${manId}/${u}`)).catch((err) => shareFail('좋아요', err))
+}
+export const likeCount = (likes, id) => Object.keys(likes?.[id] || {}).length
+// 👑 베스트 눈사람: 좋아요 1개 이상 중 최다 (동점이면 먼저 만든 눈사람)
+export function bestSnowmanId(list, likes) {
+  let best = null
+  let bc = 0
+  for (const e of list) {
+    if (e.k !== 'man') continue
+    const c = likeCount(likes, e.id)
+    if (c > bc || (c === bc && c > 0 && best && e.at < best.at)) (best = e), (bc = c)
+  }
+  return best ? best.id : null
+}
+// 📍 찾아가기: 눈사람 정면 앞으로 순간이동 + 위에 화살표 표시
+export function visitSnowman(id) {
+  const e = (useStore.getState().snowPlay || []).find((x) => x.id === id)
+  if (!e) return
+  const p = live.player
+  // 눈사람 옆(오른쪽 → 막혔으면 왼쪽 → 앞)에 서서 바라보기 — 카메라에 얼굴이 가리지 않게
+  const off = e.b + 0.7
+  const spots = [[e.x + off, e.z + 0.15], [e.x - off, e.z + 0.15], [e.x, e.z + off + 0.2], [e.x, e.z - off]]
+  const [x, z] = spots.find(([a, b]) => onSnow(a, b, 0.05)) || spots[0]
+  Object.assign(p, { x, z, rot: Math.atan2(e.x - x, e.z - z), vy: 0, y: 0 })
+  live.target = null
+  useStore.getState().set({ modal: null, snowFocus: { id, at: Date.now() } })
 }
 
 /* ───────── ⛄ 눈덩이 굴리기 → 두 덩이 합체 ───────── */
@@ -503,17 +584,18 @@ function faceTex(url) {
   return t
 }
 const nameTexCache = new Map()
-function nameTex(by) {
-  if (nameTexCache.has(by)) return nameTexCache.get(by)
+function nameTex(by, crown) {
+  const key = (crown ? '👑' : '') + by
+  if (nameTexCache.has(key)) return nameTexCache.get(key)
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 96
   const g = c.getContext('2d')
-  const txt = `⛄ ${by}의 눈사람`
+  const txt = `${crown ? '👑 ' : '⛄ '}${by}의 눈사람`
   g.font = `800 38px ${FONT}`
   const w = Math.min(500, g.measureText(txt).width + 44)
-  g.fillStyle = 'rgba(255,255,255,0.94)'
-  g.strokeStyle = '#a5d8ff'
+  g.fillStyle = crown ? 'rgba(255,249,219,0.97)' : 'rgba(255,255,255,0.94)'
+  g.strokeStyle = crown ? '#fcc419' : '#a5d8ff'
   g.lineWidth = 5
   g.beginPath()
   g.roundRect(256 - w / 2, 14, w, 66, 33)
@@ -525,7 +607,7 @@ function nameTex(by) {
   g.fillText(txt, 256, 49, 470)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  nameTexCache.set(by, t)
+  nameTexCache.set(key, t)
   return t
 }
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc']
@@ -533,6 +615,8 @@ function BuiltSnowman({ e }) {
   const ref = useRef()
   const draft = useStore((s) => (s.snowDecorDraft && s.snowDecorDraft.id === e.id ? s.snowDecorDraft : null))
   const d = draft || (e.dv ? e : null) // 꾸미는 중이면 미리보기, 아니면 저장된 꾸미기
+  const best = useStore((s) => s.snowBest === e.id)
+  const focus = useStore((s) => s.snowFocus && s.snowFocus.id === e.id && Date.now() - s.snowFocus.at < 6000)
   const B = e.b
   const H = e.h
   const headY = B * 1.84 + H * 0.88
@@ -549,7 +633,8 @@ function BuiltSnowman({ e }) {
   const hatTop = { santa: 1.75, beanie: 1.6, pot: 1.45, antler: 1.7, none: 1.15 }[hat] || 1.3
   const click = (ev) => {
     ev.stopPropagation()
-    openSnowDecor(e.id)
+    if (isMine(e)) openSnowDecor(e.id)
+    else useStore.getState().set({ modal: 'snowGallery', snowGalleryFocus: e.id }) // 남의 눈사람은 구경 · 좋아요
   }
   return (
     <group position={[e.x, 0.035, e.z]} rotation={[0, e.r, 0]}>
@@ -705,10 +790,27 @@ function BuiltSnowman({ e }) {
       {/* 🏷️ 만든 사람 이름표 */}
       {e.by && (
         <sprite position={[0, headY + H * hatTop + 0.17, 0]} scale={[1.05, 0.2, 1]} renderOrder={5}>
-          <spriteMaterial map={nameTex(e.by)} transparent depthWrite={false} />
+          <spriteMaterial map={nameTex(e.by, best)} transparent depthWrite={false} />
         </sprite>
       )}
+      {focus && <FocusArrow y={headY + H * hatTop + 0.45} />}
     </group>
+  )
+}
+function FocusArrow({ y }) {
+  const ref = useRef()
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    ref.current.position.y = y + Math.abs(Math.sin(clock.elapsedTime * 4)) * 0.12
+    ref.current.rotation.y = clock.elapsedTime * 2
+    const f = useStore.getState().snowFocus
+    if (!f || Date.now() - f.at > 6000) useStore.getState().set({ snowFocus: null })
+  })
+  return (
+    <mesh ref={ref} rotation={[Math.PI, 0, 0]}>
+      <coneGeometry args={[0.09, 0.2, 4]} />
+      <meshStandardMaterial color="#ff6b6b" emissive="#ff6b6b" emissiveIntensity={0.5} />
+    </mesh>
   )
 }
 function SnowHat({ kind, H }) {
@@ -952,7 +1054,12 @@ const scratch = () => tone(900, 0.06, 'triangle', 0.02, 600)
 
 export function SnowPlayLayer() {
   const list = useStore((s) => s.snowPlay) || []
-  useEffect(() => initSnowPlay(), [])
+  useEffect(() => (initSnowPlay(), initSnowLikes()), [])
+  const likes = useStore((s) => s.snowLikes)
+  const bestId = useMemo(() => bestSnowmanId(list, likes), [list, likes])
+  useEffect(() => {
+    if (useStore.getState().snowBest !== bestId) useStore.getState().set({ snowBest: bestId })
+  }, [bestId])
   return (
     <group>
       {list.map((e) =>
@@ -1144,7 +1251,10 @@ export function SnowPlayBar() {
         <button className={tool === 'draw' ? 'on' : ''} onClick={() => setSnowTool(tool === 'draw' ? null : 'draw')}>
           ✍️ 글씨
         </button>
-        <button className="clear" onClick={once(clearSnow)}>
+        <button className="gallery" onClick={() => useStore.getState().set({ modal: 'snowGallery', snowGalleryFocus: null })}>
+          👀 눈사람 구경하기
+        </button>
+        <button className="clear" onClick={once(clearSnow)} title="내가 만든 눈글씨 · 눈오리 · 눈사람만 정리돼요">
           🧹 눈밭 정리
         </button>
         {shareErr && (

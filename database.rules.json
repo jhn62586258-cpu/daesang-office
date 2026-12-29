@@ -975,12 +975,11 @@
     },
     "roof_snowplay": {
       ".read": "auth != null",
-      ".write": "auth != null && !newData.exists()",
       ".indexOn": [
         "at"
       ],
       "$id": {
-        ".write": "auth != null",
+        ".write": "auth != null && (!data.exists() || !data.child('u').exists() || data.child('u').val() === auth.uid || (data.child('k').val() === 'ball' && !newData.exists()))",
         ".validate": "!newData.exists() || newData.hasChildren(['k','x','z','at'])",
         "k": {
           ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text' || newData.val() === 'ball' || newData.val() === 'stroke'"
@@ -1035,6 +1034,18 @@
         },
         "dv": {
           ".validate": "newData.isNumber()"
+        },
+        "u": {
+          ".validate": "newData.val() === auth.uid"
+        }
+      }
+    },
+    "roof_snowlikes": {
+      ".read": "auth != null",
+      "$man": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isBoolean()"
         }
       }
     }

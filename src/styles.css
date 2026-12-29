@@ -2529,3 +2529,33 @@ body.sb-open .door-portal { margin-left: calc(var(--sbw) / -2); }
 .sd-cancel { border: 0; background: #f1f3f5; color: #495057; border-radius: 14px; padding: 10px 22px; font-weight: 900; cursor: pointer; }
 .sd-done { border: 0; background: linear-gradient(135deg,#4dabf7,#1c7ed6); color: #fff; border-radius: 14px; padding: 10px 30px; font-weight: 900; font-size: 15px; cursor: pointer; box-shadow: 0 6px 16px rgba(28,126,214,.35); }
 @media (max-width: 680px) { .sd-body { grid-template-columns: 1fr; } .sd-face { width: 230px; height: 230px; } }
+
+/* 👀 v52 눈사람 전시회 · 🗑️ 삭제 */
+.snowplay-bar button.gallery { background: #fff0f6; color: #a61e4d; }
+.snowplay-bar button.gallery:hover { background: #ffdeeb; }
+.sd-del { border: 0; background: #fff5f5; color: #c92a2a; border-radius: 14px; padding: 10px 16px; font-weight: 900; cursor: pointer; margin-right: auto; }
+.sd-del-ask { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-weight: 900; color: #c92a2a; }
+.sd-del.yes { background: #fa5252; color: #fff; margin: 0; padding: 8px 12px; }
+.sd-del.no { background: #f1f3f5; color: #495057; margin: 0; padding: 8px 12px; }
+.sg-modal { position: relative; width: min(880px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: linear-gradient(180deg,#f3f9ff,#fff 30%); border-radius: 26px; border: 3px solid #d0ebff; box-shadow: 0 20px 60px rgba(20,50,90,.3); padding: 20px 22px 18px; color: #1c3d5a; font-size: 13px; }
+.sg-modal h2 { margin: 0; text-align: center; font-size: 21px; font-weight: 900; color: #1864ab; }
+.sg-sub { margin: 4px 0 10px; text-align: center; color: #5c7cfa; font-weight: 700; font-size: 12.5px; }
+.sg-sort { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 12px; }
+.sg-sort button { border: 2px solid #e3eefa; background: #fff; border-radius: 14px; padding: 5px 12px; font-weight: 800; cursor: pointer; color: #1c3d5a; font: inherit; font-weight: 800; }
+.sg-sort button.on { border-color: #1c7ed6; background: #e7f5ff; color: #1864ab; }
+.sg-sort span { color: #74a0c8; font-weight: 700; margin-left: 4px; }
+.sg-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; padding: 6px 4px 4px; }
+.sg-card { position: relative; background: #fff; border: 2px solid #e3eefa; border-radius: 18px; padding: 8px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(30,60,110,.07); }
+.sg-card.best { border-color: #fcc419; box-shadow: 0 0 0 3px rgba(252,196,25,.3), 0 6px 16px rgba(180,130,0,.15); background: linear-gradient(180deg,#fff9db,#fff 40%); }
+.sg-card.focus { outline: 3px solid #ff8787; outline-offset: 2px; }
+.sg-crown { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: linear-gradient(135deg,#ffd43b,#fab005); color: #5c3c00; font-weight: 900; font-size: 11.5px; padding: 3px 10px; border-radius: 99px; box-shadow: 0 3px 8px rgba(180,130,0,.3); z-index: 1; }
+.sg-snap { width: 100%; aspect-ratio: 200 / 230; border-radius: 12px; }
+.sg-name { font-weight: 900; font-size: 13px; color: #1c3d5a; display: flex; align-items: center; gap: 5px; }
+.sg-name em { font-style: normal; font-size: 10.5px; background: #e7f5ff; color: #1c7ed6; border-radius: 8px; padding: 1px 6px; }
+.sg-btns { display: flex; gap: 5px; width: 100%; }
+.sg-btns button { flex: 1; border: 0; border-radius: 12px; padding: 7px 4px; font: inherit; font-weight: 800; font-size: 12px; cursor: pointer; background: #f1f8ff; color: #1c4f82; }
+.sg-btns button.like { background: #fff0f6; color: #c2255c; }
+.sg-btns button.like.on { background: #ff8fab; color: #fff; }
+.sg-btns button b { font-size: 13px; }
+.sg-edit { border: 0; background: none; color: #74a0c8; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.sg-empty { text-align: center; padding: 40px 10px; color: #5c7cfa; font-weight: 800; line-height: 1.8; }

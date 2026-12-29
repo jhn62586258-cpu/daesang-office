@@ -1,3 +1,4 @@
+import { SnowGalleryModal } from './SnowGallery'
 import { SnowDecorModal } from './SnowDecor'
 import { SnowPlayBar, makeDuck, setSnowTool, clearSnow } from './SnowPlay'
 // 🌿 비밀 옥상 정원 화면 (엘리베이터 · 텃밭 · 낙서 칠판 · 멍때리기 · 풍선 비행 · 족욕 · 🕹️ 아케이드)
@@ -128,6 +129,7 @@ export function RooftopUI() {
       {floor === 'rooftop' && !zen && !roofMode && !modal && <PetHUD />}
       {floor === 'rooftop' && !zen && !roofMode && !modal && !roofAct && <SnowPlayBar />}
       {floor === 'rooftop' && <SnowDecorModal />}
+      {floor === 'rooftop' && <SnowGalleryModal />}
       {floor === 'rooftop' && roofAct === 'stargaze' && <StarSky />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (
