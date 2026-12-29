@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
-import { dbOn, dbSet, dbRemove, newKey } from '../db'
+import { dbOn, dbSet, dbRemove, dbUpdate, newKey } from '../db'
 import { ROOF, TRAMP, SNOWPLAY, roofObstacles } from './layout'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
@@ -37,12 +37,24 @@ function normalize(id, e) {
     by: typeof e.by === 'string' ? e.by.slice(0, 20) : '',
     at: +e.at || 0,
   }
+  if (e.k === 'man' && +e.dv) {
+    // 🎨 v51 눈사람 꾸미기
+    it.dv = +e.dv
+    it.hat = DECOR.hat.some((o) => o.id === e.hat) ? e.hat : 'none'
+    it.scf = DECOR.scf.some((o) => o.id === e.scf) ? e.scf : 'red'
+    it.fp = DECOR.fp.some((o) => o.id === e.fp) ? e.fp : 'basic'
+    it.hd = DECOR.hd.some((o) => o.id === e.hd) ? e.hd : 'stick'
+    it.f = typeof e.f === 'string' && e.f.startsWith('data:image/') && e.f.length < 80000 ? e.f : ''
+  }
   return it.k === 'stroke' && !(it.p && it.p.length > 1) ? null : it
 }
+const localPatches = new Map() // id → 꾸미기 패치 (DB 반영 전까지 내 화면 우선)
 function publish() {
   const seen = new Set(dbItems.map((e) => e.id))
   for (const id of seen) localItems.delete(id) // DB 에 올라왔으면 로컬 사본은 정리
-  const list = [...dbItems, ...localItems.values()].filter((e) => !removedIds.has(e.id)).sort((a, b) => a.at - b.at).slice(-400)
+  for (const e of dbItems) if (localPatches.has(e.id) && e.dv === localPatches.get(e.id).dv) localPatches.delete(e.id)
+  const list = [...dbItems, ...localItems.values()]
+    .map((e) => (localPatches.has(e.id) ? normalize(e.id, { ...e, ...localPatches.get(e.id) }) || e : e)).filter((e) => !removedIds.has(e.id)).sort((a, b) => a.at - b.at).slice(-400)
   useStore.getState().set({ snowPlay: list })
 }
 // 새 물건: 화면에 즉시 → DB 저장 (실패해도 화면에는 남음)
@@ -54,9 +66,53 @@ function putItem(raw) {
   publish()
   const data = { ...raw }
   if (Array.isArray(data.p)) data.p = data.p.map(([a, b]) => a + ',' + b).join(';')
-  Promise.resolve(dbSet(`roof_snowplay/${id}`, data)).catch((err) => console.warn('[눈놀이] 저장 실패 — database.rules.json 의 roof_snowplay 규칙을 확인해 주세요', err))
+  Promise.resolve(dbSet(`roof_snowplay/${id}`, data))
+    .then(() => useStore.getState().snowShareErr && useStore.getState().set({ snowShareErr: null }))
+    .catch((err) => shareFail('저장', err))
   return it
 }
+// v50: 서버(Firebase)가 저장 · 읽기를 막으면 → 눈놀이 바에 '🔒 나만 보여요' 경고 + 안내
+function shareFail(what, err) {
+  console.warn(`[눈놀이] ${what} 실패 — Firebase 콘솔 > Realtime Database > 규칙에 database.rules.json 의 roof_snowplay 를 게시해 주세요`, err)
+  if (useStore.getState().snowShareErr) return
+  useStore.getState().set({ snowShareErr: String(err?.code || err?.message || err).slice(0, 80) })
+  toast('🔒 눈밭 공유가 서버 규칙에 막혀 있어요 — 지금은 나만 보여요')
+}
+// 🎨 눈사람 꾸미기 저장: 내 화면 즉시 → DB
+export function decorateSnowman(id, d) {
+  const patch = { hat: d.hat, scf: d.scf, fp: d.fp, hd: d.hd, f: d.f || '', dv: Date.now() }
+  localPatches.set(id, patch)
+  publish()
+  Promise.resolve(dbUpdate(`roof_snowplay/${id}`, patch)).catch((err) => shareFail('꾸미기 저장', err))
+}
+export const DECOR = {
+  hat: [
+    { id: 'santa', l: '🎅 산타 모자' },
+    { id: 'beanie', l: '🧶 털모자' },
+    { id: 'pot', l: '🍲 양은냄비' },
+    { id: 'antler', l: '🦌 루돌프 뿔' },
+    { id: 'none', l: '없음' },
+  ],
+  scf: [
+    { id: 'red', l: '빨강', c: '#e03131' },
+    { id: 'green', l: '초록', c: '#2f9e44' },
+    { id: 'blue', l: '파랑', c: '#1c7ed6' },
+    { id: 'yellow', l: '노랑', c: '#fcc419' },
+    { id: 'rainbow', l: '무지개', c: 'linear-gradient(90deg,#ff6b6b,#ffd43b,#69db7c,#4dabf7,#b197fc)' },
+  ],
+  fp: [
+    { id: 'basic', l: '✏️ 기본 (그린 얼굴만)' },
+    { id: 'carrot', l: '🥕 입체 당근코' },
+    { id: 'glasses', l: '🕶️ 선글라스' },
+    { id: 'blush', l: '😊 볼터치' },
+  ],
+  hd: [
+    { id: 'stick', l: '🌿 나뭇가지' },
+    { id: 'broom', l: '🧹 빗자루' },
+    { id: 'coffee', l: '☕ 커피잔' },
+  ],
+}
+export const openSnowDecor = (id) => useStore.getState().set({ modal: 'snowDecor', snowDecor: id })
 function dropItem(id) {
   removedIds.add(id)
   localItems.delete(id)
@@ -75,7 +131,7 @@ export function initSnowPlay() {
       for (const id of [...removedIds]) if (!dbItems.some((e) => e.id === id)) removedIds.delete(id)
       publish()
     },
-    { last: 400 }
+    { last: 400, onError: (e) => (shareFail('읽기', e), (dbItems = []), publish()) }
   )
 }
 const clampR = (v) => (isFinite(v) ? Math.min(0.5, Math.max(0.06, v)) : 0.1)
@@ -149,6 +205,7 @@ export function clearSnow() {
   live.camLock = false
   if (useStore.getState().snowTool === 'roll') snowLive.ball = { ...snowLive.ball, r: 0.09 } // 굴리던 눈덩이도 처음 크기로
   localItems.clear()
+  localPatches.clear()
   dbItems = []
   useStore.getState().set({ snowPlay: [], snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
   dbRemove('roof_snowplay')
@@ -181,12 +238,13 @@ function tryMerge(b) {
   const at = Date.now()
   dropItem(other.id)
   const p = live.player
-  putItem({ k: 'man', x: other.x, z: other.z, r: r2(Math.atan2(p.x - other.x, p.z - other.z)), b: r2(body), h: r2(Math.min(head, body * 0.72)), by: myName(), at })
+  const man = putItem({ k: 'man', x: other.x, z: other.z, r: 0, b: r2(body), h: r2(Math.min(head, body * 0.72)), by: myName(), at })
+  if (man) setTimeout(() => !useStore.getState().modal && openSnowDecor(man.id), 750) // 🎨 완성 순간 꾸미기 창
   snowLive.ball = null
   useStore.getState().set({ snowTool: null })
   pop()
   setTimeout(pop, 120)
-  toast('⛄ 영차! 눈덩이 두 개가 합체해서 눈사람 완성!')
+  toast('⛄ 영차! 눈사람 완성 — 얼굴을 그리고 꾸며 보세요!')
   return true
 }
 // 매 프레임: 캐릭터가 움직인 만큼 눈덩이가 앞에서 굴러가며 커짐
@@ -428,22 +486,74 @@ function RollingBall() {
     </mesh>
   )
 }
-// 두 눈덩이가 합쳐진 눈사람 (당근 코 · 숯 눈 · 단추 · 나뭇가지 팔)
+// 두 눈덩이가 합쳐진 눈사람 — 클릭하면 🎨 꾸미기 · 꾸민 뒤엔 그린 얼굴 · 파츠 · 이름표
+const BROWN = '#6b4a2f'
+const faceTexCache = new Map()
+function faceTex(url) {
+  if (!url) return null
+  if (faceTexCache.has(url)) return faceTexCache.get(url)
+  const img = new Image()
+  const t = new THREE.Texture(img)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  img.onload = () => (t.needsUpdate = true)
+  img.src = url
+  if (faceTexCache.size > 60) faceTexCache.delete(faceTexCache.keys().next().value)
+  faceTexCache.set(url, t)
+  return t
+}
+const nameTexCache = new Map()
+function nameTex(by) {
+  if (nameTexCache.has(by)) return nameTexCache.get(by)
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 96
+  const g = c.getContext('2d')
+  const txt = `⛄ ${by}의 눈사람`
+  g.font = `800 38px ${FONT}`
+  const w = Math.min(500, g.measureText(txt).width + 44)
+  g.fillStyle = 'rgba(255,255,255,0.94)'
+  g.strokeStyle = '#a5d8ff'
+  g.lineWidth = 5
+  g.beginPath()
+  g.roundRect(256 - w / 2, 14, w, 66, 33)
+  g.fill()
+  g.stroke()
+  g.fillStyle = '#1c4f82'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(txt, 256, 49, 470)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  nameTexCache.set(by, t)
+  return t
+}
+const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc']
 function BuiltSnowman({ e }) {
   const ref = useRef()
+  const draft = useStore((s) => (s.snowDecorDraft && s.snowDecorDraft.id === e.id ? s.snowDecorDraft : null))
+  const d = draft || (e.dv ? e : null) // 꾸미는 중이면 미리보기, 아니면 저장된 꾸미기
   const B = e.b
   const H = e.h
   const headY = B * 1.84 + H * 0.88
   useFrame(() => {
     if (!ref.current) return
-    const k = Math.min(1, (Date.now() - e.at) / 450)
-    const sq = k < 1 ? 1 + Math.sin(k * Math.PI) * 0.18 : 1 // 합체할 때 뿅 하고 출렁
+    const k = Math.min(1, (Date.now() - Math.max(e.at, e.dv || 0)) / 450)
+    const sq = k < 1 ? 1 + Math.sin(k * Math.PI) * 0.18 : 1 // 합체 · 꾸미기 완성할 때 뿅 하고 출렁
     ref.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq))
   })
   ballMat ||= BALL_MAT()
+  const face = d ? faceTex(d.f) : null
+  const hat = d ? d.hat : 'beanie'
+  const scfColor = d ? DECOR.scf.find((o) => o.id === d.scf)?.c : '#4dabf7'
+  const hatTop = { santa: 1.75, beanie: 1.6, pot: 1.45, antler: 1.7, none: 1.15 }[hat] || 1.3
+  const click = (ev) => {
+    ev.stopPropagation()
+    openSnowDecor(e.id)
+  }
   return (
     <group position={[e.x, 0.035, e.z]} rotation={[0, e.r, 0]}>
-      <group ref={ref}>
+      <group ref={ref} onClick={click} {...ptr}>
         <mesh position={[0, B * 0.92, 0]} scale={B} material={ballMat} castShadow receiveShadow>
           <sphereGeometry args={[1, 22, 16]} />
         </mesh>
@@ -451,33 +561,68 @@ function BuiltSnowman({ e }) {
           <mesh scale={H} material={ballMat} castShadow>
             <sphereGeometry args={[1, 20, 14]} />
           </mesh>
-          {/* 🥕 당근 코 */}
-          <mesh position={[0, -H * 0.05, H * 0.98]} rotation={[Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[H * 0.13, H * 0.7, 10]} />
-            <meshStandardMaterial color="#ff8a1e" roughness={0.6} />
-          </mesh>
-          {/* 숯 눈 · 웃는 입 */}
-          {[-1, 1].map((k) => (
-            <mesh key={k} position={[k * H * 0.33, H * 0.28, H * 0.88]}>
-              <sphereGeometry args={[H * 0.09, 8, 6]} />
-              <meshStandardMaterial color="#212529" roughness={0.9} />
+          {!d && (
+            <>
+              {/* 🥕 기본 당근 코 · 숯 눈 · 웃는 입 */}
+              <mesh position={[0, -H * 0.05, H * 0.98]} rotation={[Math.PI / 2, 0, 0]}>
+                <coneGeometry args={[H * 0.13, H * 0.7, 10]} />
+                <meshStandardMaterial color="#ff8a1e" roughness={0.6} />
+              </mesh>
+              {[-1, 1].map((k) => (
+                <mesh key={k} position={[k * H * 0.33, H * 0.28, H * 0.88]}>
+                  <sphereGeometry args={[H * 0.09, 8, 6]} />
+                  <meshStandardMaterial color="#212529" roughness={0.9} />
+                </mesh>
+              ))}
+              {[-2, -1, 0, 1, 2].map((k) => (
+                <mesh key={'m' + k} position={[k * H * 0.15, -H * 0.38 + Math.abs(k) * H * 0.07, H * 0.86]}>
+                  <sphereGeometry args={[H * 0.045, 6, 5]} />
+                  <meshStandardMaterial color="#343a40" />
+                </mesh>
+              ))}
+            </>
+          )}
+          {/* ✏️ 직접 그린 얼굴 (머리 앞쪽에 붙는 그림) */}
+          {face && (
+            <mesh renderOrder={2}>
+              <sphereGeometry args={[H * 1.012, 32, 24, Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.95, 1.9]} />
+              <meshStandardMaterial map={face} transparent depthWrite={false} roughness={0.9} polygonOffset polygonOffsetFactor={-2} />
             </mesh>
-          ))}
-          {[-2, -1, 0, 1, 2].map((k) => (
-            <mesh key={'m' + k} position={[k * H * 0.15, -H * 0.38 + Math.abs(k) * H * 0.07, H * 0.86]}>
-              <sphereGeometry args={[H * 0.045, 6, 5]} />
-              <meshStandardMaterial color="#343a40" />
+          )}
+          {d?.fp === 'carrot' && (
+            <mesh position={[0, -H * 0.05, H * 0.98]} rotation={[Math.PI / 2, 0, 0]}>
+              <coneGeometry args={[H * 0.14, H * 0.8, 12]} />
+              <meshStandardMaterial color="#ff8a1e" roughness={0.6} />
             </mesh>
-          ))}
-          {/* 빨간 털모자 */}
-          <mesh position={[0, H * 0.72, 0]}>
-            <sphereGeometry args={[H * 0.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-            <meshStandardMaterial color="#e03131" roughness={1} />
-          </mesh>
-          <mesh position={[0, H * 1.45, 0]}>
-            <sphereGeometry args={[H * 0.2, 10, 8]} />
-            <meshStandardMaterial color="#fff" />
-          </mesh>
+          )}
+          {d?.fp === 'glasses' && (
+            <group position={[0, H * 0.22, H * 0.93]}>
+              {[-1, 1].map((k) => (
+                <mesh key={k} position={[k * H * 0.33, 0, 0]} scale={[1, 0.8, 0.35]}>
+                  <sphereGeometry args={[H * 0.25, 16, 12]} />
+                  <meshStandardMaterial color="#111" metalness={0.6} roughness={0.15} />
+                </mesh>
+              ))}
+              <mesh>
+                <boxGeometry args={[H * 0.25, H * 0.05, H * 0.05]} />
+                <meshStandardMaterial color="#111" />
+              </mesh>
+              {[-1, 1].map((k) => (
+                <mesh key={'a' + k} position={[k * H * 0.62, 0.0, -H * 0.3]} rotation={[0, k * 0.9, 0]}>
+                  <boxGeometry args={[H * 0.04, H * 0.04, H * 0.6]} />
+                  <meshStandardMaterial color="#111" />
+                </mesh>
+              ))}
+            </group>
+          )}
+          {d?.fp === 'blush' &&
+            [-1, 1].map((k) => (
+              <mesh key={k} position={[k * H * 0.52, -H * 0.12, H * 0.83]} rotation={[0, k * 0.6, 0]} scale={[1, 0.62, 0.2]}>
+                <sphereGeometry args={[H * 0.17, 14, 10]} />
+                <meshStandardMaterial color="#ff8fab" transparent opacity={0.85} roughness={1} />
+              </mesh>
+            ))}
+          <SnowHat kind={hat} H={H} />
         </group>
         {/* 단추 */}
         {[0.35, 0.7, 1.05].map((k) => (
@@ -486,25 +631,190 @@ function BuiltSnowman({ e }) {
             <meshStandardMaterial color="#212529" />
           </mesh>
         ))}
-        {/* 🌿 나뭇가지 팔 */}
+        {/* 팔 · 손 소품 */}
         {[-1, 1].map((k) => (
           <group key={k} position={[k * B * 0.82, B * 1.25, 0]} rotation={[0, 0, k * -0.85]}>
             <mesh position={[0, B * 0.45, 0]}>
               <cylinderGeometry args={[B * 0.03, B * 0.045, B * 0.95, 6]} />
-              <meshStandardMaterial color="#6b4a2f" roughness={1} />
+              <meshStandardMaterial color={BROWN} roughness={1} />
             </mesh>
             <mesh position={[k * B * 0.08, B * 0.72, 0]} rotation={[0, 0, k * -0.7]}>
               <cylinderGeometry args={[B * 0.02, B * 0.025, B * 0.3, 5]} />
-              <meshStandardMaterial color="#6b4a2f" roughness={1} />
+              <meshStandardMaterial color={BROWN} roughness={1} />
             </mesh>
+            {k === 1 && d?.hd === 'broom' && (
+              <group position={[0, B * 0.9, B * 0.05]} rotation={[0, 0, 0.85]}>
+                <mesh>
+                  <cylinderGeometry args={[B * 0.035, B * 0.035, B * 2.1, 8]} />
+                  <meshStandardMaterial color="#c08a4a" roughness={0.8} />
+                </mesh>
+                <mesh position={[0, -B * 1.15, 0]}>
+                  <coneGeometry args={[B * 0.28, B * 0.55, 12]} />
+                  <meshStandardMaterial color="#e9c46a" roughness={1} />
+                </mesh>
+                <mesh position={[0, -B * 0.9, 0]}>
+                  <torusGeometry args={[B * 0.12, B * 0.03, 6, 14]} />
+                  <meshStandardMaterial color="#c92a2a" />
+                </mesh>
+              </group>
+            )}
+            {k === 1 && d?.hd === 'coffee' && (
+              <group position={[0, B * 0.95, B * 0.02]} rotation={[0, 0, 0.85]}>
+                <mesh>
+                  <cylinderGeometry args={[B * 0.15, B * 0.12, B * 0.3, 14]} />
+                  <meshStandardMaterial color="#fff" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, -B * 0.02, 0]}>
+                  <cylinderGeometry args={[B * 0.155, B * 0.13, B * 0.12, 14]} />
+                  <meshStandardMaterial color="#c8a27a" roughness={0.9} />
+                </mesh>
+                <mesh position={[0, B * 0.155, 0]}>
+                  <cylinderGeometry args={[B * 0.13, B * 0.13, B * 0.01, 14]} />
+                  <meshStandardMaterial color="#5c3a1e" />
+                </mesh>
+                <mesh position={[B * 0.17, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                  <torusGeometry args={[B * 0.07, B * 0.02, 6, 12, Math.PI]} />
+                  <meshStandardMaterial color="#fff" />
+                </mesh>
+                <CoffeeSteam y={B * 0.3} s={B} />
+              </group>
+            )}
           </group>
         ))}
         {/* 목도리 */}
-        <mesh position={[0, B * 1.84 - H * 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[H * 0.82, H * 0.16, 8, 20]} />
-          <meshStandardMaterial color="#4dabf7" roughness={1} />
+        {d?.scf === 'rainbow' ? (
+          RAINBOW.map((c, i) => (
+            <mesh key={c} position={[0, B * 1.84 - H * 0.05, 0]} rotation={[Math.PI / 2, 0, (i / RAINBOW.length) * Math.PI * 2]}>
+              <torusGeometry args={[H * 0.82, H * 0.17, 8, 8, (Math.PI * 2) / RAINBOW.length + 0.02]} />
+              <meshStandardMaterial color={c} roughness={1} />
+            </mesh>
+          ))
+        ) : (
+          <mesh position={[0, B * 1.84 - H * 0.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[H * 0.82, H * 0.16, 8, 20]} />
+            <meshStandardMaterial color={scfColor || '#4dabf7'} roughness={1} />
+          </mesh>
+        )}
+        {d && (
+          <mesh position={[H * 0.45, B * 1.84 - H * 0.45, H * 0.6]} rotation={[0.3, 0, 0.15]}>
+            <boxGeometry args={[H * 0.28, H * 0.6, H * 0.08]} />
+            <meshStandardMaterial color={d.scf === 'rainbow' ? '#b197fc' : scfColor} roughness={1} />
+          </mesh>
+        )}
+      </group>
+      {/* 🏷️ 만든 사람 이름표 */}
+      {e.by && (
+        <sprite position={[0, headY + H * hatTop + 0.17, 0]} scale={[1.05, 0.2, 1]} renderOrder={5}>
+          <spriteMaterial map={nameTex(e.by)} transparent depthWrite={false} />
+        </sprite>
+      )}
+    </group>
+  )
+}
+function SnowHat({ kind, H }) {
+  if (kind === 'santa')
+    return (
+      <group position={[0, H * 0.62, 0]} rotation={[-0.15, 0, 0.12]}>
+        <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[H * 0.72, H * 0.13, 8, 22]} />
+          <meshStandardMaterial color="#fff" roughness={1} />
+        </mesh>
+        <mesh position={[0, H * 0.48, 0]}>
+          <coneGeometry args={[H * 0.7, H * 1.0, 18]} />
+          <meshStandardMaterial color="#e03131" roughness={0.8} />
+        </mesh>
+        <mesh position={[H * 0.1, H * 1.0, 0]}>
+          <sphereGeometry args={[H * 0.16, 10, 8]} />
+          <meshStandardMaterial color="#fff" roughness={1} />
         </mesh>
       </group>
+    )
+  if (kind === 'beanie')
+    return (
+      <group>
+        <mesh position={[0, H * 0.72, 0]}>
+          <sphereGeometry args={[H * 0.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+          <meshStandardMaterial color="#e03131" roughness={1} />
+        </mesh>
+        <mesh position={[0, H * 0.72, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[H * 0.72, H * 0.08, 6, 20]} />
+          <meshStandardMaterial color="#fff5f5" roughness={1} />
+        </mesh>
+        <mesh position={[0, H * 1.45, 0]}>
+          <sphereGeometry args={[H * 0.2, 10, 8]} />
+          <meshStandardMaterial color="#fff" />
+        </mesh>
+      </group>
+    )
+  if (kind === 'pot')
+    return (
+      <group position={[0, H * 0.78, 0]} rotation={[0.08, 0, -0.1]}>
+        <mesh>
+          <cylinderGeometry args={[H * 0.66, H * 0.62, H * 0.42, 22, 1, true]} />
+          <meshStandardMaterial color="#e8c35a" metalness={0.85} roughness={0.25} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, H * 0.21, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[H * 0.66, H * 0.035, 6, 24]} />
+          <meshStandardMaterial color="#f3d27a" metalness={0.85} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, -H * 0.2, 0]}>
+          <cylinderGeometry args={[H * 0.62, H * 0.62, H * 0.02, 22]} />
+          <meshStandardMaterial color="#d9b04a" metalness={0.85} roughness={0.25} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * H * 0.76, H * 0.08, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <torusGeometry args={[H * 0.1, H * 0.03, 6, 12, Math.PI]} />
+            <meshStandardMaterial color="#c9a13e" metalness={0.8} roughness={0.3} />
+          </mesh>
+        ))}
+      </group>
+    )
+  if (kind === 'antler')
+    return (
+      <group position={[0, H * 0.75, 0]}>
+        {[-1, 1].map((k) => (
+          <group key={k} position={[k * H * 0.4, 0, 0]} rotation={[0, 0, k * -0.35]}>
+            <mesh position={[0, H * 0.35, 0]}>
+              <cylinderGeometry args={[H * 0.05, H * 0.07, H * 0.7, 6]} />
+              <meshStandardMaterial color="#8b5a2b" roughness={0.9} />
+            </mesh>
+            <mesh position={[k * H * 0.13, H * 0.5, 0]} rotation={[0, 0, k * -0.9]}>
+              <cylinderGeometry args={[H * 0.035, H * 0.045, H * 0.32, 6]} />
+              <meshStandardMaterial color="#8b5a2b" roughness={0.9} />
+            </mesh>
+            <mesh position={[-k * H * 0.1, H * 0.3, 0]} rotation={[0, 0, k * 0.9]}>
+              <cylinderGeometry args={[H * 0.03, H * 0.04, H * 0.24, 6]} />
+              <meshStandardMaterial color="#8b5a2b" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, -H * 0.72, H * 1.0]}>
+          <sphereGeometry args={[H * 0.13, 12, 10]} />
+          <meshStandardMaterial color="#ff3b3b" emissive="#ff2020" emissiveIntensity={0.5} />
+        </mesh>
+      </group>
+    )
+  return null
+}
+function CoffeeSteam({ y, s }) {
+  const ref = useRef()
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    ref.current.children.forEach((m, i) => {
+      const t = (clock.elapsedTime * 0.6 + i / 3) % 1
+      m.position.set(Math.sin(t * 6 + i) * s * 0.04, y + t * s * 0.5, 0)
+      m.material.opacity = 0.5 * (1 - t)
+      m.scale.setScalar(0.6 + t)
+    })
+  })
+  return (
+    <group ref={ref}>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[s * 0.05, 8, 6]} />
+          <meshBasicMaterial color="#fff" transparent opacity={0.4} depthWrite={false} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -807,6 +1117,7 @@ export function Trampoline() {
 /* ───────── ❄️ 눈놀이 버튼 바 (옥상 눈밭 어디서나) ───────── */
 export function SnowPlayBar() {
   const tool = useStore((s) => s.snowTool)
+  const shareErr = useStore((s) => s.snowShareErr)
   const [busy, setBusy] = useState(false)
   const [size, setSize] = useState(0)
   useEffect(() => {
@@ -836,6 +1147,11 @@ export function SnowPlayBar() {
         <button className="clear" onClick={once(clearSnow)}>
           🧹 눈밭 정리
         </button>
+        {shareErr && (
+          <span className="sp-lock" title={`Firebase 규칙(roof_snowplay)이 게시되지 않아 다른 사람에게 공유되지 않아요\n${shareErr}`}>
+            🔒 나만 보여요
+          </span>
+        )}
       </div>
       {tool === 'roll' && (
         <div className="sp-hint">

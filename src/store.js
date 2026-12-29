@@ -134,6 +134,9 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  snowDecor: null, // 🎨 v51 꾸미는 눈사람 id
+  snowDecorDraft: null, // 🎨 꾸미기 미리보기
+  snowShareErr: null, // 🔒 v50 눈밭 공유 실패 (Firebase 규칙 미게시)
   snowPlay: [], // ❄️ v47 눈오리 · 눈사람 · 글씨
   kpiGame: false, // 🏸⚾ v40 엑셀 위장 스포츠 중
   roofAct: null, // 옥상 활동 중: hammock | swing | balloon | pyeong | footbath | kart

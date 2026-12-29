@@ -1017,6 +1017,24 @@
         },
         "p": {
           ".validate": "newData.isString() && newData.val().length <= 4200"
+        },
+        "hat": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "scf": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "fp": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "hd": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "f": {
+          ".validate": "newData.isString() && newData.val().length <= 80000"
+        },
+        "dv": {
+          ".validate": "newData.isNumber()"
         }
       }
     }
