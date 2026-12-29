@@ -209,11 +209,15 @@ export function clearSnow() {
   snowLive.stroke = null
   snowLive.drawing = false
   live.camLock = false
-  if (useStore.getState().snowTool === 'roll') snowLive.ball = { ...snowLive.ball, r: 0.09 } // 굴리던 눈덩이도 처음 크기로
-  // v52: 내가 만든 것(눈글씨 · 눈오리 · 눈덩이 · 눈사람) + 주인 없는 예전 글씨/눈오리만 정리 — 남의 눈사람은 보호
+  // v55: 지금 굴리던 미완성 눈덩이는 그냥 사라짐 (눈사람 모드 해제)
+  if (useStore.getState().snowTool === 'roll' || snowLive.ball) {
+    snowLive.ball = null
+    useStore.getState().set({ snowTool: null })
+  }
+  // v55: 정리 대상은 오직 내 손글씨 · 내 눈오리 · 내 미완성 눈덩이 (+ 주인 없는 예전 것) — 완성된 눈사람은 누구 것이든 절대 지우지 않음
+  const CLEARABLE = ['stroke', 'text', 'duck', 'ball']
   const list = useStore.getState().snowPlay || []
-  const mine = list.filter((e) => isMine(e) || (!e.u && !e.by && e.k !== 'man'))
-  const kept = list.length - mine.length
+  const mine = list.filter((e) => e.k !== 'man' && CLEARABLE.includes(e.k) && (isMine(e) || (!e.u && !e.by)))
   for (const e of mine) {
     removedIds.add(e.id)
     localItems.delete(e.id)
@@ -222,7 +226,7 @@ export function clearSnow() {
   }
   publish()
   useStore.getState().set({ snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
-  toast(mine.length ? `🧹 내가 만든 ${mine.length}개를 정리했어요${kept ? ` (다른 사람 것 ${kept}개는 그대로)` : ''}` : '🧹 정리할 내 눈놀이가 없어요')
+  toast('🧹 내가 만든 눈글씨·눈오리를 정리했어요 (완성된 눈사람은 유지됩니다)')
 }
 // 🗑️ 내 눈사람 하나만 삭제
 export function deleteSnowman(id) {
@@ -1256,7 +1260,7 @@ export function SnowPlayBar() {
         <button className="gallery" onClick={() => useStore.getState().set({ modal: 'snowGallery', snowGalleryFocus: null })}>
           👀 눈사람 구경하기
         </button>
-        <button className="clear" onClick={once(clearSnow)} title="내가 만든 눈글씨 · 눈오리 · 눈사람만 정리돼요">
+        <button className="clear" onClick={once(clearSnow)} title="내가 만든 눈글씨 · 눈오리 · 미완성 눈덩이만 정리돼요 (완성된 눈사람은 그대로)">
           🧹 눈밭 정리
         </button>
         {shareErr && (
