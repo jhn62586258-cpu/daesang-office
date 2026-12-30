@@ -19,6 +19,9 @@ import { FlyTrail } from './Flight'
 import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PYEONG, FOOTBATH, MINI_TREE, STONE_PATHS } from './layout'
 import { Trampoline, SnowPlayLayer } from './SnowPlay'
 import { BambooIgloo } from './Bamboo'
+import { PotionMachine, JumpKingSign, SkyClouds } from './Fun56'
+import { TodayBoard } from './KartPlus'
+import { KARTBOARD } from './layout'
 import { SnowFirs, GardenLamps } from './Garden2'
 import { stageOf, goOffice, PLANE_COLORS } from './roof'
 import { ArcadeScene } from './arcade/ArcadeScene'
@@ -1924,6 +1927,12 @@ export default function RooftopScene() {
       {/* 🛷 하늘 레일 눈썰매 */}
       <SkyTrack />
       <KartStation onClick={approach('kart')} ptr={ptr} />
+      {/* 🏂 v56 출발점 · 오늘의 보드 랭킹 TOP 3 */}
+      <TodayBoard x={KARTBOARD.x} z={KARTBOARD.z} />
+      {/* 🧪 변신 물약 자판기 · 🏆 점프왕 표지판 · ☁️ 구름 */}
+      <PotionMachine />
+      <JumpKingSign />
+      <SkyClouds />
       <KartDriver />
     </group>
   )

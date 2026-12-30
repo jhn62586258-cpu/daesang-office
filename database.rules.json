@@ -626,6 +626,9 @@
         },
         "sled": {
           ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "c": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
         }
       }
     },
@@ -1159,6 +1162,57 @@
         },
         "at": {
           ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "kart_ghost": {
+      ".read": "auth != null",
+      ".write": "auth != null && newData.exists() && (!data.exists() || newData.child('ms').val() < data.child('ms').val())",
+      ".validate": "newData.hasChildren(['by','ms','p'])",
+      "by": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "ms": {
+        ".validate": "newData.isNumber() && newData.val() >= 10000 && newData.val() <= 600000"
+      },
+      "p": {
+        ".validate": "newData.isString() && newData.val().length <= 60000"
+      },
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "kart_hits": {
+      "$target": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null",
+          ".validate": "!newData.exists() || (newData.child('by').isString() && newData.child('by').val().length <= 30 && newData.child('at').isNumber())"
+        }
+      }
+    },
+    "tramp_best": {
+      ".read": "auth != null",
+      "$day": {
+        ".write": "auth != null && $day.matches(/^[0-9]{8}$/) && newData.exists() && (!data.exists() || newData.child('h').val() > data.child('h').val())",
+        ".validate": "newData.hasChildren(['by','h','at'])",
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "h": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 40"
+        },
+        "c": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
         },
         "$other": {
           ".validate": false

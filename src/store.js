@@ -151,6 +151,11 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  morph: null, // 🧪 v56 { k: 'tiny'|'giant'|'ghost', until }
+  kartToday: [], // 🏂 v56 오늘의 보드 랭킹
+  kartFlash: null,
+  trampHud: null, // 🎪 v56 방방이 콤보
+  trampKing: null,
   inIgloo: false, // 🎋 v54 대나무숲 이글루 안
   iglooShouts: [],
   petsDb: null, // 🐶🐱 v54 다마고치 공동 육성

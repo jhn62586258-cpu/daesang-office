@@ -1,3 +1,5 @@
+import { reportJump } from './rooftop/Fun56'
+import { MorphWrap, morphScale, makeStepper } from './Morph'
 import { ATT, todayTmi, birthdayState } from './people'
 import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -51,13 +53,13 @@ const typing = () => {
 // 🚗 외근 행선지 표시: '🚗 과천시청 (~15:30)'
 export const outingText = (o) => (o && o.dest ? `🚗 ${o.dest}${o.until ? ` (~${o.until})` : ''}` : '')
 
-export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing, sitting, reaction }) {
+export function HeadOverlay({ name, title, bubble, emote, mine, mood, status, outing, sitting, reaction, lift = 1 }) {
   // v10: 앉아 있으면 책상 이름표와 겹치지 않게 머리 위 이름표·배지는 숨기고 말풍선만
   const vac = useStore((s) => s.vacations[name])
   const tmi = useStore((s) => todayTmi(s.profiles[name]))
   const bd = useStore((s) => (s.profiles[name] ? birthdayState(s.profiles[name].birthday) : null))
   return (
-    <Html position={[0, 2.05, 0]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
+    <Html position={[0, lift === 1 ? 2.05 : 2.05 * lift + (lift < 1 ? 0.15 : 0), 0]} center zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
       <div className="head-wrap">
         {/* v11 · 퀵 이모지 리액션: 3초간 둥실 떠오름 */}
         {reaction && (
@@ -126,6 +128,8 @@ export function Player() {
   const sheep = useStore((s) => s.sheep && s.floor === 'rooftop') // 🐑 v47 온천 양머리
   const accessory = sheep ? 'sheep' : accessory0
   const outfit = useStore((s) => s.outfit) // 👘 v54
+  const morphK = useStore((s) => (s.morph && s.morph.until > Date.now() ? s.morph.k : null)) // 🧪 v56
+  const stepper = useRef(null)
   const mood = useStore((s) => s.mood)
   const status = useStore((s) => s.status)
   const outing = useStore((s) => s.outing)
@@ -414,7 +418,12 @@ export function Player() {
     //   v19: 🍼 유모차를 탄 채로도 점프! (유모차째 붕~ 살짝 더 높이)
     const jump = () => {
       const p = live.player
-      if (onTramp(p)) return void (p.trampBoost = true) // 🤸 방방이 위에서는 다음 착지 때 슈퍼 점프!
+      // 🎪 v56 방방이 콤보: 내려오다 착지 직전(0.25초 이내)에 누르면 콤보!
+      if (onTramp(p)) {
+        const above = p.y - TRAMP.h
+        if ((p.vy || 0) <= 0 && (above < 0.6 || above / Math.max(1, -(p.vy || 0)) < 0.25)) p.trampArm = true // 착지 0.25초 전부터 OK
+        return
+      }
       if (p.flying || p.y > 0.001 || p.sitting || p.activity || glide.current) return
       p.vy = p.riding ? JUMP_V * 1.12 : JUMP_V
       if (p.riding) playBoing()
@@ -620,19 +629,52 @@ export function Player() {
     if (onTramp(p)) {
       p.vy = (p.vy || 0) - GRAVITY * 0.8 * dt
       p.y += p.vy * dt
+      p.trampPeak = Math.max(p.trampPeak || 0, p.y)
+      if (p.trampSky) {
+        // ☁️ 구름 점프 중엔 방방이 한가운데로 돌아오게
+        p.x = THREE.MathUtils.damp(p.x, TRAMP.x, 1.5, dt)
+        p.z = THREE.MathUtils.damp(p.z, TRAMP.z, 1.5, dt)
+        live.target = null
+      }
       if (p.y <= TRAMP.h) {
-        const big = !!p.trampBoost
-        p.trampBoost = false
+        const peak = (p.trampPeak || TRAMP.h) - TRAMP.h
+        p.trampPeak = TRAMP.h
+        const st2 = useStore.getState()
+        const was = p.trampJumpCombo || 0
+        const king = peak > 0.5 && reportJump(peak, was)
+        let combo = p.trampCombo || 0
+        let miss = false
+        if (p.trampSky) {
+          combo = 0
+          p.trampSky = false
+        } else if (p.trampArm) combo += 1
+        else if (combo > 0) (miss = true), (combo = 0)
+        p.trampArm = false
+        p.trampCombo = combo
+        p.trampJumpCombo = combo
         p.y = TRAMP.h
-        p.vy = big ? 7.2 : 4.4
+        const sky = combo >= 5
+        p.vy = sky ? 21 : combo > 0 ? 5.6 + combo * 1.5 : 4.4
+        if (sky) p.trampSky = true
         trampLive.dip = 1
-        boing(big ? 1.35 : 0.9 + Math.random() * 0.2)
+        boing(sky ? 1.7 : combo > 0 ? 1.1 + combo * 0.12 : 0.9 + Math.random() * 0.2)
         p.jumpCount = (p.jumpCount || 0) + 1
+        const msg = king && peak > 1 ? `🏆 오늘의 점프왕 갱신! ${peak.toFixed(1)}m` : sky ? '☁️ 5 COMBO! 구름 위까지 슈웅~' : miss ? '착지 직전에 Space를 눌러 보세요' : combo === 0 ? '' : combo === 4 ? '한 번만 더! 다음엔 구름까지 ☁️' : ''
+        if (combo > 0 || miss || msg) {
+          st2.set({ trampHud: { combo, miss, msg, sky, at: Date.now() } })
+          clearTimeout(trampHudT)
+          trampHudT = setTimeout(() => useStore.getState().set({ trampHud: null }), 2400)
+        }
       }
     } else if (!p.activity && !p.flying && (p.y > 0 || p.vy > 0)) {
       p.vy -= GRAVITY * dt
       p.y = Math.max(0, p.y + p.vy * dt)
       if (p.y === 0) p.vy = 0
+    }
+    // 👣 v56 투명인간: 걸을 때 발자국
+    {
+      const ms = useStore.getState().morph
+      if (ms && ms.k === 'ghost' && !p.activity && p.y < 0.05) (stepper.current ||= makeStepper())(p.x, p.z, p.rot, useStore.getState().floor)
     }
     const ak = p.activity ? p.activity.kind : null
     const lying = ak === 'hammock' || ak === 'pyeong' || ak === 'stargaze'
@@ -714,6 +756,7 @@ export function Player() {
   if (!me) return null
   return (
     <group ref={group}>
+      <MorphWrap kind={morphK}>
       <Bonkable name={me.name}>
       {riding ? (
         <>
@@ -726,9 +769,10 @@ export function Player() {
         <Character anim={anim} shirt={me.shirt} hair={me.hair} pants={me.pants} holding={roofAct === 'camp' ? 'marshmallow' : holding} accessory={accessory} name={me.name} outfit={outfit} />
       )}
       </Bonkable>
+      </MorphWrap>
       {roofAct === 'balloon' && <Balloons />}
       {flying && <Wings boost={() => live.player.boosting} />}
-      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine />
+      <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine lift={morphScale(morphK)} />
     </group>
   )
 }
@@ -749,6 +793,7 @@ function starSeat() {
 }
 // ♨️ 족욕탕: 여러 명이 나란히 앉도록 내 자리 x를 정함 (이미 앉은 사람과 겹치지 않게)
 // ♨️ v42 온천: 고른 탕에서 다른 사람이 안 앉은 자리
+let trampHudT = null
 function onTramp(p) {
   return useStore.getState().floor === 'rooftop' && !p.activity && !p.flying && !p.sitting && !p.riding && Math.hypot(p.x - TRAMP.x, p.z - TRAMP.z) < TRAMP.r - 0.12
 }
@@ -891,6 +936,7 @@ export function RemotePlayer({ r }) {
   const anim = useRef({ moving: false, sitting: false })
   const strollerAnim = useRef({ moving: false })
   const pos = useRef({ x: r.x, z: r.z, rot: r.rot })
+  const rStep = useRef(null) // 👣 v56
   const jumpSim = useRef({ y: 0, vy: 0, seen: r.jp }) // 점프는 신호를 받으면 내 화면에서 같은 궤적으로 재생 (부드럽게)
   const [bubble, setBubble] = useState(null)
   const [reaction, setReaction] = useState(null)
@@ -974,6 +1020,8 @@ export function RemotePlayer({ r }) {
     anim.current.cheer = r.act === 'photo'
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
+    // 👣 v56 투명인간 동료의 발자국
+    if (r.morph === 'ghost' && r.moving && !r.act) (rStep.current ||= makeStepper())(p.x, p.z, p.rot, r.floor)
     if (group.current) {
       group.current.position.set(p.x, j.y, p.z)
       group.current.rotation.set(r.riding && j.y > 0.02 ? -0.18 * Math.sign(j.vy || 1) : tilt, p.rot, 0, 'YXZ')
@@ -982,6 +1030,7 @@ export function RemotePlayer({ r }) {
   const statusText = r.status ? `${r.status} ${STATUS_LABEL[r.status] || ''}`.trim() : null
   return (
     <group ref={group}>
+      <MorphWrap kind={r.morph}>
       <Bonkable name={r.name}>
       {r.riding ? (
         <>
@@ -994,6 +1043,7 @@ export function RemotePlayer({ r }) {
         <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} outfit={r.outfit} />
       )}
       </Bonkable>
+      </MorphWrap>
       {r.act === 'balloon' && <Balloons />}
       {r.flying && !r.act && <Wings />}
       {r.act === 'kart' && (
@@ -1001,7 +1051,7 @@ export function RemotePlayer({ r }) {
           <KartModel kind={r.sled || 'santa'} color={r.shirt || '#4dabf7'} />
         </group>
       )}
-      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={(!!r.sitting && !r.riding) || (!!r.act && r.act !== 'balloon')} reaction={reaction} />
+      <HeadOverlay name={r.name} title={r.title} bubble={bubble} emote={emote} mood={r.mood} status={statusText} outing={r.outing} sitting={(!!r.sitting && !r.riding) || (!!r.act && r.act !== 'balloon')} reaction={reaction} lift={morphScale(r.morph)} />
     </group>
   )
 }
@@ -1054,6 +1104,13 @@ export function CameraRig() {
       tz = D / 2 + dist * 0.47
       lx = W / 2
       lz = D / 2 + 1.6
+    } else if (p.trampSky && p.y > 2.5) {
+      // ☁️ v56 5 COMBO 구름 점프: 옥상 전체가 한눈에 내려다보이게
+      tx = p.x * 0.5 + 14 * 0.5
+      ty = p.y + 5
+      tz = p.z + 12
+      lx = (p.x + 14) / 2
+      lz = 3.5
     } else {
       const z = live.zoom
       tx = p.x
@@ -1066,7 +1123,7 @@ export function CameraRig() {
     camera.position.y = THREE.MathUtils.damp(camera.position.y, ty, ck, dt)
     camera.position.z = THREE.MathUtils.damp(camera.position.z, tz, ck, dt)
     look.current.x = THREE.MathUtils.damp(look.current.x, lx, 5, dt)
-    look.current.y = THREE.MathUtils.damp(look.current.y, 0.8 + fy, 5, dt)
+    look.current.y = THREE.MathUtils.damp(look.current.y, p.trampSky && p.y > 2.5 ? Math.max(0.5, p.y * 0.45) : 0.8 + fy, 5, dt)
     look.current.z = THREE.MathUtils.damp(look.current.z, lz, 5, dt)
     camera.lookAt(look.current)
   })

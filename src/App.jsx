@@ -1,3 +1,4 @@
+import { Footprints, MorphButton } from './Morph'
 import { useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -63,6 +64,7 @@ export default function App() {
         <ClickMarker />
         {joined && <Player />}
         <Remotes />
+        <Footprints />
         <CameraRig />
       </Canvas>
       <HUD />
@@ -79,6 +81,7 @@ export default function App() {
       <ActionPanel />
       <RooftopUI />
       <JumpButton />
+      {joined && <MorphButton />}
       <FlyButton />
       <Modals />
       <EntryModal />

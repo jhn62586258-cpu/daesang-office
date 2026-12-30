@@ -26,6 +26,9 @@ export const FISH_DECK = { x1: 20.2, x2: 27.8, z1: 5.2, z2: 8.85 } // 🎣 낚�
 export const KIOSKS = [{ id: 'kiosk3', x: 4.35, z: 1.25, color: '#ffc9de', accent: '#f06595' }]
 export const TROPHY = { x: 8.25, z: 1.2 } // (v46 진열대 · 호환용 값)
 export const BAMBOO = { x: 19.95, z: 7.85, r: 0.78 } // 🎋 v54 대나무숲 이글루 (익명 외침 · 걸어 들어갈 수 있음)
+export const POTION = { x: 2.75, z: 1.15 } // 🧪 v56 변신 물약 자판기 (분홍 게임기 왼쪽)
+export const JUMPSIGN = { x: 18.15, z: 1.15 } // 🏆 v56 오늘의 점프왕 표지판
+export const KARTBOARD = { x: 27.15, z: 5.5 } // 🏂 v56 오늘의 보드 랭킹 표지판
 export const TRAMP = { x: 16.6, z: 2.2, r: 1.05, h: 0.3 } // 🤸 방방이 (반지름 · 매트 높이)
 export const SNOWPLAY = { x: 10.6, z: 1.15 } // 🦆 눈오리 메이커 스테이션
 // 🌲 v46 눈 쌓인 아담한 전나무 (구석 · 구역 사이) — s: 크기
@@ -70,6 +73,7 @@ export const ROOF_SPOTS = {
   kiosk3: { x: 4.35, z: 1.25, stand: { x: 4.35, z: 2.4 }, r: 1.1 }, // 🕹️ 파스텔 게임기 (10종)
   fame: { x: 6.75, z: 0.85, stand: { x: 6.75, z: 2.05 }, r: 1.1 }, // 🏆 LED 명예의 전당 (깔끔한 크기)
   // ❄️ v47 눈놀이 스테이션 (눈오리 메이커 바구니 · 샘플 진열 선반) — 버튼은 눈밭 어디서나
+  potion: { x: 2.75, z: 1.15, stand: { x: 2.75, z: 2.3 }, r: 1.0 }, // 🧪 v56 수상한 변신 물약 자판기
   snowplay: { x: 10.6, z: 1.15, stand: { x: 10.6, z: 2.3 }, r: 1.2 },
   // 🤸 v47 방방이(트램펄린) — 옛 그네 자리, 올라가면 통통
   tramp: { x: 16.6, z: 2.2, stand: { x: 16.6, z: 3.55 }, r: 1.6 },
@@ -140,6 +144,9 @@ export const roofObstacles = [
   R(11.75, 8.05, 1.5, 0.6), // 🐱 낮잠 해먹 틀
   R(19.5, 0.95, 0.35, 0.35), // 풍선 말뚝
   R(10.6, 1.15, 1.2, 0.6), // 🦆 눈오리 메이커 스테이션
+  R(POTION.x, POTION.z, 0.85, 0.6), // 🧪 변신 물약 자판기
+  R(JUMPSIGN.x, JUMPSIGN.z, 0.8, 0.2), // 🏆 점프왕 표지판
+  R(KARTBOARD.x, KARTBOARD.z, 1.5, 0.2), // 🏂 보드 랭킹 표지판
   R(BAMBOO.x + 1.1, BAMBOO.z, 0.55, 0.95), // 🎋 대나무 (이글루 안은 걸어 들어갈 수 있음)
   R(6.75, 0.85, 2.0, 0.3), // 🏆 LED 명예의 전당 (작게)
   ...KIOSKS.map((k) => R(k.x, k.z, 0.9, 0.75)), // 🕹️ 파스텔 게임기

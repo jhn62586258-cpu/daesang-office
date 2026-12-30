@@ -8,6 +8,7 @@ import { useStore, live } from '../store'
 import { dbOn, dbSet, newKey } from '../db'
 import { ROOF_SPOTS } from './layout'
 import { BULB_MATS } from '../xmas'
+import { linkKart, resetPlus, stopPlus, stepPlus, finishPlus, fireSnowball, initGhost, pickGhost, TrackItems, Ghost, PlusHUD, todayStart } from './KartPlus'
 
 export const LAPS = 3
 const HALF = 2.2 // 도로 반폭
@@ -40,6 +41,7 @@ let started = false
 export function initKart() {
   if (started) return
   started = true
+  initGhost()
   dbOn(
     'kart_times',
     (v) => {
@@ -49,7 +51,15 @@ export function initKart() {
         const cur = best.get(e.by)
         if (!cur || e.ms < cur.ms) best.set(e.by, { by: e.by.slice(0, 30), ms: e.ms, lap: typeof e.lap === 'number' ? e.lap : 0, at: e.at || 0, sled: SLEDS[e.sled] ? e.sled : '' })
       }
-      useStore.getState().set({ kartRank: [...best.values()].sort((a, b) => a.ms - b.ms) })
+      // 🏂 v56 오늘의 랭킹 (오늘 0시 이후 기록 · 사람별 최고)
+      const t0 = todayStart()
+      const today = new Map()
+      for (const e of Object.values(v || {})) {
+        if (!e || typeof e.ms !== 'number' || e.ms < 10000 || e.ms > 600000 || typeof e.by !== 'string' || !e.by || !(e.at >= t0)) continue
+        const cur = today.get(e.by)
+        if (!cur || e.ms < cur.ms) today.set(e.by, { by: e.by.slice(0, 30), ms: e.ms, c: typeof e.c === 'number' ? e.c : 0, at: e.at })
+      }
+      useStore.getState().set({ kartRank: [...best.values()].sort((a, b) => a.ms - b.ms), kartToday: [...today.values()].sort((a, b) => a.ms - b.ms) })
     },
     { last: 300 }
   )
@@ -77,6 +87,8 @@ export function startRace() {
   race.kind = useStore.getState().sledKind || 'santa'
   Object.assign(race, { on: true, phase: 'count', s: 0, v: 0, l: 0, steer: 0, lap: 1, t0: performance.now() + 3000, lapT0: performance.now() + 3000, laps: [], boostT: 0, drift: false, gauge: 0, padHit: -1 })
   race.keys.clear()
+  resetPlus(race) // 🏂 v56 코인 · 장애물 · 아이템 · 고스트
+  race.ghost = pickGhost()
   const p = live.player
   p.activity = { kind: 'kart', spot: 'kart', t0: performance.now() }
   p.sitting = false
@@ -84,6 +96,7 @@ export function startRace() {
   beep(440, 0.15)
 }
 export function quitRace() {
+  stopPlus()
   race.on = false
   race.phase = 'idle'
   const p = live.player
@@ -100,10 +113,11 @@ export function quitRace() {
 async function saveTime(ms, lap) {
   const me = useStore.getState().me
   if (!me) return
-  await dbSet(`kart_times/${newKey()}`, { by: `${me.name} ${me.title || ''}`.trim().slice(0, 30), ms: Math.round(ms), lap: Math.round(lap), sled: race.kind || 'santa', at: Date.now() })
+  await dbSet(`kart_times/${newKey()}`, { by: `${me.name} ${me.title || ''}`.trim().slice(0, 30), ms: Math.round(ms), lap: Math.round(lap), sled: race.kind || 'santa', c: race.coins || 0, at: Date.now() })
 }
 
 /* ───────── 소리 ───────── */
+setTimeout(() => linkKart({ race, frameAt, TRACK_LEN, beep, spray, KartModel, fmtMs }), 0)
 let ac = null
 let eng = null
 const actx = () => (ac ||= new (window.AudioContext || window.webkitAudioContext)())
@@ -650,7 +664,7 @@ export function KartDriver() {
   const snowPts = useRef()
   useEffect(() => {
     if (mode !== 'kart') return
-    const KM = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift' }
+    const KM = { KeyE: 'fire', KeyF: 'fire', KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift' }
     const down = (e) => {
       if (e.code === 'Escape') return quitRace()
       // 🏁 완주 화면에서 Space / Enter = 다시 달리기 (v29)
@@ -665,6 +679,7 @@ export function KartDriver() {
       if (!k) return
       e.preventDefault()
       e.stopImmediatePropagation()
+      if (k === 'fire') return void (!e.repeat && fireSnowball()) // ❄️ v56 눈덩이 발사
       race.keys.add(k)
     }
     const up = (e) => {
@@ -750,6 +765,7 @@ export function KartDriver() {
         beep(1200, 0.2, 'triangle', 0.1)
       }
     })
+    stepPlus(now, dt, racing) // 🏂 v56 코인 · 눈사람 · 눈뭉치 · 빙글빙글
     // 🏁 한 바퀴
     if (racing && Math.floor(race.s / TRACK_LEN) >= race.lap) {
       const lapMs = now - race.lapT0
@@ -765,7 +781,8 @@ export function KartDriver() {
         const total = now - race.t0
         const bestLap = Math.min(...race.laps)
         saveTime(total, bestLap).catch((e) => console.warn(e))
-        st.set({ kartHud: { phase: 'done', total, laps: [...race.laps], best: bestLap } })
+        finishPlus(total)
+        st.set({ kartHud: { phase: 'done', total, laps: [...race.laps], best: bestLap, coins: race.coins } })
       }
     }
     if (race.s < 0) race.s = 0
@@ -777,10 +794,10 @@ export function KartDriver() {
     p.x = f.p.x + f.n.x * race.l
     p.z = f.p.z + f.n.z * race.l
     p.y = f.p.y + 0.18
-    p.rot = race.yaw
+    p.rot = race.yaw + (race.spinYaw || 0)
     if (mine.current) {
       mine.current.position.set(p.x, f.p.y, p.z)
-      mine.current.rotation.set(-Math.asin(f.t.y) * 0.9, race.yaw, -race.steer * 0.08, 'YXZ')
+      mine.current.rotation.set(-Math.asin(f.t.y) * 0.9, race.yaw + (race.spinYaw || 0), -race.steer * 0.08, 'YXZ')
     }
     engine(Math.abs(race.v))
     // ❄️ 코너 · 드리프트 · 부스터 때 썰매 뒤로 튀는 눈보라
@@ -803,7 +820,7 @@ export function KartDriver() {
     if (now - lastHud.current > 100 && race.phase !== 'count') {
       lastHud.current = now
       if (race.phase === 'race')
-        st.set({ kartHud: { phase: 'race', lap: Math.min(race.lap, LAPS), time: now - race.t0, lapTime: now - race.lapT0, kmh: Math.round(Math.abs(race.v) * 7.2), gauge: race.gauge, drift: race.drift, boost: boosting, laps: [...race.laps] } })
+        st.set({ kartHud: { phase: 'race', lap: Math.min(race.lap, LAPS), time: now - race.t0, lapTime: now - race.lapT0, kmh: Math.round(Math.abs(race.v) * 7.2), gauge: race.gauge, drift: race.drift, boost: boosting, laps: [...race.laps], coins: race.coins, item: race.item, ghost: race.ghost ? (race.ghost.mine ? '내 최고 기록 고스트와 대결 중' : `1등 ${race.ghost.by} 고스트와 대결 중`) : '' } })
     }
   })
   useEffect(
@@ -820,6 +837,8 @@ export function KartDriver() {
       <group ref={mine}>
         <KartModel kind={race.kind} color={(me && me.shirt) || '#fa5252'} boosting={() => race.boostT > performance.now()} />
       </group>
+      <TrackItems />
+      <Ghost ghost={race.ghost} kind={race.ghost && !race.ghost.mine ? 'penguin' : race.kind} />
       <points ref={snowPts} geometry={SNOW.geo} frustumCulled={false}>
         <pointsMaterial map={flakeTex()} size={0.22} sizeAttenuation transparent depthWrite={false} color="#ffffff" />
       </points>
@@ -904,6 +923,7 @@ export function KartHUD() {
   const myBest = me ? rank.find((r) => r.by.startsWith(me.name)) : null
   return (
     <div className="kart-hud">
+      <PlusHUD />
       {hud.phase === 'count' && <div className="kh-count">{hud.n}</div>}
       {hud.phase === 'race' && (
         <>
@@ -930,13 +950,14 @@ export function KartHUD() {
               <span>{hud.boost ? '❄️ 눈보라 부스터!' : hud.drift ? '💨 빙판 드리프트 중…' : hud.gauge >= 0.5 ? 'Shift를 놓으면 부스터!' : '드리프트 게이지'}</span>
             </div>
           </div>
-          <div className="kh-help">W/↑ 가속 · S/↓ 브레이크 · A·D/←→ 핸들 · Shift 드리프트 · ESC 그만하기</div>
+          <div className="kh-help">W/↑ 가속 · S/↓ 브레이크 · A·D/←→ 핸들 · Shift 드리프트 · E 눈덩이 발사 · ESC 그만하기</div>
         </>
       )}
       {hud.phase === 'done' && (
         <div className="kh-done">
           <h3>🏁 완주!</h3>
           <div className="kh-total">{fmtMs(hud.total)}</div>
+          <div className="kh-coins">🐟 황금 붕어빵 <b>{hud.coins || 0}</b>개</div>
           <div className="kh-laps">
             {hud.laps.map((l, i) => (
               <span key={i} className={l === hud.best ? 'best' : ''}>
@@ -1018,6 +1039,8 @@ export function KartStartModal({ onClose }) {
           <b>Shift</b> 드리프트 → 게이지가 반 넘게 차면 놓는 순간 🚀 부스터
         </li>
         <li>노란 ⚡ 발판을 밟아도 부스터 · 눈벽에 부딪히면 감속 (눈보라 펑!)</li>
+        <li>🐟 황금 붕어빵 = 점수 · ⛄ 미니 눈사람은 피하기 (휘청!) · 🧊 파란 눈뭉치 상자 → <b>E</b> 로 ❄️ 눈덩이 발사 (맞은 동료는 빙글빙글)</li>
+        <li>👻 1등 기록(없으면 내 최고 기록) 고스트가 같이 달려요</li>
       </ul>
       <SledPicker />
       <KartRanking rank={rank} />
