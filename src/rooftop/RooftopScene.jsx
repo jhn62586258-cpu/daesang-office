@@ -21,6 +21,7 @@ import { Trampoline, SnowPlayLayer } from './SnowPlay'
 import { BambooIgloo } from './Bamboo'
 import { PotionMachine, JumpKingSign, SkyClouds } from './Fun56'
 import { ChaosLayer } from './Chaos'
+import { CottonDoor } from '../candy/CandyScene'
 import { TodayBoard } from './KartPlus'
 import { KARTBOARD } from './layout'
 import { SnowFirs, GardenLamps } from './Garden2'
@@ -1934,6 +1935,10 @@ export default function RooftopScene() {
       <PotionMachine />
       {/* 🌀 v57 비상 버튼 · 먹구름 낙뢰 · 미러볼 */}
       <ChaosLayer />
+      {/* 🚪 전나무 옆 (비밀) */}
+      <group position={[14.65, 0.04, 0.98]} scale={0.92}>
+        <CottonDoor onClick={approach('candyDoor')} />
+      </group>
       <JumpKingSign />
       <SkyClouds />
       <KartDriver />

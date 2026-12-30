@@ -308,7 +308,7 @@ export function EntryModal() {
 /* ───────────────────── 상황별 액션 버튼 ───────────────────── */
 export function ActionPanel() {
   const joined = useStore((s) => s.joined)
-  const onRoof = useStore((s) => s.floor === 'rooftop') // 옥상에서는 옥상 전용 버튼(RooftopUI)만
+  const onRoof = useStore((s) => s.floor === 'rooftop' || s.floor === 'candy') // 옥상 · 3층에서는 전용 버튼만
   const inPantry = useStore((s) => s.inPantry)
   const nearSeat = useStore((s) => s.nearSeat)
   const nearBoard = useStore((s) => s.nearBoard)
@@ -1478,6 +1478,7 @@ function FloorShortcut() {
   const floor = useStore((s) => s.floor)
   const busy = useStore((s) => !!s.transition)
   const onRoof = floor === 'rooftop'
+  if (floor === 'candy') return null // ☁️ 비밀 공간: 바로가기 없음 (솜사탕 문으로만 오가기)
   const go = () => {
     if (useStore.getState().transition) return
     useStore.getState().set({ mePop: false, dressPop: false })

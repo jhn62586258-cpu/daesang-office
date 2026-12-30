@@ -22,8 +22,11 @@ let started = false
 let dbItems = []
 const localItems = new Map() // id → item (DB 에서 아직 확인 안 된 것)
 const removedIds = new Set() // 합체 · 정리로 지운 것 (DB 반영 전 깜빡임 방지)
+// 🧱 v58 눈밭 조형물 · 스탬프 (눈오리와 함께 누구나 정리 가능) — v59: 눈토끼 · 눈천사 버튼은 없앰 (예전에 찍힌 것도 [🧹 눈밭 정리]로 지워짐)
+export const STAMPS = ['rabbit', 'angel', 'brick', 'paw']
+const PUBLIC_CLEAN = ['duck', ...STAMPS]
 function normalize(id, e) {
-  if (!(e && ['duck', 'man', 'text', 'ball', 'stroke'].includes(e.k) && isFinite(e.x) && isFinite(e.z))) return null
+  if (!(e && ['duck', 'man', 'text', 'ball', 'stroke', ...STAMPS].includes(e.k) && isFinite(e.x) && isFinite(e.z))) return null
   const it = {
     id,
     k: e.k,
@@ -31,6 +34,7 @@ function normalize(id, e) {
     z: +e.z,
     r: +e.r || 0,
     t: typeof e.t === 'string' ? e.t.slice(0, 12) : '',
+    lv: Math.max(0, Math.min(5, Math.round(+e.lv || 0))), // 🧱 v58 눈벽돌 층
     s: clampR(+e.s), // 눈덩이 반지름
     b: +e.b ? clampR(+e.b) : 0, // 눈사람 몸통 반지름
     h: +e.h ? clampR(+e.h) : 0, // 눈사람 머리 반지름
@@ -197,12 +201,46 @@ function add(k, extra = {}) {
   const p = live.player
   const sx = Math.cos(p.rot) * 0.3
   const sz = -Math.sin(p.rot) * 0.3
-  for (let n = 0; n < 8 && list.some((e) => (e.k === 'duck' || e.k === 'ball' || e.k === 'man') && Math.hypot(e.x - x, e.z - z) < 0.24); n++) (x = r2(x + sx)), (z = r2(z + sz))
+  if (k === 'brick') {
+    // 🧱 같은 자리에 또 찍으면 위로 쌓기 (최대 6층) → 꽉 차면 옆으로
+    for (let n = 0; n < 8; n++) {
+      const here = list.filter((e) => e.k === 'brick' && Math.hypot(e.x - x, e.z - z) < 0.16)
+      if (here.length < 6) return !!putItem({ k, x, z, r: Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2), lv: here.length, by: myName(), at: Date.now() })
+      x = r2(x + sx * 1.1)
+      z = r2(z + sz * 1.1)
+    }
+    return false
+  }
+  const solid = (e) => e.k === 'duck' || e.k === 'ball' || e.k === 'man' || e.k === 'rabbit'
+  if (k === 'duck' || k === 'rabbit') for (let n = 0; n < 8 && list.some((e) => solid(e) && Math.hypot(e.x - x, e.z - z) < 0.24); n++) (x = r2(x + sx)), (z = r2(z + sz))
   return !!putItem({ k, x, z, r: sp.r, ...extra, by: myName(), at: Date.now() })
 }
 export const makeDuck = () => {
   const ok = add('duck')
   if (ok) pop(), toast('🦆 뿅! 눈오리 한 마리 완성')
+  return Promise.resolve(ok)
+}
+// 🧱 눈벽돌
+export const makeBrick = () => {
+  const ok = add('brick')
+  if (ok) tone(330, 0.08, 'square', 0.05, 260), toast('🧱 툭! 눈벽돌 — 같은 자리를 또 누르면 위로 쌓여요')
+  return Promise.resolve(ok)
+}
+// 🐾 젤리 발바닥 도장 (강아지 · 고양이 번갈아, 왼발 · 오른발 지그재그)
+let pawN = 0
+export const makePaw = () => {
+  const p = live.player
+  const side = pawN % 2 ? 1 : -1
+  const kind = Math.floor(pawN / 2) % 2 ? 'cat' : 'dog'
+  pawN++
+  const st = useStore.getState()
+  if (st.floor !== 'rooftop') return Promise.resolve(false)
+  const sp = frontSpot(0.45 + (pawN % 4) * 0.12) || frontSpot(0.4)
+  if (!sp) return toast('❄️ 앞이 막혀 있어요 — 빈 눈밭 쪽을 보고 다시 눌러 주세요'), Promise.resolve(false)
+  const x = r2(sp.x + Math.cos(p.rot) * 0.1 * side)
+  const z = r2(sp.z - Math.sin(p.rot) * 0.1 * side)
+  const ok = !!putItem({ k: 'paw', x, z, r: sp.r, t: kind, by: myName(), at: Date.now() })
+  if (ok) tone(kind === 'dog' ? 520 : 760, 0.06, 'sine', 0.05, kind === 'dog' ? 420 : 900)
   return Promise.resolve(ok)
 }
 export const carveText = (t) => (add('text', { t: String(t).trim().slice(0, 12) }) && toast('✍️ 눈 위에 꾹꾹 새겼어요'), Promise.resolve())
@@ -216,9 +254,10 @@ export function clearSnow() {
     useStore.getState().set({ snowTool: null })
   }
   // v55: 정리 대상은 오직 내 손글씨 · 내 눈오리 · 내 미완성 눈덩이 (+ 주인 없는 예전 것) — 완성된 눈사람은 누구 것이든 절대 지우지 않음
-  const CLEARABLE = ['stroke', 'text', 'duck', 'ball']
+  // v58: 눈오리 · 조형물 4종은 누가 만들었든 전부 + 내 눈글씨 · 내 미완성 눈덩이 (완성된 눈사람은 절대 그대로)
+  const CLEARABLE = ['stroke', 'text', 'ball']
   const list = useStore.getState().snowPlay || []
-  const mine = list.filter((e) => e.k !== 'man' && CLEARABLE.includes(e.k) && (isMine(e) || (!e.u && !e.by)))
+  const mine = list.filter((e) => e.k !== 'man' && (PUBLIC_CLEAN.includes(e.k) || (CLEARABLE.includes(e.k) && (isMine(e) || (!e.u && !e.by)))))
   for (const e of mine) {
     removedIds.add(e.id)
     localItems.delete(e.id)
@@ -227,7 +266,7 @@ export function clearSnow() {
   }
   publish()
   useStore.getState().set({ snowStrokeV: (useStore.getState().snowStrokeV || 0) + 1 })
-  toast('🧹 내가 만든 눈글씨·눈오리를 정리했어요 (완성된 눈사람은 유지됩니다)')
+  toast('🧹 눈밭을 정리했어요 — 눈오리·조형물 전부 + 내 눈글씨·눈덩이 (완성된 눈사람은 유지됩니다)')
 }
 // 🗑️ 내 눈사람 하나만 삭제
 export function deleteSnowman(id) {
@@ -523,6 +562,178 @@ function CarvedText({ e }) {
     </mesh>
   )
 }
+/* ───────── 🐰 v58 눈토끼 · 🧱 눈벽돌 · 👼 천사 자국 · 🐾 젤리 발바닥 ───────── */
+function popScale(ref, at) {
+  if (!ref.current) return
+  const k = Math.min(1, (Date.now() - at) / 350)
+  const s = k < 1 ? 1.25 * Math.sin(k * Math.PI * 0.5) + (k > 0.8 ? (1 - k) * 0.5 : 0) : 1
+  ref.current.scale.setScalar(Math.max(0.01, s))
+}
+function SnowRabbit({ e }) {
+  const ref = useRef()
+  const ears = useRef()
+  useFrame(({ clock }) => {
+    popScale(ref, e.at)
+    if (ears.current) ears.current.rotation.x = Math.sin(clock.elapsedTime * 2 + e.x) * 0.08
+  })
+  return (
+    <group position={[e.x, 0.05, e.z]} rotation={[0, e.r, 0]} scale={1.45}>
+      <group ref={ref}>
+        <mesh position={[0, 0.075, -0.01]} scale={[1, 0.85, 1.2]} material={SNOW} castShadow>
+          <sphereGeometry args={[0.095, 14, 10]} />
+        </mesh>
+        <mesh position={[0, 0.16, 0.07]} material={SNOW} castShadow>
+          <sphereGeometry args={[0.06, 12, 10]} />
+        </mesh>
+        <group ref={ears} position={[0, 0.2, 0.06]}>
+          {[-1, 1].map((k) => (
+            <group key={k} position={[k * 0.025, 0, 0]} rotation={[-0.25, 0, k * 0.18]}>
+              <mesh position={[0, 0.06, 0]} scale={[0.5, 1.6, 0.35]} material={SNOW} castShadow>
+                <sphereGeometry args={[0.04, 10, 8]} />
+              </mesh>
+              <mesh position={[0, 0.06, 0.01]} scale={[0.25, 1.2, 0.2]}>
+                <sphereGeometry args={[0.04, 8, 6]} />
+                <meshStandardMaterial color="#ffc9de" roughness={0.9} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+        {/* 빨간 눈 (남천 열매) */}
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * 0.026, 0.175, 0.122]}>
+            <sphereGeometry args={[0.011, 8, 6]} />
+            <meshStandardMaterial color="#e03131" emissive="#c92a2a" emissiveIntensity={0.3} roughness={0.3} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.155, 0.128]}>
+          <sphereGeometry args={[0.007, 6, 6]} />
+          <meshStandardMaterial color="#ff8fab" />
+        </mesh>
+        {/* 꼬리 · 앞발 */}
+        <mesh position={[0, 0.07, -0.125]} material={SNOW2}>
+          <sphereGeometry args={[0.03, 8, 6]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={'f' + k} position={[k * 0.035, 0.02, 0.08]} scale={[1, 0.6, 1.3]} material={SNOW2}>
+            <sphereGeometry args={[0.022, 8, 6]} />
+          </mesh>
+        ))}
+        {/* 초록 잎 귀 장식 */}
+        <mesh position={[0.05, 0.215, 0.04]} rotation={[0.3, 0, -0.6]} scale={[0.35, 1, 0.08]}>
+          <sphereGeometry args={[0.04, 8, 6]} />
+          <meshStandardMaterial color="#2f9e44" />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+const BRICK = { w: 0.3, h: 0.14, d: 0.18 }
+function SnowBrick({ e }) {
+  const ref = useRef()
+  useFrame(() => popScale(ref, e.at))
+  const y = 0.035 + BRICK.h / 2 + e.lv * BRICK.h
+  return (
+    <group position={[e.x, y, e.z]} rotation={[0, e.r + (e.lv % 2 ? 0.04 : -0.03), 0]}>
+      <group ref={ref}>
+        <mesh material={SNOW} castShadow receiveShadow>
+          <boxGeometry args={[BRICK.w, BRICK.h, BRICK.d]} />
+        </mesh>
+        {/* 모서리 살짝 둥글게 보이는 그늘 줄 */}
+        <mesh position={[0, -BRICK.h / 2 + 0.004, 0]}>
+          <boxGeometry args={[BRICK.w + 0.004, 0.008, BRICK.d + 0.004]} />
+          <meshStandardMaterial color="#d7e3f2" roughness={1} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+// 바닥에 꾹 찍힌 자국 (손글씨처럼 움푹 파인 느낌)
+const decalCache = {}
+function decalTex(kind) {
+  if (decalCache[kind]) return decalCache[kind]
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')
+  const shape = (dx, dy, fill) => {
+    g.save()
+    g.translate(128 + dx, 128 + dy)
+    g.fillStyle = fill
+    if (kind === 'angel') {
+      // 날개(위아래로 크게 쓸어낸 팔) + 치마(다리 쓸기) + 머리
+      g.beginPath()
+      g.ellipse(0, -78, 22, 22, 0, 0, Math.PI * 2)
+      g.fill()
+      for (const k of [-1, 1]) {
+        g.beginPath()
+        g.moveTo(k * 14, -40)
+        g.bezierCurveTo(k * 70, -110, k * 122, -60, k * 112, -10)
+        g.bezierCurveTo(k * 104, 20, k * 60, 10, k * 22, -6)
+        g.closePath()
+        g.fill()
+      }
+      g.beginPath()
+      g.moveTo(-24, -48)
+      g.lineTo(24, -48)
+      g.lineTo(78, 108)
+      g.quadraticCurveTo(0, 124, -78, 108)
+      g.closePath()
+      g.fill()
+    } else {
+      // 젤리 발바닥: 큰 패드 + 발가락 4개 (고양이는 동글, 강아지는 갸름 + 발톱)
+      const cat = kind === 'cat'
+      g.beginPath()
+      g.ellipse(0, 30, cat ? 46 : 42, cat ? 38 : 40, 0, 0, Math.PI * 2)
+      g.fill()
+      ;[
+        [-56, -22, -0.5],
+        [-22, -58, -0.15],
+        [22, -58, 0.15],
+        [56, -22, 0.5],
+      ].forEach(([x, y, a]) => {
+        g.beginPath()
+        g.ellipse(x, y, cat ? 20 : 17, cat ? 22 : 26, a, 0, Math.PI * 2)
+        g.fill()
+        if (!cat) {
+          g.beginPath()
+          g.ellipse(x * 1.12, y - 32, 5, 9, a, 0, Math.PI * 2)
+          g.fill()
+        }
+      })
+    }
+    g.restore()
+  }
+  shape(3, 5, 'rgba(255,255,255,.95)')
+  shape(-2, -4, 'rgba(118,138,178,.5)')
+  shape(0, 0, kind === 'angel' ? 'rgba(190,206,230,.92)' : 'rgba(184,198,226,.95)')
+  if (kind !== 'angel') {
+    // 젤리 분홍빛
+    g.globalAlpha = 0.28
+    shape(0, 0, '#ff9fbd')
+    g.globalAlpha = 1
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  decalCache[kind] = t
+  return t
+}
+function SnowDecal({ e, kind }) {
+  const map = useMemo(() => decalTex(kind), [kind])
+  const size = kind === 'angel' ? 1.5 : 0.17
+  const ref = useRef()
+  useFrame(() => {
+    if (!ref.current) return
+    const k = Math.min(1, (Date.now() - e.at) / 300)
+    ref.current.material.opacity = k
+  })
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, kind === 'angel' ? e.r : e.r + Math.PI]} position={[e.x, 0.045 + (kind === 'angel' ? 0 : 0.002), e.z]} renderOrder={1}>
+      <planeGeometry args={[size, size]} />
+      <meshBasicMaterial map={map} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-1} />
+    </mesh>
+  )
+}
+
 /* ───────── ⛄ 눈덩이 · 합체 눈사람 ───────── */
 let snowBumpTex = null
 const getSnowBump = () =>
@@ -1115,6 +1326,14 @@ export function SnowPlayLayer() {
           </Floaty>
         ) : e.k === 'text' ? (
           <CarvedText key={e.id} e={e} />
+        ) : e.k === 'rabbit' || e.k === 'brick' ? (
+          <Floaty key={e.id} seed={i}>
+            {e.k === 'rabbit' ? <SnowRabbit e={e} /> : <SnowBrick e={e} />}
+          </Floaty>
+        ) : e.k === 'angel' ? (
+          <SnowDecal key={e.id} e={e} kind="angel" />
+        ) : e.k === 'paw' ? (
+          <SnowDecal key={e.id} e={e} kind={e.t === 'cat' ? 'cat' : 'dog'} />
         ) : null
       )}
       <RemoteBalls />
@@ -1289,7 +1508,13 @@ export function SnowPlayBar() {
     <div className="snowplay-wrap">
       <div className="snowplay-bar">
         <span className="sp-t">❄️ 눈놀이</span>
-        <button onClick={once(makeDuck)}>🦆 눈오리 찍기</button>
+        <button onClick={once(makeDuck)}>🐥 눈오리 찍기</button>
+        <button className="stamp" onClick={once(makeBrick)} title="누를 때마다 눈벽돌 하나 · 같은 자리는 위로 쌓기">
+          🧱 눈벽돌
+        </button>
+        <button className="stamp" onClick={() => makePaw()} title="강아지 · 고양이 젤리 발바닥 도장">
+          🐾 발자국
+        </button>
         <button className={tool === 'roll' ? 'on' : ''} onClick={() => setSnowTool(tool === 'roll' ? null : 'roll')}>
           ⛄ 눈사람
         </button>

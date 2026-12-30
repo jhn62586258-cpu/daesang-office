@@ -281,10 +281,11 @@ export function squashCheck(ball) {
 }
 
 /* ═════════ 캐릭터 효과 감싸기: 막춤 · 종잇장 · 무중력 회전 · 해골 깜빡 ═════════ */
-export function FxWrap({ seed = 0, danceUntil, squashUntil, zapAt, children }) {
+export function FxWrap({ seed = 0, danceUntil, squashUntil, zapAt, lieUntil, auraUntil, children }) {
   const ref = useRef()
   const skull = useRef()
   const body = useRef()
+  const hearts = useRef()
   useFrame((_, dt) => {
     const g = ref.current
     if (!g) return
@@ -329,6 +330,26 @@ export function FxWrap({ seed = 0, danceUntil, squashUntil, zapAt, children }) {
         sx = 1 - Math.sin((1 - k) * Math.PI * 2.5) * k * 0.2
       }
     }
+    // 👼 v58 눈 천사: 1초 동안 등을 대고 눕기
+    if (lieUntil && now < lieUntil) {
+      const k = Math.min(1, (lieUntil - now) / 250, (now - (lieUntil - 1100)) / 250)
+      rx -= (Math.PI / 2) * Math.max(0, k)
+      y += 0.16 * Math.max(0, k)
+    }
+    // 🍭 v60 슈가 러시: 둥둥 떠다니듯
+    const aura = !!auraUntil && auraUntil > now
+    if (aura) y += 0.22 + Math.sin(t * 3 + seed) * 0.08
+    if (hearts.current) {
+      hearts.current.visible = aura
+      if (aura)
+        hearts.current.children.forEach((m, i) => {
+          const k = (t * 0.7 + i / 8) % 1
+          const a = (i / 8) * Math.PI * 2 + t
+          m.position.set(Math.cos(a) * 0.55, 0.2 + k * 1.9, Math.sin(a) * 0.55)
+          m.material.opacity = 0.9 * Math.sin(k * Math.PI)
+          m.rotation.z = Math.PI
+        })
+    }
     g.rotation.set(rx, ry, rz)
     g.position.y = THREE.MathUtils.damp(g.position.y, y, 14, dt)
     g.scale.set(sx, sy, sx)
@@ -344,7 +365,26 @@ export function FxWrap({ seed = 0, danceUntil, squashUntil, zapAt, children }) {
       <group ref={skull} visible={false}>
         <Skull />
       </group>
+      <group ref={hearts} visible={false}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <HeartMesh key={i} c={i % 2 ? '#ff6b9d' : '#ffa8c5'} />
+        ))}
+      </group>
     </group>
+  )
+}
+const heartShape = (() => {
+  const s = new THREE.Shape()
+  s.moveTo(0, -0.06)
+  s.bezierCurveTo(-0.13, 0.04, -0.07, 0.13, 0, 0.06)
+  s.bezierCurveTo(0.07, 0.13, 0.13, 0.04, 0, -0.06)
+  return new THREE.ShapeGeometry(s)
+})()
+function HeartMesh({ c }) {
+  return (
+    <mesh geometry={heartShape} scale={2.6}>
+      <meshBasicMaterial color={c} transparent opacity={0.8} side={THREE.DoubleSide} depthWrite={false} />
+    </mesh>
   )
 }
 function Skull() {

@@ -1,6 +1,7 @@
 import { walls, seats, W, D } from './layout'
 import { furniture } from './furniture'
 import { roofObstacles, ROOF } from './rooftop/layout'
+import { candyObstacles, CANDY } from './candy/layout'
 
 export const RADIUS = 0.26
 
@@ -37,9 +38,14 @@ for (const f of furniture) {
 let floor = 'office'
 export const getNavFloor = () => floor
 export function setNavFloor(f) {
-  floor = f === 'rooftop' ? 'rooftop' : 'office'
+  floor = f === 'rooftop' ? 'rooftop' : f === 'candy' ? 'candy' : 'office'
 }
 function isFreeOn(fl, x, z, r) {
+  if (fl === 'candy') {
+    // ☁️ v60 솜사탕나라 (구름 땅)
+    if (x < CANDY.x1 + r - 0.2 || z < CANDY.z1 + r - 0.2 || x > CANDY.x2 - r + 0.2 || z > CANDY.z2 - r + 0.2) return false
+    return !hit(candyObstacles, x, z, r)
+  }
   if (fl === 'rooftop') {
     if (x < ROOF.x1 + r - 0.25 || z < ROOF.z1 + r - 0.25 || x > ROOF.x2 - r + 0.25 || z > ROOF.z2 - r + 0.25) return false
     return !hit(roofObstacles, x, z, r)
@@ -71,7 +77,7 @@ const makeGrid = (fl) => {
   for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) gr[j * GW + i] = isFreeOn(fl, (i + 0.5) * CELL, (j + 0.5) * CELL, RADIUS + 0.03) ? 1 : 0
   return gr
 }
-const grids = { office: makeGrid('office'), rooftop: makeGrid('rooftop') }
+const grids = { office: makeGrid('office'), rooftop: makeGrid('rooftop'), candy: makeGrid('candy') }
 
 const toCell = (x, z) => [Math.min(GW - 1, Math.max(0, Math.floor(x / CELL))), Math.min(GD - 1, Math.max(0, Math.floor(z / CELL)))]
 const center = (i, j) => [(i + 0.5) * CELL, (j + 0.5) * CELL]

@@ -245,8 +245,32 @@ export default function Character({ anim, shirt: shirt0 = '#a8d0e6', pants: pant
   )
 }
 
+// 🍭 v60 거대한 무지개 솜사탕 (막대 + 몽글몽글 6색)
+const RB = ['#ffb3c7', '#ffd8a8', '#fff3bf', '#c3fae8', '#a5d8ff', '#d0bfff']
+function CottonCandyStick() {
+  return (
+    <group position={[0.05, -0.4, 0.12]} rotation={[0.35, 0, -0.25]} scale={1.3}>
+      <mesh position={[0, 0.25, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.6, 6]} />
+        <meshStandardMaterial color="#fffaf0" />
+      </mesh>
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = i * 2.39996
+        const k = (i + 0.5) / 12
+        const rr = Math.sqrt(1 - (2 * k - 1) ** 2)
+        return (
+          <mesh key={i} position={[Math.cos(a) * rr * 0.17, 0.72 + (2 * k - 1) * 0.15, Math.sin(a) * rr * 0.17]}>
+            <sphereGeometry args={[0.11, 10, 8]} />
+            <meshStandardMaterial color={RB[i % RB.length]} roughness={1} emissive={RB[i % RB.length]} emissiveIntensity={0.15} />
+          </mesh>
+        )
+      })}
+    </group>
+  )
+}
 function HeldItem({ kind }) {
   if (kind === 'marshmallow') return <MarshmallowStick /> // 🍡 v32 캠프파이어
+  if (kind === 'cottoncandy') return <CottonCandyStick /> // 🍭 v60 무지개 솜사탕
   // 🐟 v28 붕어빵 · 🍠 군고구마 · 🍫 핫초코 (김이 모락모락)
   if (kind === 'fishbread' || kind === 'goguma' || kind === 'cocoa')
     return (

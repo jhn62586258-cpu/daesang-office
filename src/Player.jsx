@@ -1,3 +1,5 @@
+import { speedMul } from './candy/candy'
+import { CANDY_SPOTS, candyZone, PUDDING } from './candy/layout'
 import { FxWrap, seedOf, zeroGY, zapActive, dancing } from './rooftop/Chaos'
 import { reportJump } from './rooftop/Fun56'
 import { MorphWrap, morphScale, makeStepper } from './Morph'
@@ -130,6 +132,8 @@ export function Player() {
   const zapAt = useStore((s) => (s.zap && s.zap.until > Date.now() ? s.zap.at : 0)) // ⚡ v57 폭탄머리
   const danceU = useStore((s) => (s.dance ? s.dance.until : 0)) // 🕺 v57 막춤
   const squashU = useStore((s) => (s.squash ? s.squash.until : 0)) // 📄 v57 종잇장
+  const angelU = useStore((s) => s.angelUntil || 0) // 👼 v58 눈 천사
+  const sugarU = useStore((s) => (s.floor === 'candy' && s.sugar ? s.sugar.until : 0)) // 🍭 v60 하트 오라
   const accessory = zapAt ? 'afro' : sheep ? 'sheep' : accessory0
   const outfit = useStore((s) => s.outfit) // 👘 v54
   const morphK = useStore((s) => (s.morph && s.morph.until > Date.now() ? s.morph.k : null)) // 🧪 v56
@@ -423,8 +427,9 @@ export function Player() {
     const jump = () => {
       const p = live.player
       // 🎪 v56 방방이 콤보: 내려오다 착지 직전(0.25초 이내)에 누르면 콤보!
-      if (onTramp(p)) {
-        const above = p.y - TRAMP.h
+      const T = onTramp(p)
+      if (T) {
+        const above = p.y - T.h
         if ((p.vy || 0) <= 0 && (above < 0.6 || above / Math.max(1, -(p.vy || 0)) < 0.25)) p.trampArm = true // 착지 0.25초 전부터 OK
         return
       }
@@ -588,7 +593,7 @@ export function Player() {
       }
       if (vx || vz) {
         const len = Math.hypot(vx, vz)
-        const sp = p.riding ? RIDE_SPEED : SPEED
+        const sp = (p.riding ? RIDE_SPEED : SPEED) * speedMul() // 🍭 v60 슈가 러시
         vx = (vx / len) * sp * dt
         vz = (vz / len) * sp * dt
         if (isFree(p.x + vx, p.z)) p.x += vx
@@ -600,7 +605,7 @@ export function Player() {
         const dx = tx - p.x
         const dz = tz - p.z
         const dist = Math.hypot(dx, dz)
-        const step = (p.riding ? RIDE_SPEED : SPEED) * dt
+        const step = (p.riding ? RIDE_SPEED : SPEED) * speedMul() * dt
         if (dist <= step) {
           p.x = tx
           p.z = tz
@@ -630,22 +635,23 @@ export function Player() {
 
     // 🦘 점프 물리 (옥상 활동 중에는 높이를 활동이 직접 정함)
     // 🤸 v47 방방이: 올라서면 자동으로 통통 · 점프 버튼이면 더 높이
-    if (onTramp(p)) {
+    const TP = onTramp(p) // 🎪 방방이 · 🍮 v60 푸딩 점프대
+    if (TP) {
       p.vy = (p.vy || 0) - GRAVITY * 0.8 * dt
       p.y += p.vy * dt
       p.trampPeak = Math.max(p.trampPeak || 0, p.y)
       if (p.trampSky) {
         // ☁️ 구름 점프 중엔 방방이 한가운데로 돌아오게
-        p.x = THREE.MathUtils.damp(p.x, TRAMP.x, 1.5, dt)
-        p.z = THREE.MathUtils.damp(p.z, TRAMP.z, 1.5, dt)
+        p.x = THREE.MathUtils.damp(p.x, TP.x, 1.5, dt)
+        p.z = THREE.MathUtils.damp(p.z, TP.z, 1.5, dt)
         live.target = null
       }
-      if (p.y <= TRAMP.h) {
-        const peak = (p.trampPeak || TRAMP.h) - TRAMP.h
-        p.trampPeak = TRAMP.h
+      if (p.y <= TP.h) {
+        const peak = (p.trampPeak || TP.h) - TP.h
+        p.trampPeak = TP.h
         const st2 = useStore.getState()
         const was = p.trampJumpCombo || 0
-        const king = peak > 0.5 && reportJump(peak, was)
+        const king = TP.kind === 'tramp' && peak > 0.5 && reportJump(peak, was)
         let combo = p.trampCombo || 0
         let miss = false
         if (p.trampSky) {
@@ -656,7 +662,7 @@ export function Player() {
         p.trampArm = false
         p.trampCombo = combo
         p.trampJumpCombo = combo
-        p.y = TRAMP.h
+        p.y = TP.h
         const sky = combo >= 5
         p.vy = sky ? 21 : combo > 0 ? 5.6 + combo * 1.5 : 4.4
         if (sky) p.trampSky = true
@@ -717,6 +723,19 @@ export function Player() {
 
     // 주변 상호작용 판정
     const st = useStore.getState()
+    if (st.floor === 'candy') {
+      // ☁️ v60 3층 솜사탕나라
+      st.setIf('zone', candyZone(p.x, p.z))
+      let best = null
+      let bd = Infinity
+      if (!p.activity)
+        for (const [id, sp] of Object.entries(CANDY_SPOTS)) {
+          const d = Math.min(Math.hypot(p.x - sp.x, p.z - sp.z), Math.hypot(p.x - sp.stand.x, p.z - sp.stand.z) + 0.3)
+          if (d < sp.r && d < bd) (bd = d), (best = id)
+        }
+      st.setIf('nearCandy', best)
+      return
+    }
     if (st.floor === 'rooftop') {
       // 🌿 옥상: 가장 가까운 오브젝트
       st.setIf('zone', roofZone(p.x, p.z))
@@ -760,7 +779,7 @@ export function Player() {
   if (!me) return null
   return (
     <group ref={group}>
-      <FxWrap seed={seedOf(me.name)} danceUntil={danceU} squashUntil={squashU} zapAt={zapAt}>
+      <FxWrap seed={seedOf(me.name)} danceUntil={danceU} squashUntil={squashU} zapAt={zapAt} lieUntil={angelU} auraUntil={sugarU}>
       <MorphWrap kind={morphK}>
       <Bonkable name={me.name}>
       {riding ? (
@@ -800,8 +819,13 @@ function starSeat() {
 // ♨️ 족욕탕: 여러 명이 나란히 앉도록 내 자리 x를 정함 (이미 앉은 사람과 겹치지 않게)
 // ♨️ v42 온천: 고른 탕에서 다른 사람이 안 앉은 자리
 let trampHudT = null
+const TRAMP_PAD = { ...TRAMP, kind: 'tramp' }
+const PUD_PAD = { x: PUDDING.x, z: PUDDING.z, r: PUDDING.r * 0.82 + 0.12, h: PUDDING.h + 0.08, kind: 'pudding' }
 function onTramp(p) {
-  return useStore.getState().floor === 'rooftop' && !p.activity && !p.flying && !p.sitting && !p.riding && Math.hypot(p.x - TRAMP.x, p.z - TRAMP.z) < TRAMP.r - 0.12
+  if (p.activity || p.flying || p.sitting || p.riding) return null
+  const fl = useStore.getState().floor
+  const T = fl === 'rooftop' ? TRAMP_PAD : fl === 'candy' ? PUD_PAD : null
+  return T && Math.hypot(p.x - T.x, p.z - T.z) < T.r - 0.12 ? T : null
 }
 function onsenSeat(spot) {
   const me = live.player
@@ -1036,7 +1060,7 @@ export function RemotePlayer({ r }) {
   const statusText = r.status ? `${r.status} ${STATUS_LABEL[r.status] || ''}`.trim() : null
   return (
     <group ref={group}>
-      <FxWrap seed={seedOf(r.name)} danceUntil={r.dance} squashUntil={r.squashUntil} zapAt={zapActive(r.zapAt) ? r.zapAt : 0}>
+      <FxWrap seed={seedOf(r.name)} danceUntil={r.dance} squashUntil={r.squashUntil} zapAt={zapActive(r.zapAt) ? r.zapAt : 0} auraUntil={r.floor === 'candy' ? r.sugar : 0}>
       <MorphWrap kind={r.morph}>
       <Bonkable name={r.name}>
       {r.riding ? (

@@ -2646,3 +2646,25 @@ body.sb-open .morph-btn { right: calc(var(--sbw) + 16px); }
 @keyframes zgBlink { 50% { box-shadow: inset 0 0 60px rgba(255,40,40,.15); } }
 .zg-banner { position: fixed; left: 50%; top: 160px; transform: translateX(-50%); z-index: 46; background: #c92a2a; color: #fff; font-weight: 900; font-size: 15px; padding: 8px 18px; border-radius: 99px; box-shadow: 0 8px 22px rgba(201,42,42,.45); white-space: nowrap; }
 .zg-banner b { font-size: 19px; margin: 0 2px; }
+
+/* 🐰 v58 눈밭 조형물 버튼 */
+.snowplay-bar button.stamp { padding: 6px 9px; background: #f3f0ff; color: #5f3dc4; }
+.snowplay-bar button.stamp:hover { background: #e5dbff; }
+.snowplay-bar { flex-wrap: wrap; justify-content: center; max-width: min(1000px, 96vw); }
+
+/* ☁️ v60 */
+.trans.candy-tr { position: fixed; inset: 0; z-index: 400; pointer-events: none; display: flex; align-items: center; justify-content: center; animation: ctFade 1.5s ease-in-out forwards; background: radial-gradient(circle at 50% 50%, #fff6fb 0%, #ffd6e8 40%, #d6f0ff 75%, #e5dbff 100%); }
+.ct-swirl { position: absolute; width: 160vmax; height: 160vmax; background: conic-gradient(#ffc9de, #fff3bf, #c3fae8, #a5d8ff, #e5dbff, #ffc9de); opacity: .55; border-radius: 50%; animation: ctSpin 1.5s linear; mix-blend-mode: soft-light; }
+.ct-txt { position: relative; font-size: 34px; font-weight: 1000; color: #d6336c; text-shadow: 0 3px 0 #fff, 0 8px 24px rgba(214,51,108,.35); animation: pop .4s ease-out; }
+@keyframes ctSpin { to { transform: rotate(360deg) scale(.6); } }
+@keyframes ctFade { 0% { opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.candy-card { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 40; min-width: 300px; max-width: 92vw; background: linear-gradient(180deg,#fff6fb,#ffffff); border: 3px solid #ffc9de; border-radius: 22px; padding: 12px 16px; box-shadow: 0 14px 32px rgba(214,51,108,.2); text-align: center; animation: pop .2s ease-out; }
+body.sb-open .candy-card { margin-left: calc(var(--sbw) / -2); }
+.candy-card h4 { margin: 0; font-size: 15px; font-weight: 900; color: #c2255c; }
+.candy-card p { margin: 4px 0 9px; font-size: 12px; color: #a26080; font-weight: 700; }
+.candy-card .cc-btns { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+.candy-card button { border: 0; border-radius: 14px; padding: 9px 15px; font: inherit; font-weight: 900; font-size: 13px; cursor: pointer; background: linear-gradient(135deg,#ff8fb8,#f06595); color: #fff; box-shadow: 0 5px 14px rgba(240,101,149,.3); }
+.candy-card button.alt { background: linear-gradient(135deg,#74c0fc,#4c6ef5); box-shadow: 0 5px 14px rgba(76,110,245,.3); }
+.candy-card button:disabled { opacity: .45; cursor: default; }
+.sugar-pill { position: fixed; right: 16px; top: 160px; z-index: 45; background: linear-gradient(135deg,#ff8fb8,#b197fc); color: #fff; font-weight: 900; font-size: 13px; border-radius: 16px; padding: 7px 13px; box-shadow: 0 8px 20px rgba(214,51,108,.3); }
+body.sb-open .sugar-pill { right: calc(var(--sbw) + 16px); }

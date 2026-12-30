@@ -184,7 +184,7 @@ export function Ambience() {
   const walk = useRef()
   const lightMode = useStore((s) => s.lightMode)
   const timeMode = useStore((s) => s.timeMode)
-  const onRoof = useStore((s) => s.floor === 'rooftop') // 옥상: 천장 조명·창밖 배경·바깥 지면은 숨김 (옥상 장면이 하늘·도시를 그림)
+  const onRoof = useStore((s) => s.floor === 'rooftop' || s.floor === 'candy') // (v60: 3층 솜사탕나라도 하늘을 직접 그림) · 옥상: 천장 조명·창밖 배경·바깥 지면은 숨김 (옥상 장면이 하늘·도시를 그림)
   const skies = useMemo(() => ({ day: skyTexture('day'), sunset: skyTexture('sunset'), night: skyTexture('night') }), [])
   const tmp = useMemo(() => new THREE.Color(), [])
 
@@ -206,7 +206,7 @@ export function Ambience() {
     const k = 1 - Math.exp(-2.5 * dt) // 부드러운 전환
     const lc = (col, hex) => col.lerp(tmp.set(hex), k)
     const ln = (a, b) => a + (b - a) * k
-    if (useStore.getState().floor !== 'rooftop') {
+    if (useStore.getState().floor === 'office') {
       lc(scene.background, p.bg)
       lc(scene.fog.color, p.bg)
       scene.fog.near = ln(scene.fog.near, p.fogNear)

@@ -1,3 +1,5 @@
+import CandyScene from './candy/CandyScene'
+import { CandyUI } from './candy/CandyUI'
 import { Footprints, MorphButton } from './Morph'
 import { useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -60,7 +62,7 @@ export default function App() {
         }}
       >
         <Ambience />
-        {floor === 'rooftop' ? <RooftopScene /> : <Office />}
+        {floor === 'rooftop' ? <RooftopScene /> : floor === 'candy' ? <CandyScene /> : <Office />}
         <ClickMarker />
         {joined && <Player />}
         <Remotes />
@@ -80,6 +82,7 @@ export default function App() {
       <GuideModalHost />
       <ActionPanel />
       <RooftopUI />
+      <CandyUI />
       <JumpButton />
       {joined && <MorphButton />}
       <FlyButton />

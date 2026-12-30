@@ -1,3 +1,4 @@
+import { goCandy } from '../candy/candy'
 import { pressZeroG, summonBolt, startDance, ChaosHUD } from './Chaos'
 import { TrampHUD } from './Fun56'
 import { drinkPotion } from '../Morph'
@@ -34,6 +35,7 @@ function onArrive(id) {
   if (id === 'camp') return act('camp') // 🔥 v32 캠프파이어 & 마시멜로
   if (id === 'stars') return act('stargaze') // 🌠 v32 별똥별 소원 빌기
   if (id === 'potion') return drinkPotion() // 🧪 v56
+  if (id === 'candyDoor') return goCandy() // 🚪 v60 (비밀)
   if (id === 'zerog') return pressZeroG() // 🚨 v57
   if (id === 'snack' || id === 'snowplay' || id === 'tramp') return
   if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
@@ -70,6 +72,7 @@ const ACTIONS = {
       { b: '🪩 미러볼 터뜨리기', run: () => startDance('burst') },
     ],
   },
+  candyDoor: { t: '🚪 수상한 솜사탕 문', sub: '문틈으로 달콤한 냄새가 솔솔… 이 문은 어디로 이어질까요?', b: '🚪 솜사탕 비밀 문 열기' },
   zerog: { t: '🚨 절대 누르지 마시오', sub: '…정말 누를 거예요? 옥상 전체가 15초 동안 무중력이 됩니다', b: '🔴 그래도 누른다' },
   onsenHinoki: { t: '🌲 히노끼탕', b: '♨️ 온천욕 하기' },
   onsenYuzu: { t: '🍋 유자탕', b: '♨️ 온천욕 하기' },
@@ -357,6 +360,13 @@ function Transition() {
     return () => clearTimeout(h)
   }, [t && t.key])
   if (!t) return null
+  if (t.kind === 'candy')
+    return (
+      <div className="trans candy-tr" key={t.key}>
+        <div className="ct-swirl" />
+        <div className="ct-txt">{t.label === '🌿' ? '🌿 옥상으로 퐁!' : '🍭 솜사탕나라로 퐁!'}</div>
+      </div>
+    )
   if (t.kind === 'slide')
     return (
       <div className="trans slide" key={t.key}>

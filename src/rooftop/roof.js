@@ -24,7 +24,7 @@ const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
 const n0 = (v) => (typeof v === 'number' && isFinite(v) ? v : 0)
 
 /* ───────── 층 이동 ───────── */
-function resetPlayer() {
+export function resetPlayer() {
   const p = live.player
   p.sitting = false
   p.riding = false
@@ -50,7 +50,7 @@ export function goRooftop() {
 // mode: 'elevator'(엘리베이터 앞) | 'slide'(🛝 미끄럼틀 → 내 자리에 바로 앉기)
 export function goOffice(mode = 'elevator') {
   const st = useStore.getState()
-  if (st.floor !== 'rooftop') return
+  if (st.floor !== 'rooftop' && st.floor !== 'candy') return
   if (mode === 'slide') playWhoosh()
   else playDing()
   st.set({ modal: null, zen: false, transition: { kind: mode, label: mode === 'slide' ? '슈웅~!' : '1', key: Date.now() } })

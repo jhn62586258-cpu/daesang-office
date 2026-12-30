@@ -151,6 +151,9 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  sugar: null, // 🍭 v60 슈가 러시 { until }
+  nearCandy: null, // ☁️ v60 솜사탕나라 가까운 곳
+  angelUntil: 0, // 👼 v58 눈 천사 눕기
   rollBall: null, // ☃️ v57 내가 굴리는 눈덩이 [x, z, r] (동료에게 공유)
   zeroG: null, // 🚨 v57 무중력 { until, by }
   zap: null, // ⚡ v57 { at, until }

@@ -141,7 +141,8 @@ function buildPresence() {
     og: s.status.e === '🚗' && s.outing ? { d: s.outing.dest, u: s.outing.until } : null, // 🚗 외근 행선지·복귀 시간
     cf: s.lastBrew, // ☕ 커피 뽑기 알림
     rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
-    fl: s.floor === 'rooftop' ? 'rooftop' : 'office', // v12 층 (같은 층끼리만 보임)
+    fl: s.floor === 'rooftop' || s.floor === 'candy' ? s.floor : 'office', // v12 층 (같은 층끼리만 보임) · v60 'candy'
+    cb: s.sugar && s.sugar.until > Date.now() ? s.sugar.until : null, // 🍭 v60 슈가 러시
     ra: p.activity ? p.activity.kind : null, // v12 옥상 활동
     fy: p.flying ? 1 : 0, // 🪽 v33 자유 비행 중
   }
@@ -179,7 +180,8 @@ function applyPeer(id, pr) {
     hair: pr.hr === 'long' ? 'long' : 'short',
     x: num(pr.x, 23),
     y: Math.max(0, Math.min(30, num(pr.y))), // v19 하늘 레일 카트까지
-    floor: pr.fl === 'rooftop' ? 'rooftop' : 'office',
+    floor: pr.fl === 'rooftop' || pr.fl === 'candy' ? pr.fl : 'office',
+    sugar: num(pr.cb),
     act: ['hammock', 'beanbag', 'swing', 'balloon', 'pyeong', 'footbath', 'kart', 'igloo', 'icefish', 'fire', 'photo', 'camp', 'stargaze', 'onsen'].includes(pr.ra) ? pr.ra : null,
     sled: ['rudolph', 'santa', 'classic', 'penguin'].includes(pr.sk) ? pr.sk : null, // 🛷 v28 탈것
     z: num(pr.z, 8.8),

@@ -982,10 +982,10 @@
         "at"
       ],
       "$id": {
-        ".write": "auth != null && (!data.exists() || !data.child('u').exists() || data.child('u').val() === auth.uid || (data.child('k').val() === 'ball' && !newData.exists()))",
+        ".write": "auth != null && (!data.exists() || !data.child('u').exists() || data.child('u').val() === auth.uid || (!newData.exists() && (data.child('k').val() === 'ball' || data.child('k').val() === 'duck' || data.child('k').val() === 'rabbit' || data.child('k').val() === 'angel' || data.child('k').val() === 'brick' || data.child('k').val() === 'paw')))",
         ".validate": "!newData.exists() || newData.hasChildren(['k','x','z','at'])",
         "k": {
-          ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text' || newData.val() === 'ball' || newData.val() === 'stroke'"
+          ".validate": "newData.val() === 'duck' || newData.val() === 'man' || newData.val() === 'text' || newData.val() === 'ball' || newData.val() === 'stroke' || newData.val() === 'rabbit' || newData.val() === 'angel' || newData.val() === 'brick' || newData.val() === 'paw'"
         },
         "x": {
           ".validate": "newData.isNumber()"
@@ -1043,6 +1043,9 @@
         },
         "nm": {
           ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "lv": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5"
         }
       }
     },
