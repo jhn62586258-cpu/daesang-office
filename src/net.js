@@ -134,6 +134,10 @@ function buildPresence() {
     of: s.outfit || null, // 👘 v54 설빔 한복
     mf: s.morph && s.morph.until > Date.now() ? s.morph.k : null, // 🧪 v56 변신 물약
     mu: s.morph ? s.morph.until : null,
+    dv: s.dance && s.dance.until > Date.now() ? s.dance.until : null, // 🕺 v57 막춤
+    rb: s.snowTool === 'roll' && s.rollBall ? s.rollBall : null, // ☃️ v57 굴리는 눈덩이 [x, z, r]
+    zp: s.zap && s.zap.until > Date.now() ? s.zap.at : null, // ⚡ v57 폭탄머리
+    sq: s.squash && s.squash.until > Date.now() - 1000 ? s.squash.until : null, // 📄 v57 종잇장
     og: s.status.e === '🚗' && s.outing ? { d: s.outing.dest, u: s.outing.until } : null, // 🚗 외근 행선지·복귀 시간
     cf: s.lastBrew, // ☕ 커피 뽑기 알림
     rx: s.reaction && s.reaction.until > Date.now() ? { e: s.reaction.e, k: s.reaction.key } : null, // v11 퀵 이모지 리액션
@@ -194,6 +198,10 @@ function applyPeer(id, pr) {
     outfit: /^hb-(pink|sky|green|yellow)$/.test(pr.of || '') ? pr.of : null,
     morph: ['tiny', 'giant', 'ghost'].includes(pr.mf) && num(pr.mu) > Date.now() - 5000 ? pr.mf : null,
     morphUntil: num(pr.mu),
+    dance: num(pr.dv),
+    rollBall: Array.isArray(pr.rb) && pr.rb.length === 3 && pr.rb.every((v) => typeof v === 'number' && isFinite(v)) ? [pr.rb[0], pr.rb[1], Math.min(8, Math.max(0.05, pr.rb[2]))] : null,
+    zapAt: num(pr.zp),
+    squashUntil: num(pr.sq),
     outing: pr.og && typeof pr.og.d === 'string' && pr.og.d ? { dest: str(pr.og.d, 20), until: /^\d{2}:\d{2}$/.test(pr.og.u || '') ? pr.og.u : '' } : null,
   })
 

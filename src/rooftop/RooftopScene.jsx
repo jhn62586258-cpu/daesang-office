@@ -20,6 +20,7 @@ import { ROOF, ROOF_SPOTS, TREES, SWING, HAMMOCK, GRASS, SPA_DECK, FISH_DECK, PY
 import { Trampoline, SnowPlayLayer } from './SnowPlay'
 import { BambooIgloo } from './Bamboo'
 import { PotionMachine, JumpKingSign, SkyClouds } from './Fun56'
+import { ChaosLayer } from './Chaos'
 import { TodayBoard } from './KartPlus'
 import { KARTBOARD } from './layout'
 import { SnowFirs, GardenLamps } from './Garden2'
@@ -1931,6 +1932,8 @@ export default function RooftopScene() {
       <TodayBoard x={KARTBOARD.x} z={KARTBOARD.z} />
       {/* 🧪 변신 물약 자판기 · 🏆 점프왕 표지판 · ☁️ 구름 */}
       <PotionMachine />
+      {/* 🌀 v57 비상 버튼 · 먹구름 낙뢰 · 미러볼 */}
+      <ChaosLayer />
       <JumpKingSign />
       <SkyClouds />
       <KartDriver />

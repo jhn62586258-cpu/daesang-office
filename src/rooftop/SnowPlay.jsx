@@ -6,6 +6,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore, live } from '../store'
 import { dbOn, dbSet, dbRemove, dbUpdate, newKey, myUid } from '../db'
+import { squashCheck, Floaty } from './Chaos'
 import { ROOF, TRAMP, SNOWPLAY, roofObstacles } from './layout'
 
 const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
@@ -140,7 +141,7 @@ export function initSnowPlay() {
     { last: 400, onError: (e) => (shareFail('읽기', e), (dbItems = []), publish()) }
   )
 }
-const clampR = (v) => (isFinite(v) ? Math.min(0.5, Math.max(0.06, v)) : 0.1)
+const clampR = (v) => (isFinite(v) ? Math.min(8, Math.max(0.06, v)) : 0.1) // v57: 초대형 눈덩이 (최대 반지름 8m)
 function parseStroke(str) {
   const out = []
   for (const pair of str.split(';')) {
@@ -338,7 +339,16 @@ const lastP = { x: 0, z: 0, ok: false }
 function stepBall(dt) {
   const b = snowLive.ball
   const p = live.player
-  if (!b) return (lastP.ok = false)
+  if (!b) {
+    if (useStore.getState().rollBall) useStore.getState().set({ rollBall: null })
+    return (lastP.ok = false)
+  }
+  // ☃️ v57 동료에게도 보이게 (0.15초마다)
+  const nowMs = performance.now()
+  if (nowMs - (stepBall.sent || 0) > 150) {
+    stepBall.sent = nowMs
+    useStore.getState().set({ rollBall: [Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100, Math.round(b.r * 100) / 100] })
+  }
   if (!lastP.ok) (lastP.x = p.x), (lastP.z = p.z), (lastP.ok = true)
   const moved = Math.hypot(p.x - lastP.x, p.z - lastP.z)
   lastP.x = p.x
@@ -357,7 +367,10 @@ function stepBall(dt) {
   b.x = nx
   b.z = nz
   if (moved > 0 && moved < 1) b.dist = (b.dist || 0) + moved
-  if (moved > 0 && moved < 1 && onSnow(b.x, b.z, 0)) b.r = Math.min(0.42, b.r + moved * 0.05 * (0.5 / (b.r + 0.2)))
+  // ☃️ v57 합체하지 않고 계속 굴리면 끝없이 커짐 (커질수록 더 빨리 · 최대 지름 16m)
+  const inRoof = b.x > ROOF.x1 - 1 && b.x < ROOF.x2 + 1 && b.z > ROOF.z1 - 1 && b.z < ROOF.z2 + 1
+  if (moved > 0 && moved < 1 && (b.r > 0.5 ? inRoof : onSnow(b.x, b.z, 0))) b.r = Math.min(8, b.r + moved * (b.r < 0.42 ? 0.05 * (0.5 / (b.r + 0.2)) : 0.06 * (1 + b.r * 0.5)))
+  squashCheck(b) // 📄 집채만 한 눈덩이로 동료를 꾹
   if (b.r >= 0.1 && (b.dist || 0) > 0.5 && tryMerge(b)) return // 조금이라도 굴린 뒤 갖다 대면 합체
 }
 
@@ -539,6 +552,25 @@ function SnowBall({ x, z, r, refFn }) {
       <sphereGeometry args={[1, 22, 16]} />
     </mesh>
   )
+}
+// ☃️ v57 동료가 굴리고 있는 눈덩이 (presence rb: [x, z, r])
+function RemoteBalls() {
+  const balls = useStore((s) =>
+    Object.entries(s.remotes || {})
+      .filter(([, r]) => r && r.floor === 'rooftop' && r.rollBall)
+      .map(([k, r]) => [k, ...r.rollBall].join(','))
+      .join('|')
+  )
+  ballMat ||= BALL_MAT()
+  if (!balls) return null
+  return balls.split('|').map((s) => {
+    const [k, x, z, r] = s.split(',')
+    return (
+      <mesh key={k} position={[+x, 0.035 + +r * 0.92, +z]} scale={+r} material={ballMat} castShadow>
+        <sphereGeometry args={[1, 22, 16]} />
+      </mesh>
+    )
+  })
 }
 // 지금 굴리고 있는 내 눈덩이 (매 프레임 위치 · 크기 · 회전)
 function RollingBall() {
@@ -1068,17 +1100,24 @@ export function SnowPlayLayer() {
   }, [bestId])
   return (
     <group>
-      {list.map((e) =>
+      {list.map((e, i) =>
         e.k === 'duck' ? (
-          <SnowDuck key={e.id} e={e} />
+          <Floaty key={e.id} seed={i}>
+            <SnowDuck e={e} />
+          </Floaty>
         ) : e.k === 'man' ? (
-          e.b ? <BuiltSnowman key={e.id} e={e} /> : <MiniSnowman key={e.id} e={e} />
+          <Floaty key={e.id} seed={i}>
+            {e.b ? <BuiltSnowman e={e} /> : <MiniSnowman e={e} />}
+          </Floaty>
         ) : e.k === 'ball' ? (
-          <SnowBall key={e.id} x={e.x} z={e.z} r={e.s} />
+          <Floaty key={e.id} seed={i}>
+            <SnowBall x={e.x} z={e.z} r={e.s} />
+          </Floaty>
         ) : e.k === 'text' ? (
           <CarvedText key={e.id} e={e} />
         ) : null
       )}
+      <RemoteBalls />
       <StrokeCanvas list={list} />
       <DrawSurface />
       <RollingBall />
@@ -1272,7 +1311,7 @@ export function SnowPlayBar() {
       {tool === 'roll' && (
         <div className="sp-hint">
           <span>
-            ⛄ WASD로 굴려서 키우기 · 크기 <b>{Math.round(size * 200)}</b>cm
+            ⛄ WASD로 굴려서 키우기 · 크기 <b>{size >= 0.5 ? `${(size * 2).toFixed(1)}m` : `${Math.round(size * 200)}cm`}</b>{size >= 1 ? ' ☃️ 동료에게 굴리면 종잇장!' : ''}
           </span>
           <button onClick={() => dropBall()}>⬇️ 내려놓기</button>
           <em>큰 몸통을 내려놓고, 작은 머리를 굴려서 갖다 대면 합체!</em>

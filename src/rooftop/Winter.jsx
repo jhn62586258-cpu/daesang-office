@@ -1,3 +1,4 @@
+import { Floaty } from './Chaos'
 // ❄️ v28 옥상 겨울 체험 — 🏮 붕어빵·군고구마 포장마차 · 🎣 얼음 빙어 낚시
 //   ⛄ 협동 눈사람 만들기 · 🔥 벽난로 & 핫초코 테이블
 // DB: /roof_snowman { stage(0~6), by, at } — 다 같이 한 개의 눈사람을 완성해요
@@ -128,7 +129,9 @@ export function SnackStall() {
           <meshStandardMaterial color="#343a40" metalness={0.6} roughness={0.4} />
         </mesh>
         {[[-0.16, -0.1], [0.16, -0.1], [-0.16, 0.12], [0.16, 0.12]].map(([x, z], i) => (
-          <FishBread key={i} position={[x, 0.05, z]} rotation={[0, i % 2 ? Math.PI : 0, 0]} scale={0.85} />
+          <Floaty key={i} seed={i * 1.7} lift={0.8}>
+            <FishBread position={[x, 0.05, z]} rotation={[0, i % 2 ? Math.PI : 0, 0]} scale={0.85} />
+          </Floaty>
         ))}
         <group position={[0, 0.05, 0]}>
           <Steam n={5} h={0.5} w={0.4} size={0.05} />

@@ -1,3 +1,4 @@
+import { FxWrap, seedOf, zeroGY, zapActive, dancing } from './rooftop/Chaos'
 import { reportJump } from './rooftop/Fun56'
 import { MorphWrap, morphScale, makeStepper } from './Morph'
 import { ATT, todayTmi, birthdayState } from './people'
@@ -126,7 +127,10 @@ export function Player() {
   const flyTilt = useRef(0)
   const accessory0 = useStore((s) => s.accessory)
   const sheep = useStore((s) => s.sheep && s.floor === 'rooftop') // 🐑 v47 온천 양머리
-  const accessory = sheep ? 'sheep' : accessory0
+  const zapAt = useStore((s) => (s.zap && s.zap.until > Date.now() ? s.zap.at : 0)) // ⚡ v57 폭탄머리
+  const danceU = useStore((s) => (s.dance ? s.dance.until : 0)) // 🕺 v57 막춤
+  const squashU = useStore((s) => (s.squash ? s.squash.until : 0)) // 📄 v57 종잇장
+  const accessory = zapAt ? 'afro' : sheep ? 'sheep' : accessory0
   const outfit = useStore((s) => s.outfit) // 👘 v54
   const morphK = useStore((s) => (s.morph && s.morph.until > Date.now() ? s.morph.k : null)) // 🧪 v56
   const stepper = useRef(null)
@@ -683,11 +687,11 @@ export function Player() {
     p.moving = moving || !!glide.current
     anim.current.moving = p.moving && !p.sitting && !ak
     anim.current.sitting = p.sitting || p.riding || ak === 'beanbag' || ak === 'swing' || ak === 'footbath' || ak === 'onsen' || ak === 'kart' || ak === 'igloo' || ak === 'icefish' || ak === 'fire' || ak === 'camp'
-    anim.current.cheer = ak === 'photo' || (ak === 'icefish' && !!p.cheer)
+    anim.current.cheer = ak === 'photo' || (ak === 'icefish' && !!p.cheer) || dancing(useStore.getState().dance?.until)
     idle.current = p.moving || p.sitting || p.riding || ak ? 0 : idle.current + dt
     if (idle.current > 1.4 && !live.overview) p.rot = dampAngle(p.rot, 0, 3, dt)
     if (group.current) {
-      group.current.position.set(p.x, p.y, p.z)
+      group.current.position.set(p.x, p.y + zeroGY(seedOf(me.name)), p.z) // 🌌 v57 무중력
       // 해먹: 눕기 · 그네: 앞뒤로 기울기
       group.current.rotation.set(p.flying ? flyTilt.current : p.riding && p.y > 0.02 ? -0.18 * Math.sign(p.vy || 1) : lying ? -Math.PI / 2 : ak === 'swing' ? p.activity.tilt || 0 : ak === 'footbath' || ak === 'onsen' ? p.activity.tilt || 0 : 0, p.rot, 0, 'YXZ')
     }
@@ -756,6 +760,7 @@ export function Player() {
   if (!me) return null
   return (
     <group ref={group}>
+      <FxWrap seed={seedOf(me.name)} danceUntil={danceU} squashUntil={squashU} zapAt={zapAt}>
       <MorphWrap kind={morphK}>
       <Bonkable name={me.name}>
       {riding ? (
@@ -770,6 +775,7 @@ export function Player() {
       )}
       </Bonkable>
       </MorphWrap>
+      </FxWrap>
       {roofAct === 'balloon' && <Balloons />}
       {flying && <Wings boost={() => live.player.boosting} />}
       <HeadOverlay name={me.name} title={me.title} bubble={bubble} emote={emote} mood={mood.e} status={`${status.e} ${status.l}`} outing={status.e === '🚗' ? outing : null} sitting={sittingIdx !== null || (!!roofAct && roofAct !== 'balloon')} reaction={reaction && reaction.until > Date.now() ? reaction : null} mine lift={morphScale(morphK)} />
@@ -1017,33 +1023,35 @@ export function RemotePlayer({ r }) {
     }
     anim.current.moving = r.moving && !r.sitting && !r.riding && !r.act
     anim.current.sitting = r.sitting || r.riding || r.act === 'beanbag' || r.act === 'swing' || r.act === 'footbath' || r.act === 'onsen' || r.act === 'kart' || r.act === 'igloo' || r.act === 'icefish' || r.act === 'fire' || r.act === 'camp'
-    anim.current.cheer = r.act === 'photo'
+    anim.current.cheer = r.act === 'photo' || dancing(r.dance)
     anim.current.air = j.y > 0.02 && !r.act
     strollerAnim.current.moving = r.moving
     // 👣 v56 투명인간 동료의 발자국
     if (r.morph === 'ghost' && r.moving && !r.act) (rStep.current ||= makeStepper())(p.x, p.z, p.rot, r.floor)
     if (group.current) {
-      group.current.position.set(p.x, j.y, p.z)
+      group.current.position.set(p.x, j.y + zeroGY(seedOf(r.name)), p.z) // 🌌 v57 무중력
       group.current.rotation.set(r.riding && j.y > 0.02 ? -0.18 * Math.sign(j.vy || 1) : tilt, p.rot, 0, 'YXZ')
     }
   })
   const statusText = r.status ? `${r.status} ${STATUS_LABEL[r.status] || ''}`.trim() : null
   return (
     <group ref={group}>
+      <FxWrap seed={seedOf(r.name)} danceUntil={r.dance} squashUntil={r.squashUntil} zapAt={zapActive(r.zapAt) ? r.zapAt : 0}>
       <MorphWrap kind={r.morph}>
       <Bonkable name={r.name}>
       {r.riding ? (
         <>
           <Stroller anim={strollerAnim} />
           <group position={[0, 0.36, -0.06]} scale={0.72}>
-            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} outfit={r.outfit} />
+            <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={zapActive(r.zapAt) ? 'afro' : r.accessory} name={r.name} outfit={r.outfit} />
           </group>
         </>
       ) : (
-        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={r.accessory} name={r.name} outfit={r.outfit} />
+        <Character anim={anim} shirt={r.shirt} hair={r.hair} pants={r.pants} holding={r.act === 'camp' ? 'marshmallow' : r.holding} accessory={zapActive(r.zapAt) ? 'afro' : r.accessory} name={r.name} outfit={r.outfit} />
       )}
       </Bonkable>
       </MorphWrap>
+      </FxWrap>
       {r.act === 'balloon' && <Balloons />}
       {r.flying && !r.act && <Wings />}
       {r.act === 'kart' && (

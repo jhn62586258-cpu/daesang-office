@@ -1009,13 +1009,13 @@
           ".validate": false
         },
         "s": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
         },
         "b": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
         },
         "h": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 0.6"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8"
         },
         "p": {
           ".validate": "newData.isString() && newData.val().length <= 4200"
@@ -1216,6 +1216,59 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "roof_zerog": {
+      ".read": "auth != null",
+      ".write": "auth != null && newData.exists()",
+      ".validate": "newData.hasChildren(['until','at']) && newData.child('until').isNumber() && newData.child('until').val() <= now + 20000",
+      "by": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "until": {
+        ".validate": true
+      },
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "roof_bolt": {
+      ".read": "auth != null",
+      ".write": "auth != null && newData.exists()",
+      ".validate": "newData.hasChildren(['x','z','at']) && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 10000",
+      "by": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "x": {
+        ".validate": true
+      },
+      "z": {
+        ".validate": true
+      },
+      "at": {
+        ".validate": true
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "roof_mball": {
+      ".read": "auth != null",
+      "$slot": {
+        ".write": "auth != null && !data.exists() && $slot.matches(/^[0-9]{1,12}$/)",
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      }
+    },
+    "roof_squash": {
+      "$target": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null",
+          ".validate": "!newData.exists() || (newData.child('by').isString() && newData.child('by').val().length <= 30 && newData.child('at').isNumber())"
         }
       }
     }

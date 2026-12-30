@@ -2640,3 +2640,9 @@ body.sb-open .morph-btn { right: calc(var(--sbw) + 16px); }
 .tramp-hud.miss b { color: #adb5bd; font-size: 36px; }
 .tramp-hud span { background: rgba(255,255,255,.95); color: #495057; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 5px 12px; }
 @keyframes trampPop { from { transform: translateX(-50%) scale(.4); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* 🚨 v57 무중력 경보 */
+.zg-alarm { position: fixed; inset: 0; pointer-events: none; z-index: 38; box-shadow: inset 0 0 120px rgba(255,40,40,.55); animation: zgBlink .5s steps(2) infinite; }
+@keyframes zgBlink { 50% { box-shadow: inset 0 0 60px rgba(255,40,40,.15); } }
+.zg-banner { position: fixed; left: 50%; top: 160px; transform: translateX(-50%); z-index: 46; background: #c92a2a; color: #fff; font-weight: 900; font-size: 15px; padding: 8px 18px; border-radius: 99px; box-shadow: 0 8px 22px rgba(201,42,42,.45); white-space: nowrap; }
+.zg-banner b { font-size: 19px; margin: 0 2px; }

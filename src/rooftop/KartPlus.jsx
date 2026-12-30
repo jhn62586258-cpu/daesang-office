@@ -28,14 +28,7 @@ const COIN_ROWS = [
 ]
 export const COINS = []
 for (const [u, ls] of COIN_ROWS) ls.forEach((l, i) => COINS.push({ id: 'c' + COINS.length, u, d: i * 2.4, l }))
-export const SNOWMEN = [
-  { id: 'm0', u: 0.16, l: 0.9 },
-  { id: 'm1', u: 0.255, l: -0.9 },
-  { id: 'm2', u: 0.39, l: 0.2 },
-  { id: 'm3', u: 0.585, l: 1.0 },
-  { id: 'm4', u: 0.73, l: -1.1 },
-  { id: 'm5', u: 0.82, l: 0.4 },
-]
+export const SNOWMEN = [] // v57: 미니 눈사람 장애물 전면 삭제 (방해 요소 없음)
 export const BOXES = [0.27, 0.63, 0.91].flatMap((u, k) => [-1.3, 0, 1.3].map((l, i) => ({ id: `b${k}${i}`, u, l })))
 const itemS = (it, LEN) => it.u * LEN + (it.d || 0)
 

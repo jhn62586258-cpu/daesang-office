@@ -194,6 +194,7 @@ export default function Character({ anim, shirt: shirt0 = '#a8d0e6', pants: pant
           {hat === 'beanie' && <Beanie />}
           {hat === 'party' && <PartyHat />}
           {hat === 'sheep' && <SheepTowel />}
+          {hat === 'afro' && <AfroBomb />}
           {hat === 'bok' && <BokPin />}
           {hat === 'gat' && <Gat />}
           {hat === 'ayam' && <Ayam />}
@@ -321,6 +322,59 @@ function Steam() {
       <meshBasicMaterial color="#ffffff" transparent opacity={0.4} depthWrite={false} />
     </mesh>
   ))
+}
+
+// ⚡ v57 벼락 맞은 시커먼 아프로 폭탄머리 + 얼굴 검댕 + 머리에서 모락모락 연기
+const AFRO_PUFFS = (() => {
+  const out = []
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.39996
+    const yk = 1 - (i / 25) * 1.2
+    const r = Math.sqrt(Math.max(0, 1 - yk * yk))
+    out.push([Math.cos(a) * r * 0.42, 0.12 + yk * 0.34, Math.sin(a) * r * 0.42 - 0.04, 0.17 + (i % 3) * 0.02])
+  }
+  return out
+})()
+function AfroBomb() {
+  const smoke = useRef()
+  useFrame(({ clock }) => {
+    smoke.current?.children.forEach((m, i) => {
+      const k = (clock.elapsedTime * 0.45 + i / 4) % 1
+      m.position.set(Math.sin(i * 2 + clock.elapsedTime) * 0.12, 0.62 + k * 0.7, -0.05 + Math.cos(i) * 0.08)
+      m.scale.setScalar(0.6 + k * 1.4)
+      m.material.opacity = 0.55 * (1 - k)
+    })
+  })
+  return (
+    <group>
+      {AFRO_PUFFS.map(([x, y, z, r], i) => (
+        <mesh key={i} position={[x, y + 0.08, z]} castShadow>
+          <sphereGeometry args={[r, 10, 8]} />
+          <meshStandardMaterial color={i % 4 ? '#141414' : '#1f1b18'} roughness={1} />
+        </mesh>
+      ))}
+      {/* 검댕 */}
+      {[
+        [-0.15, -0.02, 0.07],
+        [0.13, 0.05, 0.06],
+        [0.02, -0.14, 0.05],
+        [-0.05, 0.14, 0.045],
+      ].map(([x, y, r], i) => (
+        <mesh key={'s' + i} position={[x, y, 0.29]} scale={[1, 0.7, 0.25]}>
+          <sphereGeometry args={[r, 10, 8]} />
+          <meshStandardMaterial color="#2b2b2b" transparent opacity={0.7} roughness={1} />
+        </mesh>
+      ))}
+      <group ref={smoke}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[0.08, 8, 6]} />
+            <meshBasicMaterial color="#6c6c6c" transparent opacity={0.4} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
 }
 
 // ───────── 👘 v54 설빔 한복 ─────────

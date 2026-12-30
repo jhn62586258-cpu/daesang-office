@@ -151,6 +151,12 @@ export const useStore = create((set, get) => ({
   sheep: false, // 🐑 v47 온천 양머리
   snowTool: null, // ❄️ v48 눈놀이 모드: 'draw' 글씨 · 'roll' 눈덩이
   snowStrokeV: 0,
+  rollBall: null, // ☃️ v57 내가 굴리는 눈덩이 [x, z, r] (동료에게 공유)
+  zeroG: null, // 🚨 v57 무중력 { until, by }
+  zap: null, // ⚡ v57 { at, until }
+  dance: null, // 🕺 v57 { until }
+  squash: null, // 📄 v57 { until }
+  mballTaken: {},
   morph: null, // 🧪 v56 { k: 'tiny'|'giant'|'ghost', until }
   kartToday: [], // 🏂 v56 오늘의 보드 랭킹
   kartFlash: null,

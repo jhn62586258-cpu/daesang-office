@@ -13,7 +13,7 @@ import { linkKart, resetPlus, stopPlus, stepPlus, finishPlus, fireSnowball, init
 export const LAPS = 3
 const HALF = 2.2 // 도로 반폭
 const VMAX = 21
-const VBOOST = 28
+const VBOOST = 31 // v57 부스터 강화 (28 → 31)
 // 트랙 기준점 (건물 바깥 하늘을 한 바퀴 · 오르막 · 내리막 · S자 커브)
 const PTS = [
   [32.2, 2.0, 6], [33, 2.6, -1.5], [28.5, 3.6, -8], [20, 5.2, -10], [12, 6.2, -8.2], [4.5, 5.0, -10.2], [-3.2, 3.6, -7],
@@ -21,7 +21,7 @@ const PTS = [
 ]
 export const curve = new THREE.CatmullRomCurve3(PTS.map((p) => new THREE.Vector3(...p)), true, 'centripetal')
 export const TRACK_LEN = curve.getLength()
-const BOOST_PADS = [0.12, 0.47, 0.78] // 트랙 비율 위치
+const BOOST_PADS = [0.08, 0.15, 0.24, 0.38, 0.47, 0.57, 0.71, 0.78, 0.88, 0.97] // 트랙 비율 위치 (v57: 10곳으로 늘림 · 화살표 패드)
 const UP = new THREE.Vector3(0, 1, 0)
 
 // 트랙 위 위치 · 방향 (s = 출발선부터 거리)
@@ -527,6 +527,36 @@ export function SkyTrack() {
     t.colorSpace = THREE.SRGBColorSpace
     return t
   }, [])
+  // ⏩ v57 화살표 부스터 패드
+  const arrowTex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 192
+    const g = c.getContext('2d')
+    g.fillStyle = 'rgba(255,212,59,0.92)'
+    g.beginPath()
+    g.roundRect(6, 6, 244, 180, 26)
+    g.fill()
+    g.strokeStyle = '#fff'
+    g.lineWidth = 8
+    g.stroke()
+    g.fillStyle = '#ff6b00'
+    for (let k = 0; k < 3; k++) {
+      const y = 150 - k * 52
+      g.beginPath()
+      g.moveTo(48, y)
+      g.lineTo(128, y - 44)
+      g.lineTo(208, y)
+      g.lineTo(208, y - 20)
+      g.lineTo(128, y - 64)
+      g.lineTo(48, y - 20)
+      g.closePath()
+      g.fill()
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
   const padMat = useRef()
   useFrame(({ clock }) => {
     if (padMat.current) padMat.current.emissiveIntensity = 0.8 + Math.sin(clock.elapsedTime * 6) * 0.5
@@ -553,10 +583,12 @@ export function SkyTrack() {
         <TrackTree key={i} {...t} />
       ))}
       {pads.map((p, i) => (
-        <mesh key={i} position={[p.x, p.y, p.z]} rotation={[-Math.PI / 2, 0, -p.yaw]}>
-          <planeGeometry args={[2.6, 1.6]} />
-          <meshStandardMaterial ref={i === 0 ? padMat : undefined} color="#ffd43b" emissive="#ffa94d" emissiveIntensity={1} transparent opacity={0.9} />
-        </mesh>
+        <group key={i} position={[p.x, p.y, p.z]} rotation={[0, p.yaw, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, Math.PI]}>
+            <planeGeometry args={[2.8, 2.0]} />
+            <meshStandardMaterial ref={i === 0 ? padMat : undefined} map={arrowTex} color="#ffffff" emissive="#ff922b" emissiveIntensity={1} emissiveMap={arrowTex} transparent toneMapped={false} />
+          </mesh>
+        </group>
       ))}
       {/* 출발 게이트 */}
       <group position={[gate.x, gate.y, gate.z]} rotation={[0, gate.yaw, 0]}>
@@ -761,7 +793,7 @@ export function KartDriver() {
       const lapS = ((race.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN
       const prevLapS = ((prevS % TRACK_LEN) + TRACK_LEN) % TRACK_LEN
       if (racing && prevLapS < ps && lapS >= ps && Math.abs(race.l) < 1.4) {
-        race.boostT = now + 1300 * cfg.boost
+        race.boostT = now + 1700 * cfg.boost // v57 부스터 강화
         beep(1200, 0.2, 'triangle', 0.1)
       }
     })
@@ -1039,7 +1071,7 @@ export function KartStartModal({ onClose }) {
           <b>Shift</b> 드리프트 → 게이지가 반 넘게 차면 놓는 순간 🚀 부스터
         </li>
         <li>노란 ⚡ 발판을 밟아도 부스터 · 눈벽에 부딪히면 감속 (눈보라 펑!)</li>
-        <li>🐟 황금 붕어빵 = 점수 · ⛄ 미니 눈사람은 피하기 (휘청!) · 🧊 파란 눈뭉치 상자 → <b>E</b> 로 ❄️ 눈덩이 발사 (맞은 동료는 빙글빙글)</li>
+        <li>🐟 황금 붕어빵 = 점수 · ⏩ 화살표 부스터 발판 10곳 · 🧊 파란 눈뭉치 상자 → <b>E</b> 로 ❄️ 눈덩이 발사 (맞은 동료는 빙글빙글)</li>
         <li>👻 1등 기록(없으면 내 최고 기록) 고스트가 같이 달려요</li>
       </ul>
       <SledPicker />

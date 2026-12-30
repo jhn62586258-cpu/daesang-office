@@ -1,3 +1,4 @@
+import { pressZeroG, summonBolt, startDance, ChaosHUD } from './Chaos'
 import { TrampHUD } from './Fun56'
 import { drinkPotion } from '../Morph'
 import { IglooBar } from './Bamboo'
@@ -33,6 +34,7 @@ function onArrive(id) {
   if (id === 'camp') return act('camp') // 🔥 v32 캠프파이어 & 마시멜로
   if (id === 'stars') return act('stargaze') // 🌠 v32 별똥별 소원 빌기
   if (id === 'potion') return drinkPotion() // 🧪 v56
+  if (id === 'zerog') return pressZeroG() // 🚨 v57
   if (id === 'snack' || id === 'snowplay' || id === 'tramp') return
   if (arcadeArrive(id)) return // 🕹️ v22 리듬 · 명예의 전당 · 펀치 · 두더지 · 낚시터
   if (id === 'drafting') return set('eye')
@@ -59,7 +61,16 @@ const ACTIONS = {
     ],
   },
   tramp: { t: '🎪 방방이 (트램펄린)', sub: '올라서면 자동으로 통통! 착지 직전에 Space → 콤보 · 5 COMBO면 구름 위까지 ☁️', buttons: [] },
-  potion: { t: '🧪 수상한 변신 물약 자판기', sub: '🐜 소인국 · 🦖 거인 · 👻 투명인간 중 하나로 3분 동안 변신! (동료들도 다 봐요)', b: '🧪 변신 물약 뽑기' },
+  potion: {
+    t: '🧪 수상한 변신 물약 자판기',
+    sub: '🐜 소인국 · 🦖 거인 · 👻 투명인간 중 하나로 3분 동안 변신! (동료들도 다 봐요)',
+    b: '🧪 변신 물약 뽑기',
+    extra: [
+      { b: '⚡ 번개 소환', run: () => summonBolt() },
+      { b: '🪩 미러볼 터뜨리기', run: () => startDance('burst') },
+    ],
+  },
+  zerog: { t: '🚨 절대 누르지 마시오', sub: '…정말 누를 거예요? 옥상 전체가 15초 동안 무중력이 됩니다', b: '🔴 그래도 누른다' },
   onsenHinoki: { t: '🌲 히노끼탕', b: '♨️ 온천욕 하기' },
   onsenYuzu: { t: '🍋 유자탕', b: '♨️ 온천욕 하기' },
   camp: { t: '🔥 캠프파이어 & 마시멜로', b: '🍡 통나무 의자에 앉아 마시멜로 굽기', extra: [{ b: '🍫 핫초코 들기', run: () => holdSnack('cocoa') }] },
@@ -137,6 +148,7 @@ export function RooftopUI() {
       {floor === 'rooftop' && <SnowGalleryModal />}
       {floor === 'rooftop' && !modal && <IglooBar />}
       {floor === 'rooftop' && <TrampHUD />}
+      {floor === 'rooftop' && <ChaosHUD />}
       {floor === 'rooftop' && roofAct === 'stargaze' && <StarSky />}
       {floor === 'rooftop' && <KartHUD />}
       {modal === 'kartStart' && (

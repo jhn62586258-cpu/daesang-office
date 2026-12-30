@@ -1,3 +1,4 @@
+import { zeroGY, zeroGAmt } from './Chaos'
 // 🌨️ v32 겨울 힐링 공간 3D — 🔥 캠프파이어 & 마시멜로 · 🐶🐱 옥상 펫 · 🌠 별 보기 구역
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -373,8 +374,9 @@ function Dog() {
     }
     Object.assign(petLive.dog, { x: s.x, z: s.z, rot: s.rot })
     if (root.current) {
-      root.current.position.set(s.x, 0.04 + s.y + hop, s.z)
-      root.current.rotation.y = s.rot
+      root.current.position.set(s.x, 0.04 + s.y + hop + zeroGY(1.3) * 0.9, s.z) // 🌌 v57 무중력
+      const zg = zeroGAmt()
+      root.current.rotation.set(zg * Math.sin(now / 700) * 0.9, s.rot + zg * now / 900, zg * Math.cos(now / 800) * 0.7)
     }
     const walkK = Math.min(1, s.sp / 0.6)
     const breathe = Math.sin(now / 900) * 0.012 * s.sleep
@@ -545,8 +547,9 @@ function Cat() {
     const swing = settled && sch.state === 'hammock' ? Math.sin((Date.now() / 1000) * 1.4) * 0.12 : 0
     Object.assign(petLive.cat, { x: s.x, z: s.z, rot: s.rot })
     if (root.current) {
-      root.current.position.set(s.x + swing * 0.35, 0.04 + s.y, s.z)
-      root.current.rotation.set(0, s.rot, swing)
+      root.current.position.set(s.x + swing * 0.35, 0.04 + s.y + zeroGY(4.1) * 0.9, s.z) // 🌌 v57 무중력
+      const zg = zeroGAmt()
+      root.current.rotation.set(zg * Math.cos(now / 650) * 0.9, s.rot + zg * now / 800, swing + zg * Math.sin(now / 750) * 0.7)
     }
     const walkK = Math.min(1, s.sp / 0.3)
     legs.current.forEach((l, i) => {
